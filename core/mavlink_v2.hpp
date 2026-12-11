@@ -23,7 +23,7 @@ enum class MsgId : uint32_t {
   GPS_RAW_INT = 24,
   ATTITUDE = 30,
   LOCAL_POSITION_NED = 32,
-  MISSION_ITEM_INT = 39,
+  MISSION_ITEM_INT = 73,
   MISSION_ACK = 47,
   VFR_HUD = 74,
   COMMAND_LONG = 76,
@@ -43,7 +43,7 @@ inline uint8_t crcExtraForMsgId(uint32_t msgid) {
     case 24: return 24;   // GPS_RAW_INT
     case 30: return 39;   // ATTITUDE
     case 32: return 185;  // LOCAL_POSITION_NED
-    case 39: return 254;  // MISSION_ITEM_INT
+    case 73: return 38;   // MISSION_ITEM_INT
     case 47: return 153;  // MISSION_ACK
     case 74: return 20;   // VFR_HUD
     case 76: return 152;  // COMMAND_LONG
@@ -65,7 +65,7 @@ inline const char* msgNameForId(uint32_t msgid) {
     case 24: return "GPS_RAW_INT";
     case 30: return "ATTITUDE";
     case 32: return "LOCAL_POSITION_NED";
-    case 39: return "MISSION_ITEM_INT";
+    case 73: return "MISSION_ITEM_INT";
     case 47: return "MISSION_ACK";
     case 74: return "VFR_HUD";
     case 76: return "COMMAND_LONG";

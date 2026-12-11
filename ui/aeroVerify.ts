@@ -497,7 +497,7 @@ export interface UdpBridgeResult {
   sampleHeaderHex: string;
 }
 
-export type SitlBridgeProfile = 'px4' | 'ardupilot' | 'loopback_sim';
+export type SitlBridgeProfile = 'px4' | 'ardupilot' | 'ardupilot_tcp' | 'loopback_sim';
 
 export interface LiveSitlFrameEntry {
   direction: 'RX' | 'TX';

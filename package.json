@@ -1,6 +1,6 @@
 {
   "name": "aeroverify-hybrid",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "private": true,
   "type": "module",
   "description": "Closed-Loop Multi-Physics MAVLink/SITL Verification Agent + MCP Control Plane (C++20 + Python 3.11 + TypeScript + React)",
@@ -9,7 +9,7 @@
     "clean:core": "node scripts/build-core.mjs --clean",
     "test:core": "node scripts/build-core.mjs --test",
     "test:agent": "tsx scripts/test-agent.ts",
-    "test:mcp": "tsx --test mcp/control_plane.test.ts mcp/frequency_analyzer.test.ts mcp/terrain_obstacle.test.ts mcp/regression_archive.test.ts mcp/http_server.test.ts",
+    "test:mcp": "tsx --test mcp/control_plane.test.ts mcp/frequency_analyzer.test.ts mcp/terrain_obstacle.test.ts mcp/regression_archive.test.ts mcp/http_server.test.ts mcp/mavlink_link.test.ts",
     "test:ui": "tsx --test ui/ui_math.test.ts",
     "test:all": "npm run test:core && npm run test:agent && npm run test:mcp && npm run test:ui",
     "test": "npm run test:all",

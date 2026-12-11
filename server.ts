@@ -320,6 +320,8 @@ export function createApiRouter(): express.Router {
   api.post('/params/px4', toolRoute('export_px4_params'));
   api.post('/compare', toolRoute('compare_flight_versions', { heavy: true }));
   api.post('/frequency/analyze', toolRoute('analyze_frequency_and_notch'));
+  // Real ArduCopter SITL firmware-in-the-loop flight test (≈ 1–2 minutes, loopback only)
+  api.post('/ardupilot/flight-test', toolRoute('run_ardupilot_sitl_flight_test', { heavy: true }));
   api.post('/terrain/verify', toolRoute('verify_terrain_obstacles'));
   api.post('/archive/record', toolRoute('record_release_snapshot'));
   api.post('/archive/diff', toolRoute('diff_archived_releases'));
@@ -531,6 +533,8 @@ export async function createApp(httpServer?: http.Server): Promise<express.Expre
 
 async function startStandaloneServer() {
   const server = http.createServer();
+  // Real-firmware flight tests can legitimately take a few minutes
+  server.requestTimeout = 10 * 60 * 1000;
   const app = await createApp(server);
   server.on('request', app);
   server.listen(PORT, HOST, () => {

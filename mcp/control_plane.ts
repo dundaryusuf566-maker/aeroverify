@@ -10,6 +10,13 @@ import {
   resolvePython,
 } from './runtime.ts';
 import {
+  filterTunableParams,
+  isFlightTestRunning,
+  parseArduPilotParamText,
+  runArduPilotFlightTest,
+  type FlightTestReport,
+} from './ardupilot_flight_test.ts';
+import {
   CRC_EXTRA_TABLE,
   MSG_NAME_TABLE,
   crc16Mcrf4xx,
@@ -248,7 +255,7 @@ export function getMcpErrorMessage(res: JsonRpcResponse): string | null {
 }
 export const MCP_SERVER_INFO = {
   name: 'aeroverify-mcp-control-plane',
-  version: '1.10.0',
+  version: '1.11.0',
 };
 
 const MAX_STDOUT_BYTES = 8 * 1024 * 1024;
@@ -495,7 +502,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'send_mavlink_command',
-    description: 'Çift yönlü MAVLink v2 komutu (#23 PARAM_SET, #76 COMMAND_LONG veya #39 MISSION_ITEM_INT) kodlayıp araçtan gerçek #22 PARAM_VALUE / #77 COMMAND_ACK / #47 MISSION_ACK yanıtı alır.',
+    description: 'Çift yönlü MAVLink v2 komutu (#23 PARAM_SET, #76 COMMAND_LONG veya #73 MISSION_ITEM_INT) kodlayıp araçtan gerçek #22 PARAM_VALUE / #77 COMMAND_ACK / #47 MISSION_ACK yanıtı alır.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -556,12 +563,12 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'bridge_external_sitl',
-    description: 'Harici PX4 (14540/14580) veya ArduPilot (14550) SITL ile yalnızca yerel loopback (127.0.0.1) üzerinden canlı çift yönlü UDP MAVLink v2 soket oturumu yönetir (connect, status, send_command, disconnect).',
+    description: 'Harici PX4 (UDP 14540/14580), ArduPilot (UDP 14550 veya Mission Planner SITL TCP 5762/5763) ile yalnızca yerel loopback (127.0.0.1) üzerinden canlı çift yönlü MAVLink v2 oturumu yönetir (connect, status, send_command, disconnect).',
     inputSchema: {
       type: 'object',
       properties: {
         operation: { type: 'string', enum: ['status', 'connect', 'send_command', 'disconnect'], default: 'status' },
-        profile: { type: 'string', enum: ['px4', 'ardupilot', 'loopback_sim'], default: 'loopback_sim' },
+        profile: { type: 'string', enum: ['px4', 'ardupilot', 'ardupilot_tcp', 'loopback_sim'], default: 'loopback_sim' },
         host: { type: 'string', default: '127.0.0.1' },
         listenPort: { type: 'integer' },
         targetPort: { type: 'integer' },
@@ -834,6 +841,34 @@ export const MCP_TOOLS: McpToolDefinition[] = [
       properties: {
         entryAId: { type: 'string', description: 'Referans sürüm kimliği veya etiketi (örn. v1.4.0-rc1)' },
         entryBId: { type: 'string', description: 'Aday sürüm kimliği veya etiketi (örn. v1.6.0)' },
+      },
+    },
+  },
+  {
+    name: 'run_ardupilot_sitl_flight_test',
+    description:
+      'GERÇEK ArduCopter SITL üzerinde (Mission Planner SIMULATION / sim_vehicle.py) yalnızca loopback MAVLink ile otomatik uçuş testi yapar: isteğe bağlı olarak AeroVerify kapalı döngü kazançlarını yükler, GUIDED → ARM → TAKEOFF → hover → konum basamağı → LAND uygular, irtifa/tutum/kayma/basamak metriklerini ölçer ve parametreleri geri yükler.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        transport: { type: 'string', enum: ['tcp', 'udp'], default: 'tcp' },
+        port: {
+          type: 'integer',
+          description: 'TCP: SITL MAVLink portu (varsayılan 5762; Mission Planner 5760\'ı kullanır). UDP: dinleme portu (ör. 14550)',
+        },
+        takeoffAltM: { type: 'number', minimum: 2, maximum: 30, default: 10 },
+        hoverS: { type: 'number', minimum: 3, maximum: 60, default: 8 },
+        stepNorthM: { type: 'number', minimum: 0, maximum: 20, default: 5, description: '0 = basamak testi yok' },
+        paramSource: {
+          type: 'string',
+          enum: ['none', 'closed_loop', 'custom'],
+          default: 'none',
+          description: 'closed_loop: seçilen senaryonun AeroVerify doğrulanmış kazançlarını yükler',
+        },
+        scenarioId: { type: 'string', description: 'paramSource=closed_loop için senaryo (varsayılan pid_oscillation_step)' },
+        params: { type: 'object', description: 'paramSource=custom: { "ATC_RAT_RLL_P": 0.15, ... }' },
+        paramText: { type: 'string', description: 'paramSource=custom: ArduPilot .param metni (NAME,VALUE satırları)' },
+        restoreParams: { type: 'boolean', default: true },
       },
     },
   },
@@ -1878,6 +1913,41 @@ export async function executeMcpTool(
       }
       const diff = diffArchivedReleases(entryAId, entryBId);
       return diff as unknown as Record<string, unknown>;
+    }
+
+    case 'run_ardupilot_sitl_flight_test': {
+      if (isFlightTestRunning()) throw new Error('Zaten çalışan bir ArduPilot uçuş testi var.');
+      const source = String(args.paramSource ?? 'none');
+      let params: Record<string, number> = {};
+      let paramOrigin = 'Varsayılan firmware kazançları (parametre değişikliği yok)';
+      if (source === 'closed_loop') {
+        const scenarioId = typeof args.scenarioId === 'string' ? args.scenarioId : 'pid_oscillation_step';
+        const verify = await runClosedLoopVerification({ scenario: { scenarioId, airframeType: 'quadcopter_x' } });
+        params = filterTunableParams(parseArduPilotParamText(String(verify.ardupilotParams ?? ''))).accepted;
+        paramOrigin = `AeroVerify kapalı döngü (${scenarioId}: ${verify.initialVerdict} → ${verify.finalVerdict}) kazançları`;
+      } else if (source === 'custom') {
+        const fromText = typeof args.paramText === 'string' ? parseArduPilotParamText(args.paramText.slice(0, 20_000)) : {};
+        const fromObj = args.params && typeof args.params === 'object' && !Array.isArray(args.params) ? (args.params as Record<string, number>) : {};
+        params = { ...fromText, ...fromObj };
+        paramOrigin = 'Özel parametre seti';
+      }
+      // A SITL TCP serial port accepts one client: free it if the live bridge is holding it
+      const ftPort = typeof args.port === 'number' ? args.port : 5762;
+      const bridge = getExternalSitlBridgeStatus();
+      if (bridge.connected && bridge.profile === 'ardupilot_tcp' && bridge.targetPort === ftPort) {
+        disconnectExternalSitlBridge();
+      }
+      const report: FlightTestReport = await runArduPilotFlightTest({
+        transport: args.transport === 'udp' ? 'udp' : 'tcp',
+        host: typeof args.host === 'string' ? args.host : '127.0.0.1',
+        port: typeof args.port === 'number' ? args.port : undefined,
+        takeoffAltM: typeof args.takeoffAltM === 'number' ? args.takeoffAltM : undefined,
+        hoverS: typeof args.hoverS === 'number' ? args.hoverS : undefined,
+        stepNorthM: typeof args.stepNorthM === 'number' ? args.stepNorthM : undefined,
+        params,
+        restoreParams: args.restoreParams !== false,
+      });
+      return { ...report, paramOrigin } as unknown as Record<string, unknown>;
     }
 
     default:

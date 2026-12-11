@@ -1,5 +1,22 @@
 # Değişiklik Günlüğü
 
+## 1.11.0: Gerçek ArduPilot ile doğrulama (firmware-in-the-loop)
+
+### Yeni
+- **Gerçek ArduCopter SITL uçuş testi.** Mission Planner SIMULATION veya `sim_vehicle.py` ile çalışan ArduCopter'a TCP 5762/5763 portundan bağlanır. Akış: kazançları yükle → GUIDED → ARM → TAKEOFF → hover → konum basamağı → LAND. Ardından 8 fiziksel kontrolü puanlar ve parametreleri geri yükler. Testin erişim yolları: MCP aracı `run_ardupilot_sitl_flight_test`, `POST /api/aeroverify/ardupilot/flight-test` uç noktası ve MAVLink sekmesindeki yeni panel (grafik ve Markdown raporu ile).
+- **`mcp/mavlink_link.ts`:** Gerçek otopilotlar için MAVLink v2 istemcisi. TCP ve UDP akış ayrıştırıcısı içeriyor; parçalı veri, çöp bayt, v1 çerçevesi, CRC bozulması ve MAVLink 2 yük kırpması durumlarını işliyor. GCS heartbeat'i gönderir, mesaj hızı isteğini yapar, parametre okuma/yazmayı onaylı yürütür ve COMMAND_ACK bekler. ArduCopter uçuş modlarını tanır.
+- **Canlı köprüye `ardupilot_tcp` profili eklendi.** Gerçek uçuş modu, ARM durumu, bağıl irtifa, GPS ve batarya bilgisi konsolda görünüyor. Mission Planner'ın heartbeat'leri artık araç sanılmıyor.
+- **ArduPilot 4.7+ parametre adı ve birim dönüşümü:** `PSC_POSZ_P → PSC_D_POS_P`, `ANGLE_MAX (cdeg) → ATC_ANGLE_MAX (deg)`, `WPNAV_SPEED (cm/s) → WP_SPD (m/s)` vb.; eski firmware için ters yönde de çalışır.
+- **10 yeni test:** pymavlink (MAVLink referans uygulaması) ile üretilmiş tel düzeyi fixture'lar, sahte ArduCopter TCP eşi ve gerçek SITL ile isteğe bağlı uçuş testi.
+
+### Düzeltilen hatalar
+- **`MISSION_ITEM_INT` yanlış mesaj kimliğiyle gönderiliyordu.** C++, Python ve TypeScript tarafında #39 ve CRC_EXTRA 254 kullanılıyordu; bunlar eski float tabanlı `MISSION_ITEM` mesajına ait. Gerçek otopilot koordinatları yanlış yorumlardı. Artık resmi #73 ve CRC_EXTRA 38 kullanılıyor; çıktı pymavlink ile bayt bayt aynı.
+- **Canlı köprüde uçuş modu yanlış gösteriliyordu.** Heartbeat'ten çözülmek yerine sabit "GUIDED" yazılıyordu; artık gerçek mod ve ARM durumu görünüyor. GPS'in deniz seviyesi irtifası da bağıl irtifanın üzerine yazılmıyor.
+- **Geliştirme modunda HMR hatası.** Vite HMR ayrı bir porta (24678) bağlanmaya çalıştığı için tarayıcı konsolunda WebSocket hatası çıkıyordu; artık sunucuyla aynı portu kullanıyor.
+
+### Bulgu (gerçek firmware ile çapraz doğrulama)
+- AeroVerify'ın `pid_oscillation_step` kazançları gerçek ArduCopter'da da PASS (100/100) aldı. Ancak hover tutum RMS değeri varsayılana göre 0,17°'den 0,49°'ye, motor PWM yayılımı %0'dan %23,6'ya çıktı. Rate P kazancı varsayılanın 2,3 katı, D kazancı 5 katı olduğu için motorlar daha çok çalışıyor. Bu fark iç simülatörde görünmüyordu.
+
 ## 1.10.0: Kararlılık, Windows desteği, güvenlik ve geliştirici deneyimi
 
 ### Düzeltilen hatalar
@@ -36,5 +53,4 @@
 - **CLI**: `npm run ci:gate -- --help`, alt klasöre JUnit yazma (`reports/junit.xml`) ve `--workflow` / `--project-dir` ile hazır iş akışı YAML'ı üretme.
 - Yeni npm betikleri: `npm test`, `typecheck`, `check`, `test:ui`, `clean:core`.
 - `GEMINI_MODEL` ile model seçilebiliyor. Gemini SDK'sı tembel yükleniyor, böylece başlangıç daha hızlı.
-- Geliştirme modunda Vite HMR artık sunucuyla aynı portu (3001) kullanıyor. Tarayıcı konsolundaki `ws://localhost:24678` hatası giderildi ve kod kaydedilince sayfa kendiliğinden yenileniyor.
 - Sunucu SIGINT/SIGTERM'de UDP köprüsünü kapatarak düzgün sonlanıyor. Port doluysa açık bir mesaj veriliyor.

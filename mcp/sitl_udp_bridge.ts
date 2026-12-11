@@ -9,15 +9,22 @@
  */
 
 import dgram from 'node:dgram';
+import { ARDUCOPTER_MODES, DEFAULT_MESSAGE_RATES_HZ, GCS_COMPID, GCS_SYSID, MavlinkLink } from './mavlink_link.ts';
 import {
   decodeMavlinkV2Buffer,
   encodeMavlinkV2Frame,
   MAV_COMMANDS,
   MAVLINK_STX_V2,
+  type DecodedMavlinkFrame,
   type EncodedMavlinkFrame,
 } from './mavlink_protocol.ts';
 
-export type SitlBridgeProfile = 'px4' | 'ardupilot' | 'loopback_sim';
+/**
+ * - px4 / ardupilot: UDP (14540↔14580 / 14550↔14555)
+ * - ardupilot_tcp:   real ArduPilot SITL serial port over TCP (Mission Planner SIMULATION → 5762 / 5763)
+ * - loopback_sim:    built-in virtual peer for demos and CI
+ */
+export type SitlBridgeProfile = 'px4' | 'ardupilot' | 'ardupilot_tcp' | 'loopback_sim';
 
 export interface LiveSitlFrameEntry {
   direction: 'RX' | 'TX';
@@ -90,7 +97,8 @@ interface ActiveBridgeSession {
   host: string;
   listenPort: number;
   targetPort: number;
-  socket: dgram.Socket;
+  socket: dgram.Socket | null;
+  link: MavlinkLink | null;
   peerSocket: dgram.Socket | null;
   peerTimer: NodeJS.Timeout | null;
   idleTimer: NodeJS.Timeout;
@@ -167,16 +175,20 @@ function handleIncomingDatagram(session: ActiveBridgeSession, msg: Buffer, rinfo
   if (msg.length < 12 || msg[0] !== MAVLINK_STX_V2) return;
   const decoded = decodeMavlinkV2Buffer(msg);
   if (!decoded.valid) return;
-
-  refreshIdleTimer(session);
-  session.packetsRx++;
-  session.lastRxIso = new Date().toISOString();
-  if (!decoded.crcValid) session.crcErrors++;
-
   // Auto-learn external SITL reply port if targetPort wasn't pinned or peer replied from another loopback port
   if (rinfo.address === '127.0.0.1' && rinfo.port >= 1024 && session.profile !== 'loopback_sim') {
     session.targetPort = rinfo.port;
   }
+  handleDecodedFrame(session, decoded, msg);
+}
+
+function handleDecodedFrame(session: ActiveBridgeSession, decoded: DecodedMavlinkFrame, msg: Buffer): void {
+  // Ignore other ground stations' heartbeats (e.g. Mission Planner on the same SITL)
+  if (decoded.msgid === 0 && Number(decoded.decodedFields.autopilotId) === 8) return;
+  refreshIdleTimer(session);
+  session.packetsRx++;
+  session.lastRxIso = new Date().toISOString();
+  if (!decoded.crcValid) session.crcErrors++;
 
   session.vehicleSysId = decoded.sysid;
   session.vehicleCompId = decoded.compid;
@@ -188,8 +200,14 @@ function handleIncomingDatagram(session: ActiveBridgeSession, msg: Buffer, rinfo
     const autopilotId = decoded.payload.length >= 6 ? decoded.payload[5] : 0;
     if (autopilotId === 12) session.autopilotDetected = 'PX4';
     else if (autopilotId === 3) session.autopilotDetected = 'ARDUPILOT';
+    const customMode = Number(f.customMode ?? 0);
+    const armedTag = f.armed ? ' · ARMED' : '';
     session.liveTelemetry.flightMode =
-      session.autopilotDetected === 'PX4' ? 'PX4_OFFBOARD' : session.autopilotDetected === 'ARDUPILOT' ? 'GUIDED' : 'LIVE_SITL';
+      session.autopilotDetected === 'ARDUPILOT'
+        ? `${ARDUCOPTER_MODES[customMode] ?? `MODE_${customMode}`}${armedTag}`
+        : session.autopilotDetected === 'PX4'
+          ? `PX4 custom ${customMode}${armedTag}`
+          : 'LIVE_SITL';
     f.autopilot = session.autopilotDetected;
   } else if (decoded.msgid === 1) {
     if (typeof f.voltageV === 'number') session.liveTelemetry.batteryV = f.voltageV;
@@ -202,13 +220,16 @@ function handleIncomingDatagram(session: ActiveBridgeSession, msg: Buffer, rinfo
   } else if (decoded.msgid === 24) {
     if (typeof f.fixType === 'number') session.liveTelemetry.gpsFix = f.fixType;
     if (typeof f.satellites === 'number') session.liveTelemetry.satellites = f.satellites;
-    if (typeof f.altM === 'number') session.liveTelemetry.altM = f.altM;
+    if (typeof f.altM === 'number' && !session.messageCounts.GLOBAL_POSITION_INT) session.liveTelemetry.altM = f.altM;
   } else if (decoded.msgid === 30) {
     if (typeof f.rollDeg === 'number') session.liveTelemetry.rollDeg = f.rollDeg;
     if (typeof f.pitchDeg === 'number') session.liveTelemetry.pitchDeg = f.pitchDeg;
     if (typeof f.yawDeg === 'number') session.liveTelemetry.yawDeg = f.yawDeg;
   } else if (decoded.msgid === 193) {
     if (typeof f.posVar === 'number') session.liveTelemetry.ekfPosVar = f.posVar;
+  } else if (decoded.msgid === 33) {
+    // GLOBAL_POSITION_INT: relative altitude is what operators expect to see
+    if (typeof f.relAltM === 'number') session.liveTelemetry.altM = f.relAltM;
   }
 
   const entry: LiveSitlFrameEntry = {
@@ -398,9 +419,16 @@ export async function connectExternalSitlBridge(options: {
 
   const host = validateLoopbackHost(options.host);
   const profile: SitlBridgeProfile =
-    options.profile === 'px4' || options.profile === 'ardupilot' || options.profile === 'loopback_sim'
+    options.profile === 'px4' ||
+    options.profile === 'ardupilot' ||
+    options.profile === 'ardupilot_tcp' ||
+    options.profile === 'loopback_sim'
       ? options.profile
       : 'px4';
+
+  if (profile === 'ardupilot_tcp') {
+    return connectArduPilotTcp(host, options.targetPort !== undefined ? validatePort(options.targetPort) : 5762);
+  }
 
   const defaultListen = profile === 'px4' ? 14540 : profile === 'ardupilot' ? 14550 : 0;
   const defaultTarget = profile === 'px4' ? 14580 : profile === 'ardupilot' ? 14555 : 0;
@@ -445,6 +473,7 @@ export async function connectExternalSitlBridge(options: {
     listenPort: boundPort,
     targetPort: finalTargetPort,
     socket,
+    link: null,
     peerSocket,
     peerTimer,
     idleTimer: setTimeout(() => {
@@ -485,6 +514,67 @@ export async function connectExternalSitlBridge(options: {
   return getExternalSitlBridgeStatus();
 }
 
+function newSessionShell(profile: SitlBridgeProfile, host: string, listenPort: number, targetPort: number): ActiveBridgeSession {
+  const session: ActiveBridgeSession = {
+    profile,
+    host,
+    listenPort,
+    targetPort,
+    socket: null,
+    link: null,
+    peerSocket: null,
+    peerTimer: null,
+    idleTimer: setTimeout(() => {
+      if (activeSession === session) disconnectExternalSitlBridge();
+    }, IDLE_TIMEOUT_MS),
+    txSeq: 1,
+    startedAtIso: new Date().toISOString(),
+    lastRxIso: null,
+    autopilotDetected: 'UNKNOWN',
+    vehicleSysId: null,
+    vehicleCompId: null,
+    packetsRx: 0,
+    packetsTx: 0,
+    crcErrors: 0,
+    messageCounts: {},
+    liveTelemetry: { ...defaultLiveTelemetry(), flightMode: 'WAITING_ARDUPILOT_TCP' },
+    paramsCache: {},
+    recentFrames: [],
+    waiters: [],
+  };
+  session.idleTimer.unref();
+  return session;
+}
+
+/**
+ * Connects to a real ArduPilot SITL serial port over TCP (Mission Planner SIMULATION opens
+ * 5760 for itself plus 5762 / 5763 for additional clients), announces itself with a GCS
+ * heartbeat and requests the telemetry streams the operator console shows.
+ */
+async function connectArduPilotTcp(host: string, port: number): Promise<ExternalSitlBridgeStatus> {
+  const link = await MavlinkLink.open({ transport: 'tcp', host, port });
+  const session = newSessionShell('ardupilot_tcp', host, 0, port);
+  session.link = link;
+  link.on('frame', (frame: DecodedMavlinkFrame) => {
+    if (activeSession === session) handleDecodedFrame(session, frame, frame.raw ?? Buffer.alloc(0));
+  });
+  link.on('close', () => {
+    if (activeSession === session) {
+      session.liveTelemetry.flightMode = 'BAĞLANTI KOPTU';
+    }
+  });
+  activeSession = session;
+  try {
+    await link.waitForHeartbeat(6000);
+    link.startHeartbeat();
+    await link.setMessageRates(DEFAULT_MESSAGE_RATES_HZ);
+  } catch (err) {
+    disconnectExternalSitlBridge();
+    throw err;
+  }
+  return getExternalSitlBridgeStatus();
+}
+
 export function disconnectExternalSitlBridge(): ExternalSitlBridgeStatus {
   if (activeSession) {
     const s = activeSession;
@@ -492,10 +582,11 @@ export function disconnectExternalSitlBridge(): ExternalSitlBridgeStatus {
     clearTimeout(s.idleTimer);
     if (s.peerTimer) clearInterval(s.peerTimer);
     try {
-      s.socket.close();
+      s.socket?.close();
     } catch {
       // ignore already-closed socket
     }
+    s.link?.close();
     if (s.peerSocket) {
       try {
         s.peerSocket.close();
@@ -562,7 +653,7 @@ export async function sendExternalSitlCommand(input: {
   timeoutMs?: number;
 }): Promise<ExternalSitlCommandReply> {
   if (!activeSession) {
-    throw new Error('Aktif harici SITL UDP oturumu yok. Önce UDP köprüsünü bağlayın.');
+    throw new Error('Aktif harici SITL oturumu yok. Önce köprüyü bağlayın.');
   }
   const session = activeSession;
   refreshIdleTimer(session);
@@ -590,8 +681,8 @@ export async function sendExternalSitlCommand(input: {
 
     txFrame = encodeMavlinkV2Frame({
       seq: session.txSeq++,
-      sysid: 255,
-      compid: 190,
+      sysid: GCS_SYSID,
+      compid: GCS_COMPID,
       msgid: 76,
       payload,
       fields: { commandName: cmdName, commandId: cmdDef.id, param1: p1 },
@@ -604,8 +695,8 @@ export async function sendExternalSitlCommand(input: {
     payload[1] = targetComp;
     txFrame = encodeMavlinkV2Frame({
       seq: session.txSeq++,
-      sysid: 255,
-      compid: 190,
+      sysid: GCS_SYSID,
+      compid: GCS_COMPID,
       msgid: 21,
       payload,
       fields: { targetSystem: targetSys, targetComponent: targetComp },
@@ -627,8 +718,8 @@ export async function sendExternalSitlCommand(input: {
 
     txFrame = encodeMavlinkV2Frame({
       seq: session.txSeq++,
-      sysid: 255,
-      compid: 190,
+      sysid: GCS_SYSID,
+      compid: GCS_COMPID,
       msgid: 23,
       payload,
       fields: { paramId, paramValue },
@@ -657,12 +748,18 @@ export async function sendExternalSitlCommand(input: {
   });
 
   const rawBuf = Buffer.from(txFrame.hex, 'hex');
-  await new Promise<void>((resolve, reject) => {
-    session.socket.send(rawBuf, session.targetPort, session.host, (err) => {
-      if (err) reject(err);
-      else resolve();
+  if (session.link) {
+    // TCP link re-encodes with its own sequence counter; payload & ids are identical
+    txFrame = session.link.send(txFrame.msgid, Buffer.from(txFrame.hex, 'hex').subarray(10, 10 + parseInt(txFrame.hex.slice(2, 4), 16)), txFrame.fields);
+  } else if (session.socket) {
+    const udp = session.socket;
+    await new Promise<void>((resolve, reject) => {
+      udp.send(rawBuf, session.targetPort, session.host, (err) => {
+        if (err) reject(err);
+        else resolve();
+      });
     });
-  });
+  }
 
   session.packetsTx++;
   pushFrame(session, {
@@ -685,7 +782,7 @@ export async function sendExternalSitlCommand(input: {
     ackReceived: Boolean(rxFrame),
     rttMs,
     statusText: rxFrame
-      ? `${txFrame.msgName} → ${rxFrame.msgName} canlı UDP üzerinden doğrulandı (${rttMs} ms).`
+      ? `${txFrame.msgName} → ${rxFrame.msgName} canlı MAVLink bağlantısı üzerinden doğrulandı (${rttMs} ms).`
       : `${txFrame.msgName} (${session.host}:${session.targetPort}) gönderildi; ${timeoutMs} ms içinde uzak SITL yanıtı gelmedi.`,
     txFrame,
     rxFrame,

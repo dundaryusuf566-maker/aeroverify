@@ -91,6 +91,8 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
     } else if (next === 'ardupilot') {
       setListenPort(14550);
       setTargetPort(14555);
+    } else if (next === 'ardupilot_tcp') {
+      setTargetPort(5762);
     }
   };
 
@@ -104,7 +106,9 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
         host: '127.0.0.1',
         emulateAutopilot,
       };
-      if (profile !== 'loopback_sim') {
+      if (profile === 'ardupilot_tcp') {
+        body.targetPort = targetPort;
+      } else if (profile !== 'loopback_sim') {
         body.listenPort = listenPort;
         body.targetPort = targetPort;
       }
@@ -120,7 +124,7 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
       setBridgeStatus(json.data as ExternalSitlBridgeStatus);
       onRefreshAudit();
     } catch (err) {
-      setBridgeError(err instanceof Error ? err.message : 'UDP köprüsü başlatılamadı.');
+      setBridgeError(err instanceof Error ? err.message : 'MAVLink köprüsü başlatılamadı.');
     } finally {
       setBridgeBusy(false);
     }
@@ -317,10 +321,10 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
           <div>
             <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 inline-flex items-center gap-1.5">
               <Activity className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
-              <span>Harici PX4 / ArduPilot SITL Canlı UDP Köprüsü</span>
+              <span>Harici PX4 / ArduPilot SITL Canlı MAVLink Köprüsü</span>
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Gerçek çift yönlü OS UDP soketi (<code className="font-mono text-[11px]">127.0.0.1</code> loopback) ile harici PX4/ArduPilot SITL veya dahili loopback eşine bağlanın.
+              Gerçek çift yönlü UDP/TCP soketi (yalnızca <code className="font-mono text-[11px]">127.0.0.1</code> loopback) ile Mission Planner ArduPilot SITL'ine (TCP 5762), harici PX4/ArduPilot SITL'e veya dahili loopback eşine bağlanın.
             </p>
           </div>
           <span
@@ -341,8 +345,9 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
           {(
             [
               { id: 'loopback_sim', label: 'Yerel Loopback Test (Canlı UDP)' },
+              { id: 'ardupilot_tcp', label: 'ArduPilot SITL / Mission Planner (TCP 5762)' },
               { id: 'px4', label: 'PX4 (14540↔14580)' },
-              { id: 'ardupilot', label: 'ArduPilot (14550)' },
+              { id: 'ardupilot', label: 'ArduPilot UDP (14550)' },
             ] as const
           ).map((item) => (
             <button
@@ -378,6 +383,20 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
               <option value="PX4">PX4 Autopilot Eşi</option>
               <option value="ARDUPILOT">ArduPilot Eşi</option>
             </select>
+          ) : profile === 'ardupilot_tcp' ? (
+            <label className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-500">
+              <span>TCP</span>
+              <input
+                type="number"
+                min={1024}
+                max={65535}
+                aria-label="ArduPilot SITL TCP portu"
+                disabled={bridgeStatus?.connected}
+                value={targetPort}
+                onChange={(e) => setTargetPort(Number(e.target.value) || 5762)}
+                className="w-20 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+              />
+            </label>
           ) : (
             <>
               <label className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-500">
@@ -416,7 +435,7 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-cyan-600 hover:bg-cyan-700 text-white disabled:opacity-50 cursor-pointer"
             >
               <Plug className="w-3.5 h-3.5" />
-              <span>{bridgeBusy ? 'Bağlanıyor…' : 'UDP Soketini Bağla'}</span>
+              <span>{bridgeBusy ? 'Bağlanıyor…' : profile === 'ardupilot_tcp' ? 'SITL\'e Bağlan' : 'UDP Soketini Bağla'}</span>
             </button>
           ) : (
             <button
@@ -446,7 +465,10 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
           >
             <div className="flex flex-wrap items-center justify-between gap-2 font-mono tabular-nums text-[11px] text-slate-600 dark:text-slate-400">
               <span>
-                127.0.0.1:{bridgeStatus.listenPort} ↔ :{bridgeStatus.targetPort} · SysID {bridgeStatus.vehicleSysId ?? '—'}
+                {bridgeStatus.profile === 'ardupilot_tcp'
+                  ? `TCP 127.0.0.1:${bridgeStatus.targetPort}`
+                  : `127.0.0.1:${bridgeStatus.listenPort} ↔ :${bridgeStatus.targetPort}`}{' '}
+                · SysID {bridgeStatus.vehicleSysId ?? '—'} · {bridgeStatus.liveTelemetry.flightMode}
               </span>
               <span>
                 RX <strong className="text-emerald-600 dark:text-emerald-400">{bridgeStatus.packetsRx}</strong> · TX{' '}

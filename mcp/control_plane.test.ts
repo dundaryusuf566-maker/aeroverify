@@ -19,7 +19,7 @@ test('MCP initialize, tools/list, and resources/read follow JSON-RPC 2.0 spec', 
 
   const toolsRes = await handleMcpJsonRpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
   const tools = (toolsRes.result as { tools: Array<{ name: string }> }).tools;
-  assert.equal(tools.length, 27);
+  assert.equal(tools.length, 28);
   assert.equal(tools.length, MCP_TOOLS.length);
   assert.ok(tools.some((t) => t.name === 'run_closed_loop_verify'));
   assert.ok(tools.some((t) => t.name === 'inspect_mavlink_frame'));

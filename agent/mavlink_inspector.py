@@ -21,7 +21,7 @@ CRC_EXTRA_TABLE: Dict[int, int] = {
     24: 24,   # GPS_RAW_INT
     30: 39,   # ATTITUDE
     32: 185,  # LOCAL_POSITION_NED
-    39: 254,  # MISSION_ITEM_INT
+    73: 38,   # MISSION_ITEM_INT
     47: 153,  # MISSION_ACK
     74: 20,   # VFR_HUD
     76: 152,  # COMMAND_LONG
@@ -40,7 +40,7 @@ MSG_NAME_TABLE: Dict[int, str] = {
     24: "GPS_RAW_INT",
     30: "ATTITUDE",
     32: "LOCAL_POSITION_NED",
-    39: "MISSION_ITEM_INT",
+    73: "MISSION_ITEM_INT",
     47: "MISSION_ACK",
     74: "VFR_HUD",
     76: "COMMAND_LONG",

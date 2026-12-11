@@ -142,8 +142,8 @@ int main() {
     auto mi = mavlink::encodeFrame(
         14, 255, 190, mavlink::MsgId::MISSION_ITEM_INT, 1100,
         mavlink::buildMissionItemIntPayload(1, 1, 1, 3, 16, 410085000, 289786000, 20.0f), "{}");
-    check(mi.crcValid && mavlink::decodeFrame(mi.rawBytes).msgid == 39,
-          "MAVLink v2 MISSION_ITEM_INT (#39) passes CRC-16/X.25 with CRC_EXTRA=254");
+    check(mi.crcValid && mavlink::decodeFrame(mi.rawBytes).msgid == 73,
+          "MAVLink v2 MISSION_ITEM_INT (#73) passes CRC-16/X.25 with CRC_EXTRA=38");
   }
 
   // 8. Compound hardware & sensor faults (motor degradation + baro drift + compass bias)

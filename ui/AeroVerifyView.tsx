@@ -46,6 +46,7 @@ import {
 } from './aeroVerify';
 import { AeroAgentWorkbench } from './AeroAgentWorkbench';
 import { MissionPlannerPanel } from './MissionPlannerPanel';
+import { ArduPilotFlightTestPanel } from './ArduPilotFlightTestPanel';
 import { ExternalSitlAndLogsPanel } from './ExternalSitlAndLogsPanel';
 import { FlightReplay3DPanel, SwarmReplay3DPanel, TerrainReplay3DPanel } from './Lazy3DPanels';
 import { FlightParamsAndDiffPanel } from './FlightParamsAndDiffPanel';
@@ -1758,6 +1759,18 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
             {activeTab === 'mavlink' && (
               <section className="space-y-4">
                 {/* Step 2: Live External PX4/ArduPilot SITL UDP Bridge + DataFlash (.bin) & PX4 ULog (.ulg) Analyzer */}
+                {/* Real ArduCopter firmware-in-the-loop flight test (Mission Planner SITL over TCP) */}
+                <ArduPilotFlightTestPanel
+                  apiBase={apiBase}
+                  onRefreshAudit={() => {
+                    void fetch(`${apiBase}/api/aeroverify/status`)
+                      .then((r) => r.json())
+                      .then((st: AeroStatusPayload) => {
+                        if (st && st.recentAudit) setAuditLog(st.recentAudit);
+                      })
+                      .catch(() => {});
+                  }}
+                />
                 <ExternalSitlAndLogsPanel
                   apiBase={apiBase}
                   activeReport={report}
@@ -1892,7 +1905,7 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                         >
                           <option value="PARAM_SET">PARAM_SET (#23)</option>
                           <option value="COMMAND_LONG">COMMAND_LONG (#76)</option>
-                          <option value="MISSION_ITEM_INT">MISSION_ITEM_INT (#39)</option>
+                          <option value="MISSION_ITEM_INT">MISSION_ITEM_INT (#73)</option>
                         </select>
 
                         {mavCmdAction === 'PARAM_SET' && (

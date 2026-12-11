@@ -12,6 +12,8 @@ export const MAX_TLOG_BYTES = 2 * 1024 * 1024; // 2 MB hard safety cap
 export const CRC_EXTRA_TABLE: Record<number, number> = {
   0: 50,    // HEARTBEAT
   1: 124,   // SYS_STATUS
+  2: 137,   // SYSTEM_TIME
+  11: 89,   // SET_MODE
   20: 214,  // PARAM_REQUEST_READ
   21: 159,  // PARAM_REQUEST_LIST
   22: 220,  // PARAM_VALUE
@@ -19,18 +21,32 @@ export const CRC_EXTRA_TABLE: Record<number, number> = {
   24: 24,   // GPS_RAW_INT
   30: 39,   // ATTITUDE
   32: 185,  // LOCAL_POSITION_NED
-  39: 254,  // MISSION_ITEM_INT
+  33: 104,  // GLOBAL_POSITION_INT
+  36: 222,  // SERVO_OUTPUT_RAW
+  42: 28,   // MISSION_CURRENT
+  62: 183,  // NAV_CONTROLLER_OUTPUT
+  65: 118,  // RC_CHANNELS
+  66: 148,  // REQUEST_DATA_STREAM
+  73: 38,   // MISSION_ITEM_INT
   47: 153,  // MISSION_ACK
   74: 20,   // VFR_HUD
   76: 152,  // COMMAND_LONG
   77: 143,  // COMMAND_ACK
+  84: 143,  // SET_POSITION_TARGET_LOCAL_NED
+  111: 34,  // TIMESYNC
+  147: 154, // BATTERY_STATUS
   193: 71,  // EKF_STATUS_REPORT
+  241: 90,  // VIBRATION
+  242: 104, // HOME_POSITION
+  245: 130, // EXTENDED_SYS_STATE
   253: 83,  // STATUSTEXT
 };
 
 export const MSG_NAME_TABLE: Record<number, string> = {
   0: 'HEARTBEAT',
   1: 'SYS_STATUS',
+  2: 'SYSTEM_TIME',
+  11: 'SET_MODE',
   20: 'PARAM_REQUEST_READ',
   21: 'PARAM_REQUEST_LIST',
   22: 'PARAM_VALUE',
@@ -38,12 +54,24 @@ export const MSG_NAME_TABLE: Record<number, string> = {
   24: 'GPS_RAW_INT',
   30: 'ATTITUDE',
   32: 'LOCAL_POSITION_NED',
-  39: 'MISSION_ITEM_INT',
+  33: 'GLOBAL_POSITION_INT',
+  36: 'SERVO_OUTPUT_RAW',
+  42: 'MISSION_CURRENT',
+  62: 'NAV_CONTROLLER_OUTPUT',
+  65: 'RC_CHANNELS',
+  66: 'REQUEST_DATA_STREAM',
+  73: 'MISSION_ITEM_INT',
   47: 'MISSION_ACK',
   74: 'VFR_HUD',
   76: 'COMMAND_LONG',
   77: 'COMMAND_ACK',
+  84: 'SET_POSITION_TARGET_LOCAL_NED',
+  111: 'TIMESYNC',
+  147: 'BATTERY_STATUS',
   193: 'EKF_STATUS_REPORT',
+  241: 'VIBRATION',
+  242: 'HOME_POSITION',
+  245: 'EXTENDED_SYS_STATE',
   253: 'STATUSTEXT',
 };
 
@@ -160,6 +188,8 @@ export interface DecodedMavlinkFrame {
   computedCrcHex: string;
   payload: Buffer;
   decodedFields: Record<string, unknown>;
+  /** Raw wire bytes of the frame (set by the stream parser). */
+  raw?: Buffer;
 }
 
 function readPaddedPayload(payload: Buffer, minLen: number): Buffer {
@@ -217,7 +247,40 @@ export function decodeMavlinkV2Buffer(buf: Buffer): DecodedMavlinkFrame {
   const crcValid = crcExtra !== undefined ? wireCrc === computedCrc : true;
 
   const decodedFields: Record<string, unknown> = {};
-  if (msgid === 1) {
+  if (msgid === 0) {
+    // HEARTBEAT
+    const p = readPaddedPayload(payload, 9);
+    decodedFields.customMode = p.readUInt32LE(0);
+    decodedFields.mavType = p[4];
+    decodedFields.autopilotId = p[5];
+    decodedFields.baseMode = p[6];
+    decodedFields.systemStatus = p[7];
+    decodedFields.armed = (p[6] & 0x80) !== 0;
+  } else if (msgid === 33) {
+    // GLOBAL_POSITION_INT
+    const p = readPaddedPayload(payload, 28);
+    decodedFields.timeBootMs = p.readUInt32LE(0);
+    decodedFields.latDeg = p.readInt32LE(4) / 1e7;
+    decodedFields.lonDeg = p.readInt32LE(8) / 1e7;
+    decodedFields.altMslM = Number((p.readInt32LE(12) / 1000).toFixed(3));
+    decodedFields.relAltM = Number((p.readInt32LE(16) / 1000).toFixed(3));
+    decodedFields.vxMps = p.readInt16LE(20) / 100;
+    decodedFields.vyMps = p.readInt16LE(22) / 100;
+    decodedFields.vzMps = p.readInt16LE(24) / 100;
+    decodedFields.headingDeg = p.readUInt16LE(26) === 65535 ? null : p.readUInt16LE(26) / 100;
+  } else if (msgid === 36) {
+    // SERVO_OUTPUT_RAW (servo1..8 PWM in µs)
+    const p = readPaddedPayload(payload, 21);
+    decodedFields.servoPwm = Array.from({ length: 8 }, (_, i) => p.readUInt16LE(4 + i * 2));
+  } else if (msgid === 74) {
+    // VFR_HUD
+    const p = readPaddedPayload(payload, 20);
+    decodedFields.groundspeedMps = Number(p.readFloatLE(4).toFixed(2));
+    decodedFields.altM = Number(p.readFloatLE(8).toFixed(2));
+    decodedFields.climbMps = Number(p.readFloatLE(12).toFixed(2));
+    decodedFields.headingDeg = p.readInt16LE(16);
+    decodedFields.throttlePct = p.readUInt16LE(18);
+  } else if (msgid === 1) {
     // SYS_STATUS
     const p = readPaddedPayload(payload, 31);
     decodedFields.voltageV = Number((p.readUInt16LE(14) / 1000).toFixed(2));
@@ -388,7 +451,7 @@ export function executeBidirectionalMavlinkCommand(input: Record<string, unknown
       seq: bidirectionalSeq++,
       sysid: 255,
       compid: 190,
-      msgid: 39,
+      msgid: 73,
       payload: reqPayload,
       fields: { seq, latDeg: Number(latDeg.toFixed(6)), lonDeg: Number(lonDeg.toFixed(6)), altM },
     });
