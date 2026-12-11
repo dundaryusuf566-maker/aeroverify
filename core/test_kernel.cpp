@@ -107,6 +107,25 @@ int main() {
     check(gpsFixedRep.metrics.maxEkfDriftM < gpsBadRep.metrics.maxEkfDriftM,
           "Optical flow fallback sharply reduces GPS-denied EKF drift");
     check(gpsFixedRep.passed, "Mitigated GPS-denied scenario passes safety corridor envelope");
+
+    // Calibrated against ArduCopter SITL: without aiding the EKF failsafe lands the vehicle (FS_EKF_ACTION=1)
+    bool ekfFs = false;
+    for (const auto& ev : gpsBadRep.events) ekfFs = ekfFs || ev.code == "EKF_FAILSAFE";
+    bool fixedEkfFs = false;
+    for (const auto& ev : gpsFixedRep.events) fixedEkfFs = fixedEkfFs || ev.code == "EKF_FAILSAFE";
+    check(ekfFs && gpsBadRep.metrics.gpsFailsafeTriggered && !fixedEkfFs,
+          "Unaided GPS loss triggers the EKF failsafe LAND; optical flow aiding prevents it");
+  }
+
+  // 5b. Lean-angle limit applies to the TOTAL tilt (as ArduPilot does), not to each axis separately
+  {
+    auto cfg = sim::presetScenario("nominal_hover");
+    cfg.turbulenceIntensity = 0.0;
+    auto rep = sim::runSimulation(cfg);
+    double maxCombined = 0.0;
+    for (const auto& s : rep.telemetry) maxCombined = std::max(maxCombined, std::hypot(s.rollDeg, s.pitchDeg));
+    check(maxCombined <= cfg.pid.maxTiltDeg + 3.0,
+          "Diagonal manoeuvre stays within the total lean-angle limit (+3 deg attitude overshoot)");
   }
 
   // 6. JSON config parser applies partial PID overrides safely

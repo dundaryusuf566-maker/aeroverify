@@ -4,10 +4,13 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   FIDELITY_SCENARIOS,
   compareMetrics,
   computeTrackMetrics,
+  kernelInputFor,
+  type FidelityMetrics,
   kernelTelemetryToTrack,
   runSitlFidelityBenchmark,
   windFromDirectionDeg,
@@ -66,12 +69,36 @@ test('compareMetrics: absolute/relative tolerances and one-sided null values', (
 
 test('internal kernel telemetry maps onto the shared track format for every benchmark scenario', async () => {
   for (const id of Object.keys(FIDELITY_SCENARIOS)) {
-    const run = await runSingleSitlMission({ scenarioId: id, airframeType: 'quadcopter_x' });
+    const run = await runSingleSitlMission(kernelInputFor(FIDELITY_SCENARIOS[id]));
     const track = kernelTelemetryToTrack(run.telemetry as Array<Record<string, unknown>>, FIDELITY_SCENARIOS[id]);
     assert.ok(track.length > 10, id);
     const m = computeTrackMetrics(track, FIDELITY_SCENARIOS[id]);
     assert.ok(Number.isFinite(m.finalGoalDistM) && m.maxMotorPct !== null, id);
   }
+});
+
+test('calibration regression: the internal model still agrees with the stored real ArduCopter SITL measurements', async () => {
+  // mcp/fidelity_reference.json was measured on ArduCopter 4.8 SITL with run_sitl_fidelity_benchmark.
+  // This keeps CI honest without a simulator: a physics change that breaks sim-to-firmware agreement fails here.
+  const ref = JSON.parse(readFileSync(new URL('./fidelity_reference.json', import.meta.url), 'utf8')) as {
+    scenarios: Record<string, FidelityMetrics>;
+  };
+  let agree = 0;
+  let total = 0;
+  for (const [id, real] of Object.entries(ref.scenarios)) {
+    const sc = FIDELITY_SCENARIOS[id];
+    assert.ok(sc, `unknown reference scenario ${id}`);
+    const run = await runSingleSitlMission(kernelInputFor(sc));
+    const internal = computeTrackMetrics(kernelTelemetryToTrack(run.telemetry as Array<Record<string, unknown>>, sc), sc);
+    const rows = compareMetrics(internal, real).filter((r) => r.agree !== null);
+    const ok = rows.filter((r) => r.agree).length;
+    agree += ok;
+    total += rows.length;
+    const misses = rows.filter((r) => !r.agree).map((r) => `${r.key}: iç=${r.internal} gerçek=${r.real}`);
+    assert.ok(ok / rows.length >= 0.7, `${id} agreement ${ok}/${rows.length} — ${misses.join(', ')}`);
+  }
+  assert.ok(Object.keys(ref.scenarios).some((id) => FIDELITY_SCENARIOS[id]?.holdout), 'a hold-out scenario is part of the reference');
+  assert.ok(agree / total >= 0.85, `overall agreement ${agree}/${total}`);
 });
 
 const SITL_PORT = Number(process.env.AEROVERIFY_SITL_TCP_PORT || 0);

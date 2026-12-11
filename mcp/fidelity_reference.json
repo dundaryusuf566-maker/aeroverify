@@ -1,0 +1,58 @@
+{
+  "description": "Gerçek ArduCopter SITL ölçümleri (SIM_STATE gerçek konum). İç modelin kalibrasyon regresyon testi (mcp/sitl_fidelity.test.ts) bu değerlere karşı çalışır.",
+  "firmware": "ArduCopter V4.8.0-dev (git 5e0714d), SITL --model +, varsayılan SIM_FRAME parametreleri",
+  "measuredOn": "2026-12-11",
+  "tool": "run_sitl_fidelity_benchmark (AeroVerify 1.13.0)",
+  "scenarios": {
+    "nominal_hover": {
+      "finalGoalDistM": 0.04,
+      "timeToTargetS": 7.6,
+      "maxTiltDeg": 22.2,
+      "rmsTiltDeg": 13.44,
+      "maxAltDeviationM": 2,
+      "maxGroundSpeedMps": 5.3,
+      "maxMotorPct": 73.8,
+      "finalMode": "GUIDED"
+    },
+    "wind_energy_crisis": {
+      "finalGoalDistM": 104.54,
+      "timeToTargetS": null,
+      "maxTiltDeg": 36.6,
+      "rmsTiltDeg": 35.79,
+      "maxAltDeviationM": 0.12,
+      "maxGroundSpeedMps": 4.8,
+      "maxMotorPct": 83.3,
+      "finalMode": "GUIDED"
+    },
+    "gps_denied_urban": {
+      "finalGoalDistM": 37.93,
+      "timeToTargetS": 8.4,
+      "maxTiltDeg": 24,
+      "rmsTiltDeg": 14.24,
+      "maxAltDeviationM": 7.36,
+      "maxGroundSpeedMps": 5.3,
+      "maxMotorPct": 68.3,
+      "finalMode": "LAND"
+    },
+    "actuator_sensor_fault": {
+      "finalGoalDistM": 0.03,
+      "timeToTargetS": 8.8,
+      "maxTiltDeg": 32.6,
+      "rmsTiltDeg": 18.58,
+      "maxAltDeviationM": 4.79,
+      "maxGroundSpeedMps": 5.1,
+      "maxMotorPct": 88.7,
+      "finalMode": "GUIDED"
+    },
+    "holdout_crosswind": {
+      "finalGoalDistM": 0.03,
+      "timeToTargetS": 9.6,
+      "maxTiltDeg": 30.2,
+      "rmsTiltDeg": 20.9,
+      "maxAltDeviationM": 5,
+      "maxGroundSpeedMps": 8.4,
+      "maxMotorPct": 68.5,
+      "finalMode": "GUIDED"
+    }
+  }
+}

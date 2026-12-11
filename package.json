@@ -1,6 +1,6 @@
 {
   "name": "aeroverify-hybrid",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "private": true,
   "type": "module",
   "description": "Closed-Loop Multi-Physics MAVLink/SITL Verification Agent + MCP Control Plane (C++20 + Python 3.11 + TypeScript + React)",

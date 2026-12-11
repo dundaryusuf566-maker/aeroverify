@@ -208,6 +208,8 @@ export interface TelemetrySample {
   gpsFix?: number;
   satellites?: number;
   ekfPosVar?: number;
+  /** Simulator ground truth (SIM_STATE #108, SITL only) — independent of the EKF estimate. */
+  truth?: { latDeg: number; lonDeg: number; altMslM: number; vnMps: number; veMps: number; rollDeg: number; pitchDeg: number };
 }
 
 export interface StatusTextEntry {
@@ -415,6 +417,17 @@ export class MavlinkLink extends EventEmitter {
         break;
       case 74:
         this.latest.throttlePct = Number(f.throttlePct);
+        break;
+      case 108:
+        this.latest.truth = {
+          latDeg: Number(f.latDeg),
+          lonDeg: Number(f.lonDeg),
+          altMslM: Number(f.altMslM),
+          vnMps: Number(f.vnMps),
+          veMps: Number(f.veMps),
+          rollDeg: Number(f.rollDeg),
+          pitchDeg: Number(f.pitchDeg),
+        };
         break;
       case 193:
         this.latest.ekfPosVar = Number(f.posVar);

@@ -2,7 +2,7 @@
 
 **AeroVerify** is a hybrid-language (**C++20 + Python 3.10+ + TypeScript + React/Three.js**) autonomous flight-software verification platform and **Model Context Protocol (MCP)** control plane for UAVs.
 
-Instead of generating unverified text, AeroVerify executes real closed-loop verification inside a compiled **400 Hz 6-DoF RK4 multi-physics SITL kernel**, synthesizes and validates genuine **bidirectional MAVLink v2** binary packets (`0xFD`, X.25 CRC-16/MCRF4XX), diagnoses physical failure modes, converges PID/failsafe parameters across four airframes (**Quadcopter X4**, **Hexacopter H6 Heavy**, **Fixed-Wing**, **VTOL QuadPlane**), and exports flight-ready **ArduPilot `.param`**, **QGroundControl PX4 `.params` (TSV)**, **QGC `WPL 110` (`.waypoints`)**, **`.tlog`**, **JUnit XML**, and **GitHub Actions CI/CD** artifacts.
+Instead of generating unverified text, AeroVerify executes real closed-loop verification inside a compiled **400 Hz 6-DoF RK4 multi-physics SITL kernel**, synthesizes and validates genuine **bidirectional MAVLink v2** binary packets (`0xFD`, X.25 CRC-16/MCRF4XX), diagnoses physical failure modes, converges PID/failsafe parameters across four airframes (**Quadcopter X4**, **Hexacopter H6 Heavy**, **Fixed-Wing**, **VTOL QuadPlane**), and exports SITL-verified **ArduPilot `.param`**, **QGroundControl PX4 `.params` (TSV)**, **QGC `WPL 110` (`.waypoints`)**, **`.tlog`**, **JUnit XML**, and **GitHub Actions CI/CD** artifacts.
 
 ---
 
@@ -10,12 +10,12 @@ Instead of generating unverified text, AeroVerify executes real closed-loop veri
 
 | Layer | Technology | Core Capabilities | Verified Tests |
 | :--- | :--- | :--- | :---: |
-| **Multi-Physics SITL & MAVLink v2 Kernel** | **C++20** (`g++ -O3`) | 400 Hz RK4 6-DoF dynamics, 4 airframes (`MAV_TYPE 2/13/1/22`), cascaded PID + AirMode, Dryden wind/gust/shear, LiPo sag, GPS/EKF2-Lite, motor/baro/compass faults, multi-waypoint + cylindrical geofence/NFZ avoidance, 16-message MAVLink v2 binary codec | **48 / 48** |
+| **Multi-Physics SITL & MAVLink v2 Kernel** | **C++20** (`g++ -O3`) | 400 Hz RK4 6-DoF dynamics, 4 airframes (`MAV_TYPE 2/13/1/22`), cascaded PID + AirMode, Dryden wind/gust/shear, LiPo sag, GPS/EKF2-Lite, motor/baro/compass faults, multi-waypoint + cylindrical geofence/NFZ avoidance, 16-message MAVLink v2 binary codec | **50 / 50** |
 | **Closed-Loop Verification Agent** | **Python 3.10+** | 6 deterministic failure scenarios, root-cause diagnosis, iterative PID/failsafe convergence, independent Python MAVLink CRC-16/MCRF4XX verification, airframe-specific ArduPilot `.param` generation | **10 / 10** |
-| **MCP Control Plane & Bridges** | **TypeScript / Node.js** | **29 MCP tools + 3 MCP resources** (JSON-RPC 2.0, MCP `2024-11-05`…`2025-06-18` negotiated, HTTP & `stdio`), persistent disk-backed regression archive & historical diff, 3D terrain DEM/AGL/obstacle verifier, open-loop Bode + 400 Hz Radix-2 FFT harmonic notch designer, 2–5 UAV swarm deconfliction, 5-step autonomous pipeline, CI/CD release gate (`0`/`1` exit code + JUnit XML), **real ArduCopter SITL flight test & sim-to-firmware fidelity benchmark (Mission Planner, TCP)**, PX4/ArduPilot loopback UDP/TCP bridge, `.bin`/`.ulg`/`.tlog` binary log analyzer, parallel Monte Carlo P05/P50/P95 | **55 / 55** |
+| **MCP Control Plane & Bridges** | **TypeScript / Node.js** | **29 MCP tools + 3 MCP resources** (JSON-RPC 2.0, MCP `2024-11-05`…`2025-06-18` negotiated, HTTP & `stdio`), persistent disk-backed regression archive & historical diff, 3D terrain DEM/AGL/obstacle verifier, open-loop Bode + 400 Hz Radix-2 FFT harmonic notch designer, 2–5 UAV swarm deconfliction, 5-step autonomous pipeline, CI/CD release gate (`0`/`1` exit code + JUnit XML), **real ArduCopter SITL flight test & sim-to-firmware fidelity benchmark (Mission Planner, TCP)**, PX4/ArduPilot loopback UDP/TCP bridge, `.bin`/`.ulg`/`.tlog` binary log analyzer, parallel Monte Carlo P05/P50/P95 | **56 / 56** |
 | **Operator Console & 3D Visualization** | **React 19 + Three.js + SVG** | 7-tab engineering console, 3-mode WebGL 3D Replay (Single-UAV, Multi-UAV Swarm, 3D Terrain DEM & Obstacles with live LiDAR AGL beam), interactive 2D NED Mission/NFZ planner, Bode & FFT charts, Release Trend & Historical Diff viewer, AI agent workbench with slash commands | **20 / 20** |
 
-> **Total Automated Test Coverage:** **133 / 133 passing tests** across C++20 (`48`), Python (`10`), MCP/HTTP/MAVLink control plane (`55`) and UI math + agent tooling (`20`), plus 2 opt-in tests against a **real ArduCopter SITL** (`AEROVERIFY_SITL_TCP_PORT=5762`). MAVLink wire fixtures are cross-checked against **pymavlink**. CI runs the full suite on **Linux and Windows** (`.github/workflows/ci.yml`).
+> **Total Automated Test Coverage:** **136 / 136 passing tests** across C++20 (`50`), Python (`10`), MCP/HTTP/MAVLink control plane (`56`) and UI math + agent tooling (`20`), plus 2 opt-in tests against a **real ArduCopter SITL** (`AEROVERIFY_SITL_TCP_PORT=5762`). MAVLink wire fixtures are cross-checked against **pymavlink**. CI runs the full suite on **Linux and Windows** (`.github/workflows/ci.yml`).
 
 ---
 
@@ -86,7 +86,7 @@ aeroverify/
 ├── vite.config.ts                   # Vite + Tailwind CSS v4 configuration
 ├── tsconfig.json                    # Standalone TypeScript config
 ├── .env.example                     # Optional host/token/runtime/Gemini settings (all optional)
-├── .github/workflows/ci.yml         # Linux + Windows CI: typecheck, 133 tests, build, CI gate
+├── .github/workflows/ci.yml         # Linux + Windows CI: typecheck, 136 tests, build, CI gate
 ├── scripts/
 │   ├── build-core.mjs               # Cross-platform C++20 kernel build (no make needed; Windows-safe)
 │   └── test-agent.ts                # Cross-platform Python test runner (python3 / python / py -3)
@@ -96,7 +96,7 @@ aeroverify/
 │   ├── mavlink_v2.hpp               # 16-message 0xFD wire codec + X.25 CRC-16/MCRF4XX
 │   ├── json_lite.hpp                # Depth-bounded, NaN/Inf-safe JSON engine
 │   ├── main.cpp                     # Native CLI runner (--stdin / --scenario / --list-scenarios)
-│   └── test_kernel.cpp              # 48 deterministic C++20 unit tests (incl. hostile JSON input)
+│   └── test_kernel.cpp              # 50 deterministic C++20 unit tests (incl. hostile JSON input)
 ├── agent/                           # Python 3.11 closed-loop verification agent
 │   ├── closed_loop_agent.py         # 6-scenario x 4-airframe diagnosis & convergence loop
 │   ├── mavlink_inspector.py         # Independent 16-message Python CRC-16/MCRF4XX auditor
@@ -123,7 +123,8 @@ aeroverify/
 │   ├── regression_archive.ts        # Atomic disk-backed release archive, trends & diffs
 │   ├── http_server.test.ts          # HTTP API: guards, 404s, job queue, MCP notifications
 │   ├── mavlink_link.test.ts         # pymavlink wire fixtures, fake ArduCopter peer, optional real SITL flight
-│   ├── sitl_fidelity.test.ts        # Fidelity metrics/tolerances + optional real SITL benchmark
+│   ├── sitl_fidelity.test.ts        # Fidelity metrics/tolerances, calibration regression + optional real SITL benchmark
+│   ├── fidelity_reference.json      # Real ArduCopter 4.8 SITL measurements (calibration regression reference)
 │   └── *.test.ts                    # 55 MCP, HTTP, MAVLink & domain engine unit/integration tests
 ├── data/
 │   └── regression_archive.json      # Auto-seeded atomic release regression store (<= 120 entries)
@@ -167,12 +168,12 @@ aeroverify/
 
 | Scenario ID | Baseline Failure Mode | Autonomous Agent Diagnosis & Fix | Iterations | Result | MAVLink CRC |
 | :--- | :--- | :--- | :---: | :---: | :---: |
-| `pid_oscillation_step` | **FAIL (36)** — `198.3%` roll overshoot, `4.50 s` settling | Lower outer `rollP/pitchP`, increase `rateP/rateD` damping, trim `rateI` | 3 | **PASS (100)** | 100% |
-| `wind_energy_crisis` | **FAIL (46)** — `12.26 V` sag, `94.6%` motor saturation | Constrain cruise speed & lean angle, enable `ECO_RTL` at `>= 13.55 V` | 2 | **PASS (100)** | 100% |
-| `gps_denied_urban` | **WARN (72)** — `14.27 m` EKF horizontal drift | Enable `opticalFlowEnabled` & `OPTICAL_FLOW_FALLBACK`, tighten EKF innovation gate | 2 | **PASS (100)** | 100% |
-| `actuator_sensor_fault` | **FAIL** — M2 `78%` thrust, baro drift, `28°` compass EMI | Activate adaptive mixer compensation, laser rangefinder (`RNGFND1`), and `GSF_YAW_RESET` | 2 | **PASS (100)** | 100% |
-| `mission_geofence_rtl` | **FAIL** — Direct waypoint leg breaches NFZ | Enable `AVOID_AND_CLAMP` (`FENCE_ENABLE=1`, `OA_TYPE=2`) tangential repulsion & gentle turn rate | 2 | **PASS (100)** | 100% |
-| `nominal_hover` | **PASS (100)** — Within all safety envelopes | Certified without unnecessary parameter churn | 1 | **PASS (100)** | 100% |
+| `pid_oscillation_step` | **FAIL (0)** — `201.6%` roll overshoot, `4.50 s` settling, loss of control after the step | Lower outer `rollP/pitchP`, increase `rateP/rateD` damping, trim `rateI` | 3 | **PASS (100)** | 100% |
+| `wind_energy_crisis` | **FAIL (48)** — `12.65 V` sag, no headway into a 16 m/s gust (`79 m` of `86 m` left) | Constrain cruise speed & lean angle, enable `ECO_RTL` at `>= 13.55 V` | 2 | **PASS (100)** | 100% |
+| `gps_denied_urban` | **WARN (72)** — `14.3 m` EKF drift, then EKF failsafe → LAND (as real ArduCopter does) | Enable `opticalFlowEnabled` & `OPTICAL_FLOW_FALLBACK`, tighten EKF innovation gate | 2 | **PASS (100)** | 100% |
+| `actuator_sensor_fault` | **FAIL (44)** — M2 `78%` thrust, `5.9 m` baro-drift altitude error, `28°` compass EMI | Activate adaptive mixer compensation, laser rangefinder (`RNGFND1`), and `GSF_YAW_RESET` | 2 | **PASS (100)** | 100% |
+| `mission_geofence_rtl` | **FAIL (68)** — Direct waypoint leg breaches NFZ by `6.7 m` (airspace breach = hard FAIL) | Enable `AVOID_AND_CLAMP` (`FENCE_ENABLE=1`, `OA_TYPE=2`) tangential repulsion & gentle turn rate | 2 | **PASS (100)** | 100% |
+| `nominal_hover` | **PASS (100)** — Within all safety envelopes | Verified without unnecessary parameter churn | 1 | **PASS (100)** | 100% |
 
 ---
 
@@ -281,7 +282,7 @@ Protocol notes: the server negotiates MCP `2024-11-05`, `2025-03-26` and `2025-0
 ```bash
 npm install
 npm run build:core   # Compiles the C++20 400 Hz SITL kernel (-O3), cross-platform
-npm test             # C++20 (48) + Python (10) + MCP/HTTP/MAVLink (55) + UI (20) = 133 tests
+npm test             # C++20 (50) + Python (10) + MCP/HTTP/MAVLink (56) + UI (20) = 136 tests
 npm run dev          # Operator console on http://localhost:3001
 ```
 
@@ -292,9 +293,9 @@ Open `http://localhost:3001`. The header status chip turns green when the kernel
 | Script | What it does |
 | :--- | :--- |
 | `npm run build:core` | Builds `core/bin/sitl_kernel[.exe]` + test binary (incremental; `--force` / `npm run clean:core`) |
-| `npm run test:core` | Builds and runs the 48 C++20 kernel tests |
+| `npm run test:core` | Builds and runs the 50 C++20 kernel tests |
 | `npm run test:agent` | Runs the 10 Python agent tests with the auto-detected interpreter |
-| `npm run test:mcp` | 55 MCP / HTTP / MAVLink / fidelity / archive / terrain / frequency tests (+ 2 real SITL tests on ports N and N+1 when `AEROVERIFY_SITL_TCP_PORT` is set) |
+| `npm run test:mcp` | 56 MCP / HTTP / MAVLink / fidelity / archive / terrain / frequency tests (+ 2 real SITL tests on ports N and N+1 when `AEROVERIFY_SITL_TCP_PORT` is set) |
 | `npm run test:ui` | 20 UI math & agent-tooling tests using real kernel reports |
 | `npm test` (`test:all`) | Everything above, in order |
 | `npm run typecheck` | `tsc` strict type-check of UI, MCP, scripts and server |
@@ -343,17 +344,20 @@ The same flow is available as MCP tool `run_ardupilot_sitl_flight_test`, as `POS
 
 ### Sim-to-firmware fidelity (how close is the internal model to real ArduPilot?)
 
-**MAVLink v2 → Simülatör ↔ Gerçek Firmware Sadakati** runs each scenario in both worlds with the same start altitude, target, wind, speed/tilt limits and fault timing, then compares 7 metrics computed by the same code (arrival time, final distance, max/RMS tilt, altitude deviation, ground speed, motor command). First measured results (ArduCopter 4.8.0-dev SITL, default quad):
+**MAVLink v2 → Simülatör ↔ Gerçek Firmware Sadakati** runs each scenario in both worlds with the same start altitude, target, wind, speed/tilt limits and fault timing, then compares 7 metrics computed by the same code (arrival time, final distance, max/RMS tilt, altitude deviation, ground speed, motor command). Position and attitude on the firmware side come from the simulator's ground truth (`SIM_STATE`), not from the EKF estimate, so GPS loss and baro drift are measured physically on both sides. Effects SITL cannot reproduce (compass bias, wind shear, IMU bias, battery sag, payload) are switched off on the internal side too, so both worlds fly identical inputs.
 
-| Scenario | Agreement | Biggest deviation |
-| :--- | :---: | :--- |
-| `nominal_hover` | 71 % | internal model exceeds its own 22° tilt limit (34°); ArduCopter holds 22° |
-| `wind_energy_crisis` | 43 % | internal model too optimistic into a 16 m/s headwind (9.4 vs 6.3 m/s, arrives 7.5 s earlier) |
-| `gps_denied_urban` | 29 % | ArduCopter enters **EKF failsafe → LAND**; the internal model keeps flying to the target |
-| `actuator_sensor_fault` | 57 % | baro-drift altitude error over-estimated (5.9 vs 2.0 m) |
-| **Overall** | **50 % (LOW)** | systematic: tilt over-predicted in 4/4 scenarios |
+Measured on ArduCopter 4.8.0-dev SITL (default quad), before and after the 1.13.0 kernel calibration:
 
-These numbers are the calibration targets for the internal kernel. Not mapped 1:1 (listed per scenario in the report): compass bias, wind shear, IMU bias, battery SoC/pack and airframe mass (SITL uses its own default quad).
+| Scenario | 1.12.0 | 1.13.0 | What changed |
+| :--- | :---: | :---: | :--- |
+| `nominal_hover` | 71 % | **100 %** | total lean-angle limit + ArduPilot-style jerk-limited trajectory: 24° vs 22° (was 34°) |
+| `wind_energy_crisis` | 43 % | **100 %** | SITL-calibrated drag; both now lose ground in the 16 m/s gust (101 vs 105 m from target) |
+| `gps_denied_urban` | 29 % | **100 %** | EKF failsafe → LAND after 8.4 s of dead-reckoning, level drift with the wind, 4 s pause, 1.5/0.5 m/s descent |
+| `actuator_sensor_fault` | 57 % | **100 %** | yaw-rate integrator holds heading with a weak motor; baro drift measured on ground truth (5.9 vs 4.8 m) |
+| `holdout_crosswind` *(not used for calibration)* | — | **100 %** | 58 m crosswind leg + 5 m climb |
+| **Overall** | **50 % (LOW)** | **100 % (HIGH)** | 35 / 35 metrics within tolerance |
+
+Remaining, still within tolerance: the internal model over-predicts peak tilt by ~2–4° (attitude overshoot) and motor command by up to ~12 points. The 1.12.0 run also had a benchmark bug: SITL's default `SIM_WIND_T=0` scales wind by √(alt/60 m), silently halving the scenario wind at 15–22 m; the benchmark now sets the altitude-independent profile. `mcp/fidelity_reference.json` stores the real measurements and a CI test fails if a physics change pushes agreement below 85 %.
 
 Safety rules: loopback only; **SITL-only interlock** (the vehicle must expose `SIM_*` parameters, so a real flight controller forwarded to localhost is refused); the test refuses to start if the vehicle is already armed; only tuning parameters (`ATC_*`, `PSC_*`, `WPNAV_*`/`WP_SPD*`, `ANGLE_MAX`, …) may be changed; an error after arming always commands `LAND`; the fidelity benchmark restores every `SIM_*`/tuning parameter, always re-enables GPS and reverses the accumulated barometer drift.
 

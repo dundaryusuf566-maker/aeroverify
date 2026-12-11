@@ -128,6 +128,8 @@ struct AirframeSpec {
   double powerDrawScale = 1.0;
   double cruiseSpeedBoost = 1.0;
   double capScale = 1.0;
+  // Linear (rotor momentum) horizontal drag, N per m/s of airspeed. Zero keeps the pure quadratic model.
+  double kDragLinXy = 0.0;
 };
 
 inline std::string normalizeAirframeType(const std::string& raw) {
@@ -160,7 +162,13 @@ inline AirframeSpec resolveAirframeSpec(const std::string& rawType) {
         18.4, 1.04, 0.82, 0.44, 5.5, 0.92, 1.24, 1.48,
     };
   }
-  return AirframeSpec{};
+  // Quadcopter X4 drag calibrated against the ArduPilot SITL multicopter frame (SIM_FRAME_* defaults:
+  // 45° lean ⇒ 15 m/s; momentum drag ≈ 0.20 /s, bluff-body ≈ 0.034 /m per kg), measured with
+  // run_sitl_fidelity_benchmark. The former 0.032 N/(m/s)² under-predicted drag by ~2.5×.
+  AirframeSpec quad{};
+  quad.kDragXy = 0.060;
+  quad.kDragLinXy = 0.36;
+  return quad;
 }
 
 struct ScenarioConfig {
@@ -672,6 +680,7 @@ inline SimulationReport runSimulation(const ScenarioConfig& cfg) {
   const double armEff = af.armEff;
   const double tauMotor = af.tauMotor;
   const double kDragXy = af.kDragXy;
+  const double kDragLinXy = af.kDragLinXy;
   const double kDragZ = af.kDragZ;
   const double maxMotorThrustNom = af.maxMotorThrustNom;
   const double vNom = cfg.batteryCells * 3.7;
@@ -689,14 +698,33 @@ inline SimulationReport runSimulation(const ScenarioConfig& cfg) {
   // EKF2-lite internal estimate state
   double estN = st.n, estE = st.e, estD = st.d;
   double estVn = 0.0, estVe = 0.0, estVd = 0.0;
+  // EKF error states (estimate − truth), propagated with the IMU and pulled back by the aiding sources
+  double errN = 0.0, errE = 0.0, errD = 0.0, errVn = 0.0, errVe = 0.0, errVd = 0.0;
   double ekfPosVar = 0.04;
   double ekfVelVar = 0.02;
 
   // PID integrators & derivative filters
-  double intP = 0.0, intQ = 0.0, intVz = 0.0;
+  double intP = 0.0, intQ = 0.0, intR = 0.0, intVz = 0.0;
   double prevP = 0.0, prevQ = 0.0, prevR = 0.0;
   double dpFilt = 0.0, dqFilt = 0.0, drFilt = 0.0;
   double rollCmdFilt = 0.0, pitchCmdFilt = 0.0;
+  // Horizontal guidance state (ArduPilot AC_PosControl-style kinematic shaping + velocity PI)
+  double trajN = cfg.startNorthM, trajE = cfg.startEastM;  // shaped target position
+  double trajVn = 0.0, trajVe = 0.0;                        // shaped target velocity
+  double trajAn = 0.0, trajAe = 0.0;                        // shaped target acceleration (jerk-limited)
+  double intVn = 0.0, intVe = 0.0;
+  {
+    // Scenarios start in a settled hover: pre-load the velocity integrator and attitude with the trim
+    // that holds the vehicle against the steady wind (the real autopilot has learned it before t = 0).
+    const double w = std::hypot(cfg.windNorthMps, cfg.windEastMps);
+    const double dragPerMps = (kDragXy * w + kDragLinXy) / mass;
+    intVn = clampVal(-dragPerMps * cfg.windNorthMps, -4.0, 4.0);
+    intVe = clampVal(-dragPerMps * cfg.windEastMps, -4.0, 4.0);
+    st.pitch = -std::atan2(intVn, kGravity);
+    st.roll = std::atan2(intVe * std::cos(st.pitch), kGravity);
+    pitchCmdFilt = st.pitch;
+    rollCmdFilt = st.roll;
+  }
 
   // Dryden-like correlated turbulence filter state
   Rng rng(cfg.seed);
@@ -718,6 +746,11 @@ inline SimulationReport runSimulation(const ScenarioConfig& cfg) {
   bool compassFaultLogged = false;
   bool batteryFsTriggered = false;
   bool gpsFsTriggered = false;
+  // ArduCopter EKF failsafe (FS_EKF_ACTION = 1 → LAND) when the horizontal position estimate is lost
+  double deadReckonS = 0.0;
+  bool ekfFsTriggered = false;
+  double ekfFsStartS = 0.0;
+  bool landed = false;
   bool crashed = false;
   bool brownout = false;
   double baroBiasM = 0.0;
@@ -951,33 +984,43 @@ inline SimulationReport runSimulation(const ScenarioConfig& cfg) {
     if (!gpsLost && gpsFsTriggered) {
       gpsFsTriggered = false;
     }
+    // Without GPS failsafe policy and without optical flow the EKF dead-reckons on the IMU until it
+    // declares the position invalid; ArduCopter then runs the EKF failsafe: LAND (after a 4 s pause),
+    // latched even if GPS returns. Timing measured on ArduCopter 4.8 SITL: 8.4 s of dead-reckoning.
+    const bool unaidedDeadReckoning = gpsLost && cfg.pid.gpsFailsafeAction == "NONE" && !cfg.pid.opticalFlowEnabled;
+    deadReckonS = unaidedDeadReckoning ? deadReckonS + dt : 0.0;
+    if (!ekfFsTriggered && deadReckonS >= 8.4) {
+      ekfFsTriggered = true;
+      ekfFsStartS = t;
+      report.metrics.gpsFailsafeTriggered = true;
+      pushEvent(t, "CRITICAL", "EKF_FAILSAFE",
+                "EKF horizontal position invalid after GPS loss; failsafe LAND (no position control)");
+    }
 
-    // EKF2-lite update (with optional barometer drift vs rangefinder fusion)
+    // EKF2-lite update (with optional barometer drift vs rangefinder fusion).
+    // Modelled as an error-state filter: the estimate is the IMU-propagated truth plus an error that the
+    // aiding sources pull back towards their own bias. A real EKF has (almost) no lag on velocity, so a
+    // plain low-pass on the measurements would add phantom phase lag to every control loop.
     const double measuredD = cfg.pid.rangefinderEnabled ? st.d : (st.d - baroBiasM);
-    if (!gpsLost) {
-      const double alphaPos = clampVal(4.5 * dt, 0.0, 1.0);
-      const double alphaVel = clampVal(6.0 * dt, 0.0, 1.0);
-      estN += (st.n - estN) * alphaPos;
-      estE += (st.e - estE) * alphaPos;
-      estD += (measuredD - estD) * (8.0 * dt);
-      estVn += (st.vn - estVn) * alphaVel;
-      estVe += (st.ve - estVe) * alphaVel;
-      estVd += (st.vd - estVd) * (8.0 * dt);
-      ekfPosVar = std::max(0.03, ekfPosVar * (1.0 - 2.5 * dt));
-      ekfVelVar = std::max(0.02, ekfVelVar * (1.0 - 3.0 * dt));
-    } else {
-      // Barometer (or rangefinder if enabled) bounds altitude.
-      estD += (measuredD - estD) * (6.0 * dt);
-      estVd += (st.vd - estVd) * (6.0 * dt);
-
-      if (cfg.pid.opticalFlowEnabled || cfg.pid.gpsFailsafeAction == "OPTICAL_FLOW_FALLBACK") {
+    {
+      // Height: baro (or rangefinder) is always fused
+      errD += ((measuredD - st.d) - errD) * clampVal((gpsLost ? 6.0 : 8.0) * dt, 0.0, 1.0);
+      errVd -= errVd * clampVal(6.0 * dt, 0.0, 1.0);
+      if (!gpsLost) {
+        errN -= errN * clampVal(4.5 * dt, 0.0, 1.0);
+        errE -= errE * clampVal(4.5 * dt, 0.0, 1.0);
+        errVn -= errVn * clampVal(6.0 * dt, 0.0, 1.0);
+        errVe -= errVe * clampVal(6.0 * dt, 0.0, 1.0);
+        ekfPosVar = std::max(0.03, ekfPosVar * (1.0 - 2.5 * dt));
+        ekfVelVar = std::max(0.02, ekfVelVar * (1.0 - 3.0 * dt));
+      } else if (cfg.pid.opticalFlowEnabled || cfg.pid.gpsFailsafeAction == "OPTICAL_FLOW_FALLBACK") {
         // Optical flow measures ground velocity with small bounded bias
         const double flowBiasN = 0.08 * std::cos(0.4 * t) + 0.012 * windN;
         const double flowBiasE = 0.08 * std::sin(0.4 * t) + 0.012 * windE;
-        estVn += ((st.vn + flowBiasN) - estVn) * (4.0 * dt);
-        estVe += ((st.ve + flowBiasE) - estVe) * (4.0 * dt);
-        estN += estVn * dt;
-        estE += estVe * dt;
+        errVn += (flowBiasN - errVn) * clampVal(4.0 * dt, 0.0, 1.0);
+        errVe += (flowBiasE - errVe) * clampVal(4.0 * dt, 0.0, 1.0);
+        errN += errVn * dt;
+        errE += errVe * dt;
         ekfPosVar = std::min(0.55, ekfPosVar + 0.032 * dt);
         ekfVelVar = std::min(0.30, ekfVelVar + 0.014 * dt);
       } else {
@@ -985,13 +1028,19 @@ inline SimulationReport runSimulation(const ScenarioConfig& cfg) {
         const double biasN = cfg.imuAccelBiasMps2;
         const double biasE = -0.85 * cfg.imuAccelBiasMps2;
         const double gateDamp = clampVal(cfg.pid.ekfInnovationGate / 3.5, 0.5, 1.4);
-        estVn = st.vn + clampVal((estVn - st.vn) + biasN * gateDamp * dt, -3.5, 3.5);
-        estVe = st.ve + clampVal((estVe - st.ve) + biasE * gateDamp * dt, -3.5, 3.5);
-        estN += estVn * dt;
-        estE += estVe * dt;
+        errVn = clampVal(errVn + biasN * gateDamp * dt, -3.5, 3.5);
+        errVe = clampVal(errVe + biasE * gateDamp * dt, -3.5, 3.5);
+        errN += errVn * dt;
+        errE += errVe * dt;
         ekfPosVar = std::min(3.5, ekfPosVar + 0.24 * dt);
         ekfVelVar = std::min(2.2, ekfVelVar + 0.16 * dt);
       }
+      estN = st.n + errN;
+      estE = st.e + errE;
+      estD = st.d + errD;
+      estVn = st.vn + errVn;
+      estVe = st.ve + errVe;
+      estVd = st.vd + errVd;
     }
 
     const double ekfDriftM = std::hypot(st.n - estN, st.e - estE);
@@ -1084,6 +1133,15 @@ inline SimulationReport runSimulation(const ScenarioConfig& cfg) {
         activeMaxTiltDeg = std::min(activeMaxTiltDeg, 18.0);
         activeMaxSpeed = std::min(activeMaxSpeed, 3.5);
       }
+    }
+
+    double landDescentMps = -1.0;
+    if (ekfFsTriggered) {
+      flightMode = "EKF_FAILSAFE_LAND";
+      openLoopAttitudeHold = true;
+      // LAND_WITH_DELAY: hold altitude for 4 s, then LAND_SPEED_HIGH (1.5 m/s) above LAND_ALT_LOW (10 m),
+      // LAND_SPEED (0.5 m/s) below it.
+      landDescentMps = (t - ekfFsStartS < 4.0) ? 0.0 : ((-estD > 10.0) ? 1.5 : 0.5);
     }
 
     if (motorFaultNow && cfg.pid.motorCompensationEnabled) {
@@ -1182,6 +1240,8 @@ inline SimulationReport runSimulation(const ScenarioConfig& cfg) {
     // 4) Cascaded PID Flight Controller
     double rollCmdRad = 0.0;
     double pitchCmdRad = 0.0;
+    double rollRateFf = 0.0;
+    double pitchRateFf = 0.0;
 
     const bool inStepWindow = (std::fabs(cfg.stepRollDeg) > 0.1 &&
                                t >= cfg.stepStartS &&
@@ -1189,16 +1249,71 @@ inline SimulationReport runSimulation(const ScenarioConfig& cfg) {
 
     if (inStepWindow) {
       flightMode = "PID_STEP_TEST";
+      trajN = estN; trajE = estE; trajVn = estVn; trajVe = estVe; trajAn = 0.0; trajAe = 0.0;
       rollCmdRad = cfg.stepRollDeg * kDegToRad;
       pitchCmdRad = 0.0;
     } else if (openLoopAttitudeHold) {
-      rollCmdRad = clampVal(-0.04 * st.ve, -8.0 * kDegToRad, 8.0 * kDegToRad);
-      pitchCmdRad = clampVal(0.04 * st.vn, -8.0 * kDegToRad, 8.0 * kDegToRad);
+      trajN = estN; trajE = estE; trajVn = estVn; trajVe = estVe; trajAn = 0.0; trajAe = 0.0;
+      if (ekfFsTriggered) {
+        // No usable position/velocity: ArduCopter levels the vehicle and drifts with the wind
+        rollCmdRad = 0.0;
+        pitchCmdRad = 0.0;
+      } else {
+        rollCmdRad = clampVal(-0.04 * st.ve, -8.0 * kDegToRad, 8.0 * kDegToRad);
+        pitchCmdRad = clampVal(0.04 * st.vn, -8.0 * kDegToRad, 8.0 * kDegToRad);
+      }
     } else {
-      const double errN = cmdTargetN - estN;
-      const double errE = cmdTargetE - estE;
-      double vNDes = cfg.pid.posP * errN;
-      double vEDes = cfg.pid.posP * errE;
+      // ArduPilot AC_PosControl structure: a kinematic target trajectory (position + velocity) is shaped
+      // towards the commanded point independently of the vehicle — accelerating and braking at the
+      // navigation acceleration limit along a sqrt profile — and the vehicle tracks that trajectory with
+      // position-P + velocity-PI + acceleration feed-forward. Calibrated against real ArduCopter SITL
+      // (see mcp/sitl_fidelity.ts).
+      const bool ecoNav = (flightMode == "ECO_RTL" || flightMode == "DEGRADED_SAFE");
+      const double navAccel = ecoNav ? 1.6 : 2.5;  // m/s² (ArduCopter WP_ACC default 2.5)
+      double aFfN = 0.0, aFfE = 0.0;
+      {
+        const double tgtErrN = cmdTargetN - trajN;
+        const double tgtErrE = cmdTargetE - trajE;
+        const double tgtDist = std::hypot(tgtErrN, tgtErrE);
+        const double kP = std::max(0.2, cfg.pid.posP);
+        const double linLimit = navAccel / (kP * kP);
+        double vCmdMag = (tgtDist > linLimit) ? std::sqrt(2.0 * navAccel * (tgtDist - 0.5 * linLimit)) : kP * tgtDist;
+        vCmdMag = std::min(vCmdMag, activeMaxSpeed);
+        const double vCmdN = tgtDist > 1e-6 ? tgtErrN / tgtDist * vCmdMag : 0.0;
+        const double vCmdE = tgtDist > 1e-6 ? tgtErrE / tgtDist * vCmdMag : 0.0;
+        // shape_vel_accel: accel demand proportional to velocity error, limited, then jerk-limited
+        // (ArduCopter WP_JERK / PSC_JERK_NE default 5 m/s³).
+        const double navJerk = 5.0;
+        const double kV = navJerk / navAccel;
+        double aCmdN = kV * (vCmdN - trajVn);
+        double aCmdE = kV * (vCmdE - trajVe);
+        const double aCmdMag = std::hypot(aCmdN, aCmdE);
+        if (aCmdMag > navAccel) {
+          aCmdN *= navAccel / aCmdMag;
+          aCmdE *= navAccel / aCmdMag;
+        }
+        const double daN = aCmdN - trajAn, daE = aCmdE - trajAe;
+        const double daMag = std::hypot(daN, daE);
+        const double daScale = (daMag > navJerk * dt) ? navJerk * dt / daMag : 1.0;
+        trajAn += daN * daScale;
+        trajAe += daE * daScale;
+        aFfN = trajAn;
+        aFfE = trajAe;
+        trajVn += trajAn * dt;
+        trajVe += trajAe * dt;
+        trajN += trajVn * dt;
+        trajE += trajVe * dt;
+        // Leash: the trajectory may not run away from a vehicle that cannot keep up (headwind, tilt limit)
+        const double leash = 4.0;
+        const double lagN = trajN - estN, lagE = trajE - estE;
+        const double lag = std::hypot(lagN, lagE);
+        if (lag > leash) {
+          trajN = estN + lagN * leash / lag;
+          trajE = estE + lagE * leash / lag;
+        }
+      }
+      double vNDes = trajVn + cfg.pid.posP * (trajN - estN);
+      double vEDes = trajVe + cfg.pid.posP * (trajE - estE);
 
       // Repulsive velocity barrier for geofence & No-Fly Zone hard safety containment
       if (geofenceMitigationActive) {
@@ -1225,27 +1340,49 @@ inline SimulationReport runSimulation(const ScenarioConfig& cfg) {
           }
         }
       }
-
       const double vDesMag = std::hypot(vNDes, vEDes);
-      if (vDesMag > activeMaxSpeed) {
-        vNDes *= (activeMaxSpeed / vDesMag);
-        vEDes *= (activeMaxSpeed / vDesMag);
+      const double vDesLimit = activeMaxSpeed * 1.15;
+      if (vDesMag > vDesLimit) {
+        vNDes *= (vDesLimit / vDesMag);
+        vEDes *= (vDesLimit / vDesMag);
       }
-      const double ecoGainScale = (flightMode == "ECO_RTL" || flightMode == "DEGRADED_SAFE") ? 0.65 : 1.0;
-      const double maxAccelXy = (flightMode == "ECO_RTL" || flightMode == "DEGRADED_SAFE") ? 3.2 : 6.5;
-      const double aNDes = clampVal(cfg.pid.velXyP * ecoGainScale * (vNDes - estVn), -maxAccelXy, maxAccelXy);
-      const double aEDes = clampVal(cfg.pid.velXyP * ecoGainScale * (vEDes - estVe), -maxAccelXy, maxAccelXy);
+
+      const double velKp = cfg.pid.velXyP * (ecoNav ? 0.65 : 1.0) * (2.0 / 2.4);
+      const double velKi = 1.0;
+      const double velIMax = 4.0;  // m/s² of trim the integrator may hold (strong headwinds)
+      const double evN = vNDes - estVn;
+      const double evE = vEDes - estVe;
+      double aNDes = aFfN + velKp * evN + intVn;
+      double aEDes = aFfE + velKp * evE + intVe;
+
+      // ArduPilot limits the TOTAL lean angle (not each axis separately): scale the acceleration vector.
+      const double maxTiltRad = activeMaxTiltDeg * kDegToRad;
+      const double aLim = kGravity * std::tan(maxTiltRad);
+      const double aMag = std::hypot(aNDes, aEDes);
+      const bool accelSaturated = aMag > aLim;
+      if (accelSaturated) {
+        aNDes *= aLim / aMag;
+        aEDes *= aLim / aMag;
+      } else {
+        // Integrate only while not saturated (anti-windup)
+        intVn = clampVal(intVn + velKi * evN * dt, -velIMax, velIMax);
+        intVe = clampVal(intVe + velKi * evE * dt, -velIMax, velIMax);
+      }
 
       const double aFwd = cEstPsi * aNDes + sEstPsi * aEDes;
       const double aRight = -sEstPsi * aNDes + cEstPsi * aEDes;
-
-      const double maxTiltRad = activeMaxTiltDeg * kDegToRad;
-      const double rawPitchCmd = clampVal(-std::atan2(aFwd, kGravity), -maxTiltRad, maxTiltRad);
-      const double rawRollCmd = clampVal(std::atan2(aRight, kGravity), -maxTiltRad, maxTiltRad);
-      // Smooth outer-loop setpoint filter (tau = 0.12s) to prevent step shock during normal nav
+      const double rawPitchCmd = -std::atan2(aFwd, kGravity);
+      const double rawRollCmd = std::atan2(aRight * std::cos(rawPitchCmd), kGravity);
+      // Attitude input shaping (ATC_INPUT_TC-like, tau = 0.12 s)
       const double navAlpha = clampVal(dt / (0.12 + dt), 0.01, 0.25);
-      rollCmdFilt += navAlpha * (rawRollCmd - rollCmdFilt);
-      pitchCmdFilt += navAlpha * (rawPitchCmd - pitchCmdFilt);
+      const double dRollCmd = navAlpha * (rawRollCmd - rollCmdFilt);
+      const double dPitchCmd = navAlpha * (rawPitchCmd - pitchCmdFilt);
+      rollCmdFilt += dRollCmd;
+      pitchCmdFilt += dPitchCmd;
+      // Shaped target rate is fed forward to the rate loop (ATC_RATE_FF_ENAB), so the attitude follows
+      // the navigation command without the first-order lag of a pure angle-P loop.
+      rollRateFf = clampVal(dRollCmd / dt, -1.2, 1.2);
+      pitchRateFf = clampVal(dPitchCmd / dt, -1.2, 1.2);
       rollCmdRad = rollCmdFilt;
       pitchCmdRad = pitchCmdFilt;
     }
@@ -1261,8 +1398,10 @@ inline SimulationReport runSimulation(const ScenarioConfig& cfg) {
     } else {
       altSetpointSlew = cmdTargetAlt;
     }
+    if (landDescentMps >= 0.0) altSetpointSlew = estAlt;  // LAND: vertical speed control, no altitude target
     const double altErr = altSetpointSlew - estAlt;
-    const double vzDes = clampVal(cfg.pid.altP * altErr, -activeMaxClimb, activeMaxClimb);
+    const double vzDes = (landDescentMps >= 0.0) ? -landDescentMps
+                                                 : clampVal(cfg.pid.altP * altErr, -activeMaxClimb, activeMaxClimb);
     const double vzErr = vzDes - estVzUp;
     intVz = clampVal(intVz + vzErr * dt, -2.2, 2.2);
     const double maxAzUp = (flightMode == "ECO_RTL" || flightMode == "DEGRADED_SAFE") ? 2.2 : 4.2;
@@ -1273,8 +1412,8 @@ inline SimulationReport runSimulation(const ScenarioConfig& cfg) {
 
     // Attitude angle -> rate setpoints
     const double maxRate = 4.2;  // rad/s
-    const double pDes = clampVal(cfg.pid.rollP * (rollCmdRad - st.roll), -maxRate, maxRate);
-    const double qDes = clampVal(cfg.pid.pitchP * (pitchCmdRad - st.pitch), -maxRate, maxRate);
+    const double pDes = clampVal(cfg.pid.rollP * (rollCmdRad - st.roll) + rollRateFf, -maxRate, maxRate);
+    const double qDes = clampVal(cfg.pid.pitchP * (pitchCmdRad - st.pitch) + pitchRateFf, -maxRate, maxRate);
     const double rDes = clampVal(cfg.pid.yawP * wrapPi(yawCmdRad - estYaw), -2.5, 2.5);
 
     // Rate PID with filtered derivative on measurement
@@ -1302,14 +1441,24 @@ inline SimulationReport runSimulation(const ScenarioConfig& cfg) {
     const double inertiaScaleZ = (af.Izz / 0.055) * (maxMotorThrustNom / 10.4);
     const double tauX = (cfg.pid.rateP * ep + cfg.pid.rateI * intP + cfg.pid.rateD * dpFilt) * inertiaScaleX;
     const double tauY = (cfg.pid.rateP * eq + cfg.pid.rateI * intQ + cfg.pid.rateD * dqFilt) * inertiaScaleY;
-    const double tauZ = (cfg.pid.yawRateP * er + cfg.pid.yawRateD * drFilt) * inertiaScaleZ;
+    // Yaw: the mixer's yaw-torque path left a ~2 s rate-loop time constant, so a weak motor's steady yaw
+    // torque spun the vehicle while real ArduCopter holds heading. kYawAuthority restores a realistic yaw
+    // rate bandwidth (~0.5 s) and the integrator (ATC_RAT_YAW_I-like) trims the steady torque.
+    constexpr double kYawAuthority = 4.0;
+    const double tauZ = (kYawAuthority * cfg.pid.yawRateP * (er + 0.5 * intR) + cfg.pid.yawRateD * drFilt) * inertiaScaleZ;
 
     // Multi-airframe normalized mixer with AirMode attitude-priority desaturation
     const double thrustScale = maxMotorThrustNom / 10.4;
     const double fBase = totalThrustCmd / 4.0;
     const double fRoll = clampVal(tauX / (4.0 * armEff), -3.2 * thrustScale, 3.2 * thrustScale);
     const double fPitch = clampVal(tauY / (4.0 * armEff), -3.2 * thrustScale, 3.2 * thrustScale);
-    const double fYaw = clampVal(tauZ / (4.0 * torqueYawMax), -1.8 * thrustScale, 1.8 * thrustScale);
+    const double fYawRaw = tauZ / (4.0 * torqueYawMax);
+    const double fYaw = clampVal(fYawRaw, -1.8 * thrustScale, 1.8 * thrustScale);
+    // Yaw rate integrator (ATC_RAT_YAW_I) trims out steady yaw torque, e.g. from a weak motor;
+    // conditional integration keeps it from winding up while the yaw output is saturated.
+    if (std::fabs(fYawRaw) < 1.8 * thrustScale || fYawRaw * er < 0.0) {
+      intR = clampVal(intR + er * dt, -1.5, 1.5);
+    }
 
     std::array<double, 4> fCmd = {
         fBase - fRoll + fPitch - fYaw,
@@ -1407,8 +1556,8 @@ inline SimulationReport runSimulation(const ScenarioConfig& cfg) {
       const double vRelE = s.ve - windE;
       const double vRelD = s.vd - windD;
       const double vRelHoriz = std::hypot(vRelN, vRelE);
-      const double fxDrag = -kDragXy * vRelHoriz * vRelN;
-      const double fyDrag = -kDragXy * vRelHoriz * vRelE;
+      const double fxDrag = -(kDragXy * vRelHoriz + kDragLinXy) * vRelN;
+      const double fyDrag = -(kDragXy * vRelHoriz + kDragLinXy) * vRelE;
       const double fzDrag = -kDragZ * std::fabs(vRelD) * vRelD;
 
       // Subtle aerodynamic gust moment proportional to turbulence
@@ -1616,6 +1765,13 @@ inline SimulationReport runSimulation(const ScenarioConfig& cfg) {
       }
     }
 
+    // Controlled touchdown in a LAND failsafe: disarm and end the run (not a crash)
+    if (landDescentMps > 0.0 && -st.d <= 0.6 && std::fabs(st.vd) < 1.2) {
+      landed = true;
+      pushEvent(t, "INFO", "LANDED", "Failsafe landing completed; motors disarmed");
+      break;
+    }
+
     // Check ground impact or extreme flip crash
     if (-st.d <= 0.4 || std::fabs(st.roll) > 1.28 || std::fabs(st.pitch) > 1.28) {
       crashed = true;
@@ -1624,7 +1780,7 @@ inline SimulationReport runSimulation(const ScenarioConfig& cfg) {
     }
   }
 
-  if (!crashed) {
+  if (!crashed && !landed) {
     pushEvent(cfg.durationS, "INFO", "MISSION_COMPLETE", "SITL simulation horizon completed cleanly");
   }
 
@@ -1740,9 +1896,27 @@ inline SimulationReport runSimulation(const ScenarioConfig& cfg) {
     report.rootCauses.push_back("MISSION_INCOMPLETE");
   }
 
+  // Single-target mission that made (almost) no headway towards its goal without any failsafe explaining
+  // it — e.g. a headwind stronger than the lean-angle limit can overcome. Slow but steady progress (a
+  // deliberately derated, degraded-safe flight) is not penalised: the run horizon is not a deadline.
+  if (cfg.waypoints.empty() && !report.metrics.crashed && !report.metrics.rtlTriggered &&
+      !report.metrics.gpsFailsafeTriggered && std::fabs(cfg.stepRollDeg) < 0.1) {
+    const double legM = std::hypot(goalN - cfg.startNorthM, goalE - cfg.startEastM);
+    const double allowedM = std::max(5.0, 0.75 * legM);
+    if (legM > 1.0 && report.metrics.finalGoalDistM > allowedM) {
+      score -= 20;
+      report.failureReasons.push_back("Görev hedefine doğru ilerleme sağlanamadı: süre sonunda hedefe " +
+                                      json::fmtNum(report.metrics.finalGoalDistM, 1) + " m kaldı (rota " +
+                                      json::fmtNum(legM, 1) + " m).");
+      report.rootCauses.push_back("MISSION_NO_HEADWAY");
+    }
+  }
+
   report.score = std::max(0, std::min(100, score));
   report.passed = report.failureReasons.empty();
-  report.verdict = report.passed ? "PASS" : (report.score >= 65 ? "WARN" : "FAIL");
+  // Crashes and airspace violations are hard safety failures whatever the remaining score
+  const bool hardFail = report.metrics.crashed || report.metrics.geofenceBreached || report.metrics.noFlyZoneBreached;
+  report.verdict = report.passed ? "PASS" : ((report.score >= 65 && !hardFail) ? "WARN" : "FAIL");
 
   const auto wallEnd = std::chrono::steady_clock::now();
   report.metrics.computeTimeMs =

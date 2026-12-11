@@ -33,6 +33,7 @@ export const CRC_EXTRA_TABLE: Record<number, number> = {
   76: 152,  // COMMAND_LONG
   77: 143,  // COMMAND_ACK
   84: 143,  // SET_POSITION_TARGET_LOCAL_NED
+  108: 32,  // SIM_STATE (SITL ground truth)
   111: 34,  // TIMESYNC
   147: 154, // BATTERY_STATUS
   193: 71,  // EKF_STATUS_REPORT
@@ -66,6 +67,7 @@ export const MSG_NAME_TABLE: Record<number, string> = {
   76: 'COMMAND_LONG',
   77: 'COMMAND_ACK',
   84: 'SET_POSITION_TARGET_LOCAL_NED',
+  108: 'SIM_STATE',
   111: 'TIMESYNC',
   147: 'BATTERY_STATUS',
   193: 'EKF_STATUS_REPORT',
@@ -268,6 +270,17 @@ export function decodeMavlinkV2Buffer(buf: Buffer): DecodedMavlinkFrame {
     decodedFields.vyMps = p.readInt16LE(22) / 100;
     decodedFields.vzMps = p.readInt16LE(24) / 100;
     decodedFields.headingDeg = p.readUInt16LE(26) === 65535 ? null : p.readUInt16LE(26) / 100;
+  } else if (msgid === 108) {
+    // SIM_STATE: simulator ground truth (ArduPilot fills the float lat/lon ×1e7, so use the int fields)
+    const p = readPaddedPayload(payload, 92);
+    decodedFields.rollDeg = Number(((p.readFloatLE(16) * 180) / Math.PI).toFixed(2));
+    decodedFields.pitchDeg = Number(((p.readFloatLE(20) * 180) / Math.PI).toFixed(2));
+    decodedFields.altMslM = Number(p.readFloatLE(60).toFixed(3));
+    decodedFields.vnMps = Number(p.readFloatLE(72).toFixed(3));
+    decodedFields.veMps = Number(p.readFloatLE(76).toFixed(3));
+    decodedFields.vdMps = Number(p.readFloatLE(80).toFixed(3));
+    decodedFields.latDeg = p.readInt32LE(84) / 1e7;
+    decodedFields.lonDeg = p.readInt32LE(88) / 1e7;
   } else if (msgid === 36) {
     // SERVO_OUTPUT_RAW (servo1..8 PWM in µs)
     const p = readPaddedPayload(payload, 21);

@@ -256,7 +256,7 @@ export function getMcpErrorMessage(res: JsonRpcResponse): string | null {
 }
 export const MCP_SERVER_INFO = {
   name: 'aeroverify-mcp-control-plane',
-  version: '1.12.0',
+  version: '1.13.0',
 };
 
 const MAX_STDOUT_BYTES = 8 * 1024 * 1024;

@@ -28,6 +28,7 @@ const PYMAVLINK_FIXTURES = {
   servo: 'FD0C0000000101240000E8030000DC05E605D205DC05FF43',
   mission_item_int: 'FD25000000FFBF490000000000000000000000000000000000008866711890C845110000A041010010000101030101DD2B',
   v1_heartbeat: 'FE0900010100000000000203000403D014',
+  sim_state: 'FD5C00000001016C00000000803F000000000000000000000000CDCCCC3DCDCC4CBE9A99993E0000000000000000CDCC1CC10000000000000000000000000BA0A8CD9ED1B14E0020164400000000000000000000C03F000020C00000803E9EFEEBEACCCEE858A321',
 };
 const hex = (h: string) => Buffer.from(h, 'hex');
 
@@ -58,6 +59,14 @@ test('decoder matches pymavlink: CRC, payload truncation and field values', () =
 
   const servo = decodeMavlinkV2Buffer(hex(PYMAVLINK_FIXTURES.servo));
   assert.deepEqual((servo.decodedFields.servoPwm as number[]).slice(0, 4), [1500, 1510, 1490, 1500]);
+
+  // SIM_STATE: SITL ground truth; ArduPilot scales the float lat/lon by 1e7, the int fields are authoritative
+  const truth = decodeMavlinkV2Buffer(hex(PYMAVLINK_FIXTURES.sim_state));
+  assert.equal(truth.crcValid, true);
+  assert.ok(Math.abs((truth.decodedFields.latDeg as number) + 35.363261) < 1e-7);
+  assert.equal(truth.decodedFields.altMslM, 600.5);
+  assert.deepEqual([truth.decodedFields.vnMps, truth.decodedFields.veMps], [1.5, -2.5]);
+  assert.ok(Math.abs((truth.decodedFields.pitchDeg as number) + 11.46) < 0.01);
 
   const st = decodeMavlinkV2Buffer(hex(PYMAVLINK_FIXTURES.statustext));
   assert.equal(st.decodedFields.text, 'Arm: Need Position Estimate');

@@ -38,8 +38,17 @@ export interface FidelityScenario {
   gpsDropout?: { startS: number; durationS: number };
   motorFault?: { startS: number; motorIndex: number; efficiency: number };
   baroDrift?: { startS: number; mps: number };
-  /** Scenario aspects the real SITL cannot reproduce 1:1 (shown in the report). */
+  /**
+   * Scenario aspects the real SITL cannot reproduce 1:1 (shown in the report). They are switched off on
+   * the internal-model side too (see kernelOverrides), so both sides fly exactly the same physical inputs.
+   */
   notMapped: string[];
+  /** Applied to the internal kernel run so it matches what SITL can reproduce. */
+  kernelOverrides: Record<string, unknown>;
+  /** Kernel preset to start from when it differs from the scenario id (hold-out scenarios). */
+  kernelScenarioId?: string;
+  /** True for scenarios that were NOT used to calibrate the internal model (honest validation). */
+  holdout?: boolean;
 }
 
 export const FIDELITY_SCENARIOS: Record<string, FidelityScenario> = {
@@ -56,7 +65,8 @@ export const FIDELITY_SCENARIOS: Record<string, FidelityScenario> = {
     turbulenceIntensity: 0.3,
     maxTiltDeg: 22,
     maxHorizSpeedMps: 6.5,
-    notMapped: ['Optik akış yedeği (iç modelde açık, SITL’de kapalı)'],
+    notMapped: ['Optik akış yedeği (GPS kesintisi olmadığından etkisiz)'],
+    kernelOverrides: {},
   },
   wind_energy_crisis: {
     id: 'wind_energy_crisis',
@@ -72,7 +82,8 @@ export const FIDELITY_SCENARIOS: Record<string, FidelityScenario> = {
     maxTiltDeg: 36,
     maxHorizSpeedMps: 11.5,
     gust: { startS: 4, durationS: 10, northMps: -6.5, eastMps: -1.5 },
-    notMapped: ['Batarya: %60 başlangıç SoC ve 4S paket (SITL varsayılan paketi kullanılır)', 'Aşağı yönlü hamle (downdraft)', '0.25 kg faydalı yük'],
+    notMapped: ['Batarya: %60 başlangıç SoC ve voltaj çökmesi (SITL paketi çökmez; iç modelde dolu paket)', 'Aşağı yönlü hamle (downdraft)', '0.25 kg faydalı yük'],
+    kernelOverrides: { initialSoc: 1, payloadMassKg: 0, gustDownMps: 0 },
   },
   gps_denied_urban: {
     id: 'gps_denied_urban',
@@ -88,7 +99,8 @@ export const FIDELITY_SCENARIOS: Record<string, FidelityScenario> = {
     maxTiltDeg: 24,
     maxHorizSpeedMps: 6.5,
     gpsDropout: { startS: 4, durationS: 11 },
-    notMapped: ['IMU ivme/jiroskop biası'],
+    notMapped: ['IMU ivme/jiroskop biası (SITL IMU’su kusursuz)'],
+    kernelOverrides: { imuAccelBiasMps2: 0, imuGyroBiasRps: 0 },
   },
   actuator_sensor_fault: {
     id: 'actuator_sensor_fault',
@@ -106,8 +118,42 @@ export const FIDELITY_SCENARIOS: Record<string, FidelityScenario> = {
     motorFault: { startS: 2.5, motorIndex: 1, efficiency: 0.78 },
     baroDrift: { startS: 2, mps: 0.34 },
     notMapped: ['+28° pusula biası', 'İrtifaya bağlı rüzgâr kesmesi (wind shear)'],
+    kernelOverrides: { compassBiasDeg: 0, windShearMpsPer10m: 0 },
+  },
+  holdout_crosswind: {
+    id: 'holdout_crosswind',
+    label: 'Doğrulama (kalibrasyonda kullanılmadı): 58 m çapraz rüzgârlı uzun bacak + 5 m tırmanış',
+    durationS: 22,
+    startAltM: 20,
+    targetNorthM: 20,
+    targetEastM: 55,
+    targetAltM: 25,
+    windNorthMps: -6,
+    windEastMps: 1,
+    turbulenceIntensity: 0.4,
+    maxTiltDeg: 30,
+    maxHorizSpeedMps: 9,
+    notMapped: [],
+    holdout: true,
+    kernelScenarioId: 'nominal_hover',
+    kernelOverrides: {
+      durationS: 22,
+      startAltM: 20,
+      targetNorthM: 20,
+      targetEastM: 55,
+      targetAltM: 25,
+      windNorthMps: -6,
+      windEastMps: 1,
+      turbulenceIntensity: 0.4,
+      pid: { maxTiltDeg: 30, maxHorizSpeedMps: 9 },
+    },
   },
 };
+
+/** Kernel input for a benchmark scenario: its preset plus the overrides that keep both sides comparable. */
+export function kernelInputFor(sc: FidelityScenario): Record<string, unknown> {
+  return { scenarioId: sc.kernelScenarioId ?? sc.id, airframeType: 'quadcopter_x', ...sc.kernelOverrides };
+}
 
 // ---------------------------------------------------------------------------
 // Shared metric extraction (identical for both sources)
@@ -264,21 +310,30 @@ async function flyScenarioOnSitl(link: MavlinkLink, sc: FidelityScenario, events
   let t0Ms = 0;
   let origin: { lat: number; lon: number } | null = null;
 
+  // Ground truth (SIM_STATE) is preferred: the EKF estimate is exactly what GPS loss / baro drift corrupt,
+  // while the internal kernel reports TRUE position — both sides must measure the same physical quantity.
+  let truthAltOffset: number | null = null;
   const onFrame = (f: { msgid: number }) => {
-    if (f.msgid !== 33 || !t0Ms) return;
+    if (!t0Ms) return;
     const s = link.latest;
-    if (s.latDeg === undefined || s.lonDeg === undefined) return;
-    if (!origin) origin = { lat: s.latDeg, lon: s.lonDeg };
-    const ne = toNE(origin.lat, origin.lon, s.latDeg, s.lonDeg);
+    const truth = s.truth;
+    const useTruth = Boolean(truth && Number.isFinite(truth.latDeg) && truth.latDeg !== 0);
+    if (useTruth ? f.msgid !== 108 : f.msgid !== 33) return;
+    const lat = useTruth ? truth!.latDeg : s.latDeg;
+    const lon = useTruth ? truth!.lonDeg : s.lonDeg;
+    if (lat === undefined || lon === undefined) return;
+    if (!origin) origin = { lat, lon };
+    if (useTruth && truthAltOffset === null) truthAltOffset = truth!.altMslM - sc.startAltM;
+    const ne = toNE(origin.lat, origin.lon, lat, lon);
     const pwm = s.servoPwm?.slice(0, 4).filter((p) => p > 900);
     track.push({
       t: (link.now() - t0Ms) / 1000,
       n: ne.n,
       e: ne.e,
-      alt: s.relAltM ?? 0,
-      roll: s.rollDeg ?? 0,
-      pitch: s.pitchDeg ?? 0,
-      speed: Math.hypot(s.vxMps ?? 0, s.vyMps ?? 0),
+      alt: useTruth ? truth!.altMslM - (truthAltOffset as number) : (s.relAltM ?? 0),
+      roll: useTruth ? truth!.rollDeg : (s.rollDeg ?? 0),
+      pitch: useTruth ? truth!.pitchDeg : (s.pitchDeg ?? 0),
+      speed: useTruth ? Math.hypot(truth!.vnMps, truth!.veMps) : Math.hypot(s.vxMps ?? 0, s.vyMps ?? 0),
       motorMaxPct: pwm && pwm.length ? Math.max(...pwm.map((p) => (p - 1000) / 10)) : null,
       mode: link.vehicle.modeName,
     });
@@ -288,6 +343,11 @@ async function flyScenarioOnSitl(link: MavlinkLink, sc: FidelityScenario, events
   try {
     // 1. Environment + limits (before takeoff so the wind is steady at t=0)
     const windSpeed = Math.hypot(sc.windNorthMps, sc.windEastMps);
+    // SITL scales wind by sqrt(alt/60 m) below 60 m by default (SIM_WIND_T=0): at 15–22 m that silently
+    // halves the scenario wind. Use the altitude-independent profile, and a gust onset (SIM_WIND_TC) close
+    // to the internal model's 0.6 s ramp instead of the 5 s default.
+    await setSim('SIM_WIND_T', 1);
+    await setSim('SIM_WIND_TC', 2);
     await setSim('SIM_WIND_DIR', windFromDirectionDeg(sc.windNorthMps, sc.windEastMps));
     await setSim('SIM_WIND_SPD', round(windSpeed, 2));
     await setSim('SIM_WIND_TURB', round(sc.turbulenceIntensity * 2, 2)); // intensity 0..1 → ±m/s (documented assumption)
@@ -309,8 +369,20 @@ async function flyScenarioOnSitl(link: MavlinkLink, sc: FidelityScenario, events
       if (!link.vehicle.armed) await sleep(2000);
     }
     if (!link.vehicle.armed) throw new Error('Araç ARM edilemedi (EKF/GPS hazırlığı).');
-    const tk = await link.command(MAV_CMD.NAV_TAKEOFF, [0, 0, 0, 0, 0, 0, sc.startAltM], 3000);
-    if (tk.result !== 0) throw new Error(`TAKEOFF reddedildi (${tk.resultName}).`);
+    // Right after the previous scenario's landing the landed-detector may still be settling (strong wind
+    // on the ground): retry the takeoff for a while instead of failing the whole scenario.
+    let tk = await link.command(MAV_CMD.NAV_TAKEOFF, [0, 0, 0, 0, 0, 0, sc.startAltM], 3000);
+    const takeoffDeadline = Date.now() + 30_000;
+    while (tk.result !== 0 && Date.now() < takeoffDeadline) {
+      await sleep(2000);
+      if (!link.vehicle.armed) await link.command(MAV_CMD.COMPONENT_ARM_DISARM, [1, 0], 3000);
+      if (link.vehicle.modeName !== 'GUIDED') await link.setMode('GUIDED').catch(() => undefined);
+      tk = await link.command(MAV_CMD.NAV_TAKEOFF, [0, 0, 0, 0, 0, 0, sc.startAltM], 3000);
+    }
+    if (tk.result !== 0) {
+      const last = link.statusTexts.slice(-3).map((m) => m.text).join(' · ');
+      throw new Error(`TAKEOFF reddedildi (${tk.resultName})${last ? ` — ${last}` : ''}.`);
+    }
     const climbDeadline = Date.now() + 60_000;
     while (Date.now() < climbDeadline && (link.latest.relAltM ?? 0) < sc.startAltM * 0.95) await sleep(100);
     await sleep(4000); // let the position controller settle in the wind
@@ -401,6 +473,15 @@ async function flyScenarioOnSitl(link: MavlinkLink, sc: FidelityScenario, events
     } catch {
       /* continue with restore below */
     }
+    // Restore the simulated environment BEFORE landing: with SIM_WIND_T=1 the full scenario wind also
+    // blows at ground level, which keeps ArduCopter's landed-detector from ever declaring touchdown.
+    for (const [name, value] of [...restore].reverse()) {
+      try {
+        await link.setParam(name, value);
+      } catch {
+        events.push(`UYARI: ${name} geri yüklenemedi`);
+      }
+    }
     if (link.vehicle.armed) {
       try {
         await link.setMode('LAND', 4000);
@@ -408,13 +489,13 @@ async function flyScenarioOnSitl(link: MavlinkLink, sc: FidelityScenario, events
         /* best effort */
       }
       const landDeadline = Date.now() + 120_000;
-      while (link.vehicle.armed && Date.now() < landDeadline) await sleep(250);
-    }
-    for (const [name, value] of [...restore].reverse()) {
-      try {
-        await link.setParam(name, value);
-      } catch {
-        events.push(`UYARI: ${name} geri yüklenemedi`);
+      while (link.vehicle.armed && Date.now() < landDeadline) {
+        await sleep(250);
+        // On the ground with zero throttle but the landed-detector still not satisfied: this is a verified
+        // simulator (SIM_SPEEDUP present), so a forced disarm is safe and keeps the next scenario runnable.
+        if ((link.latest.relAltM ?? 99) < 0.3 && (link.latest.throttlePct ?? 100) === 0 && Date.now() > landDeadline - 100_000) {
+          await link.command(MAV_CMD.COMPONENT_ARM_DISARM, [0, 21196], 3000).catch(() => undefined);
+        }
       }
     }
     for (const [name, value] of tuningRestore) {
@@ -469,6 +550,8 @@ export async function runSitlFidelityBenchmark(options: {
   port?: number;
   host?: string;
   kernelRunner: KernelRunner;
+  /** Optional hook receiving the full-rate tracks (for calibration work / offline analysis). */
+  onTracks?: (scenarioId: string, internal: TrackSample[], real: TrackSample[]) => void;
 }): Promise<FidelityReport> {
   const ids = (options.scenarios?.length ? options.scenarios : Object.keys(FIDELITY_SCENARIOS)).filter((id) => id in FIDELITY_SCENARIOS);
   if (ids.length === 0) throw new Error(`Desteklenen senaryolar: ${Object.keys(FIDELITY_SCENARIOS).join(', ')}`);
@@ -485,7 +568,9 @@ export async function runSitlFidelityBenchmark(options: {
     if (vehicle.autopilot !== 'ARDUPILOT' || !vehicle.isMultirotor) throw new Error('Bu kıyaslama ArduCopter SITL gerektirir.');
     if (vehicle.armed) throw new Error('Araç zaten ARM durumda; güvenlik nedeniyle başlatılmadı.');
     await assertSimulatorVehicle(link);
-    await link.setMessageRates(DEFAULT_MESSAGE_RATES_HZ);
+    await link.setMessageRates({ ...DEFAULT_MESSAGE_RATES_HZ, 108: 10 }); // + SIM_STATE ground truth
+    const truthSeen = await link.waitFor((f) => f.msgid === 108, 2500);
+    connection += truthSeen ? ' · gerçek konum: SIM_STATE' : ' · gerçek konum yok (EKF tahmini kullanıldı)';
 
     for (const id of ids) {
       const sc = FIDELITY_SCENARIOS[id];
@@ -503,7 +588,7 @@ export async function runSitlFidelityBenchmark(options: {
         traces: { internal: [], real: [] },
       };
       try {
-        const kernel = await options.kernelRunner({ scenarioId: id, airframeType: 'quadcopter_x' });
+        const kernel = await options.kernelRunner(kernelInputFor(sc));
         const internalTrack = kernelTelemetryToTrack((kernel.telemetry as Array<Record<string, unknown>>) ?? [], sc);
         entry.internal = computeTrackMetrics(internalTrack, sc);
         entry.traces.internal = downsample(internalTrack);
@@ -511,6 +596,7 @@ export async function runSitlFidelityBenchmark(options: {
         const realTrack = await flyScenarioOnSitl(link, sc, events);
         entry.real = computeTrackMetrics(realTrack, sc);
         entry.traces.real = downsample(realTrack);
+        options.onTracks?.(id, internalTrack, realTrack);
         entry.comparisons = compareMetrics(entry.internal, entry.real);
         const scored = entry.comparisons.filter((c) => c.agree !== null);
         entry.agreementPct = scored.length ? Math.round((scored.filter((c) => c.agree).length / scored.length) * 100) : null;
@@ -558,7 +644,8 @@ export async function runSitlFidelityBenchmark(options: {
     }
   }
   for (const r of done) {
-    if (r.internal && r.real && r.internal.finalMode !== r.real.finalMode && /LAND|RTL/.test(r.real.finalMode)) {
+    const failsafeFamily = (m: string) => (/LAND/.test(m) ? 'LAND' : /RTL/.test(m) ? 'RTL' : 'NAV');
+    if (r.internal && r.real && /LAND|RTL/.test(r.real.finalMode) && failsafeFamily(r.internal.finalMode) !== failsafeFamily(r.real.finalMode)) {
       findings.push(`${r.scenarioId}: gerçek ArduCopter ${r.real.finalMode} failsafe moduna geçti; iç model bu davranışı modellemiyor (${r.internal.finalMode}).`);
     }
   }
@@ -580,7 +667,7 @@ export async function runSitlFidelityBenchmark(options: {
     md.push(`Uyum: **${r.agreementPct}%**`, '', '| Metrik | İç model | Gerçek ArduCopter | Fark | Uyum |', '| :--- | ---: | ---: | ---: | :---: |');
     for (const c of r.comparisons) md.push(`| ${c.label} (${c.unit}) | ${c.internal ?? '—'} | ${c.real ?? '—'} | ${c.delta ?? '—'} | ${c.agree ? '✓' : '✗'} |`);
     md.push(`| Son mod | ${r.internal?.finalMode} | ${r.real?.finalMode} | | |`);
-    if (r.notMapped.length) md.push('', `Eşlenemeyen öğeler: ${r.notMapped.join('; ')}`);
+    if (r.notMapped.length) md.push('', `Eşlenemeyen öğeler (adil kıyas için iç modelde de kapalı): ${r.notMapped.join('; ')}`);
     if (r.events.length) md.push('', ...r.events.map((e) => `- ${e}`));
   }
 

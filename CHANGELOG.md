@@ -1,5 +1,52 @@
 # Değişiklik Günlüğü
 
+## 1.13.0: İç model gerçek ArduCopter'a göre kalibre edildi (sadakat %50 → %100)
+
+### Sonuç (ArduCopter 4.8.0-dev SITL, gerçek konum `SIM_STATE` ile ölçüldü)
+| Senaryo | 1.12.0 | 1.13.0 |
+| :--- | :---: | :---: |
+| nominal | %71 | **%100** |
+| şiddetli rüzgâr + hamle | %43 | **%100** |
+| GPS kesintisi | %29 | **%100** |
+| motor + barometre arızası | %57 | **%100** |
+| doğrulama senaryosu (kalibrasyonda kullanılmadı) | — | **%100** |
+| **Genel** | **%50 DÜŞÜK** | **%100 YÜKSEK** (35/35 metrik) |
+
+Kalan farklar tolerans içinde: iç model tepe eğimini ~2–4° ve motor komutunu en fazla ~12 puan fazla tahmin ediyor.
+
+### Çekirdek (C++20) kalibrasyonu
+- **Toplam eğim sınırı:** ArduPilot gibi yatış açısının toplamı sınırlanıyor; önceden her eksen ayrı sınırlandığı için çapraz manevrada 22° sınırda 34°'ye çıkılıyordu.
+- **ArduPilot tarzı konum kontrolcüsü:** Araçtan bağımsız, ivme (2,5 m/s²) ve jerk (5 m/s³) sınırlı hedef yörünge; konum-P + hız-PI + ivme ileri beslemesi ve hız integratöründe anti-windup. Eski yapı hover'da ±20°'lik sürekli salınım (limit cycle) üretiyordu; RMS eğimin fazla çıkmasının asıl nedeni buydu.
+- **Hedef açı hızının ileri beslemesi** (ATC_RATE_FF benzeri) ile tutum, navigasyon komutunu gecikmesiz izliyor.
+- **EKF bir hata-durum filtresi olarak modellendi:** Tahmin, IMU ile ilerletilen gerçek değer artı bir hata. Önceki alçak geçiren filtre her kontrol döngüsüne sahte faz gecikmesi ekliyordu.
+- **Sürükleme SITL çerçevesine göre kalibre edildi:** Doğrusal (rotor momentum) + karesel terim. Eski katsayı sürüklemeyi ~2,5 kat düşük tahmin ediyordu; bu yüzden karşı rüzgârda hız fazla iyimserdi.
+- **EKF failsafe → LAND:** Yardımcı sensör olmadan GPS kaybında 8,4 s ölü hesaptan sonra (ArduCopter'da ölçüldü) araç seviyeye geliyor, rüzgârla sürükleniyor, 4 s bekleyip 1,5 / 0,5 m/s ile iniyor. GPS geri gelse de failsafe sürüyor. Yerde motorlar kapanıyor; bu bir çarpma sayılmıyor.
+- **Yaw kontrolü:** Karıştırıcının yaw yolu ~2 s'lik bir zaman sabiti bırakıyordu ve zayıf bir motorun sabit yaw torku aracı döndürüyordu. Yaw yetkisi düzeltildi ve bir yaw hız integratörü eklendi; araç artık gerçek ArduCopter gibi yönünü koruyor.
+- Senaryolar rüzgâr trim'i yüklenmiş, oturmuş bir hover'dan başlıyor.
+
+### Değerlendirme kuralları
+- **Hava sahası ihlali ve çarpma artık her zaman FAIL** (puan 65'in üstünde olsa bile; önceden WARN olabiliyordu).
+- **İlerleme yok kuralı:** Tek hedefli bir görev, hiçbir failsafe devreye girmeden rotanın %75'inden fazlası kalmışken biterse (ör. eğim sınırının yenemediği karşı rüzgâr) `MISSION_NO_HEADWAY` olarak işaretleniyor. Yavaş ama düzenli ilerleme cezalandırılmıyor.
+
+### Sadakat kıyaslaması
+- **Kıyaslama hatası düzeltildi:** SITL'in varsayılan `SIM_WIND_T=0` ayarı rüzgârı 60 m altında √(irtifa/60) ile ölçekliyordu; 15–22 m'de senaryo rüzgârı sessizce yarıya iniyordu. Artık irtifadan bağımsız rüzgâr profili kullanılıyor ve hamle başlangıcı (`SIM_WIND_TC`) iç modele yakın.
+- Gerçek tarafta konum ve tutum artık EKF tahmini yerine simülatörün **gerçek durumundan** (`SIM_STATE` #108) okunuyor. Böylece GPS kaybı ve barometre kayması iki tarafta da fiziksel olarak ölçülüyor.
+- **Adil kıyas:** SITL'in yeniden üretemediği etkiler (pusula biası, rüzgâr kesmesi, IMU biası, batarya çökmesi, faydalı yük) iç modelde de kapatılıyor.
+- Yeni **`holdout_crosswind`** doğrulama senaryosu eklendi (kalibrasyonda kullanılmadı).
+- Senaryolar arasında iniş sağlamlaştırıldı: önce ortam geri yükleniyor, sonra iniliyor. Yerde takılan bir araç (yalnızca doğrulanmış simülatörde) DISARM ediliyor. Kalkış birkaç kez yeniden deneniyor.
+- Tam hızlı izler için `onTracks` kancası eklendi.
+
+### Testler (134 → 136)
+- **Kalibrasyon regresyon testi:** `mcp/fidelity_reference.json` dosyası gerçek ArduCopter ölçümlerini saklıyor. Bir fizik değişikliği uyumu %85'in altına düşürürse CI simülatörsüz olarak kırılıyor.
+- C++: EKF failsafe LAND (optik akış ile tetiklenmemesi) ve toplam eğim sınırı testleri.
+- MAVLink: `SIM_STATE` çözümleyicisi pymavlink fixture'ı ile doğrulanıyor.
+
+### Senaryo sonuçlarına etkisi (kapalı döngü ajanı yine hepsini PASS'e getiriyor)
+- `pid_oscillation_step` FAIL (0): Yanlış ayarlı kazançlar basamaktan sonra kontrol kaybına yol açıyor.
+- `wind_energy_crisis` FAIL (48): Gerçekçi sürüklemeyle 16 m/s hamlede ilerleme yok.
+- `mission_geofence_rtl` FAIL (68): NFZ ihlali artık kesin FAIL.
+- README'deki "flight-ready" ifadesi "SITL-verified" olarak düzeltildi.
+
 ## 1.12.0: Simülatör ↔ gerçek firmware sadakat ölçümü
 
 ### Yeni

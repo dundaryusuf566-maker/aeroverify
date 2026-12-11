@@ -259,7 +259,7 @@ export const SitlFidelityPanel: React.FC<{ apiBase: string }> = ({ apiBase }) =>
                             <li key={e}>• {e}</li>
                           ))}
                           {s.notMapped.map((n) => (
-                            <li key={n}>◦ Eşlenmedi: {n}</li>
+                            <li key={n}>◦ Eşlenmedi (adil kıyas için iç modelde de kapalı): {n}</li>
                           ))}
                         </ul>
                       </details>
