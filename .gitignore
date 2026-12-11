@@ -1,0 +1,26 @@
+# Dependencies & build output
+node_modules/
+dist/
+core/bin/
+
+# Local environment (never commit API keys)
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Runtime artefacts
+data/*.tmp
+data/*.corrupt-*.json
+reports/
+*.tlog
+aeroverify-junit.xml
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
