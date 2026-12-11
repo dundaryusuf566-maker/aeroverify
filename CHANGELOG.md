@@ -1,5 +1,20 @@
 # Değişiklik Günlüğü
 
+## 1.12.0: Simülatör ↔ gerçek firmware sadakat ölçümü
+
+### Yeni
+- **Sadakat kıyaslaması:** MCP aracı `run_sitl_fidelity_benchmark`, `POST /api/aeroverify/ardupilot/fidelity` uç noktası ve MAVLink sekmesinde yeni bir panel. Her senaryo hem iç C++20 çekirdeğinde hem gerçek ArduCopter SITL'de aynı profille koşturuluyor. Rüzgâr, hamle, GPS kaybı, motor ve barometre arızaları ArduPilot'un kendi `SIM_*` parametreleriyle aynı zamanlamada veriliyor. 7 metrik aynı kodla hesaplanıp karşılaştırılıyor; sistematik sapmalar otomatik raporlanıyor. Panelde yatay iz bindirme grafiği ve Markdown raporu var.
+- **Güvenlik kilidi (yalnızca SITL):** Otomatik ARM ve uçuş artık yalnızca `SIM_*` parametrelerine sahip bir simülatörde yapılıyor. localhost'a yönlendirilmiş gerçek bir uçuş kontrolcüsü reddediliyor ve ona hiçbir parametre yazılmıyor.
+- Gerçek SITL kullanan işler için ortak kilit eklendi; uçuş testi ve kıyaslama aynı anda çalışamıyor.
+- 5 yeni test: metrikler, toleranslar, rüzgâr yönü kuralı, çekirdekten ortak iz formatına eşleme ve gerçek SITL'de isteğe bağlı kıyaslama. Ayrıca gerçek uçuş kontrolcüsü kilidini doğrulayan bir test daha var.
+
+### İlk ölçüm (ArduCopter 4.8.0-dev SITL): genel uyum %50 (DÜŞÜK)
+- nominal %71 · rüzgâr %43 · GPS kesintisi %29 · motor/barometre %57
+- **Sistematik:** İç model 4 senaryonun 4'ünde kendi eğim sınırını aşıyor (22° sınırda 34°). ArduCopter toplam yatış açısını sınırlıyor; iç çekirdek ise eksenleri ayrı ayrı sınırlıyor.
+- **GPS kesintisi:** Gerçek ArduCopter EKF failsafe'e girip LAND moduna geçiyor; iç model hedefe uçmaya devam ediyor.
+- **Şiddetli karşı rüzgâr:** İç model hız ve varış süresinde fazla iyimser.
+- **Barometre kayması:** İrtifa etkisi abartılıyor (5,9 m'ye karşı 2,0 m).
+
 ## 1.11.0: Gerçek ArduPilot ile doğrulama (firmware-in-the-loop)
 
 ### Yeni

@@ -322,6 +322,8 @@ export function createApiRouter(): express.Router {
   api.post('/frequency/analyze', toolRoute('analyze_frequency_and_notch'));
   // Real ArduCopter SITL firmware-in-the-loop flight test (≈ 1–2 minutes, loopback only)
   api.post('/ardupilot/flight-test', toolRoute('run_ardupilot_sitl_flight_test', { heavy: true }));
+  // Internal kernel vs real ArduCopter fidelity benchmark (≈ 60–75 s per scenario)
+  api.post('/ardupilot/fidelity', toolRoute('run_sitl_fidelity_benchmark', { heavy: true }));
   api.post('/terrain/verify', toolRoute('verify_terrain_obstacles'));
   api.post('/archive/record', toolRoute('record_release_snapshot'));
   api.post('/archive/diff', toolRoute('diff_archived_releases'));

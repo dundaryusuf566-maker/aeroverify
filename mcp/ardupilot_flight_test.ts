@@ -10,6 +10,7 @@
  */
 
 import { ARDUCOPTER_MODES, DEFAULT_MESSAGE_RATES_HZ, MAV_CMD, MavlinkLink, type TelemetrySample } from './mavlink_link.ts';
+import { acquireSitlLock, currentSitlJob, releaseSitlLock } from './sitl_lock.ts';
 
 export type ParamSource = 'none' | 'custom' | 'closed_loop';
 
@@ -153,6 +154,45 @@ export function alternateParams(name: string): Array<{ to: string; scale: number
   return ALTERNATES[name] ?? [];
 }
 
+/**
+ * Resolves `name` (or its renamed/rescaled equivalent) on the connected firmware and writes `value`.
+ * Returns null when the parameter does not exist under any known name.
+ */
+export async function applyParamWithAlternates(
+  link: MavlinkLink,
+  name: string,
+  value: number
+): Promise<{ param: string; before: number; applied: number; target: number } | null> {
+  let id = name;
+  let target = value;
+  let before = await link.getParam(id);
+  for (const alt of before === null ? alternateParams(id) : []) {
+    before = await link.getParam(alt.to);
+    if (before !== null) {
+      id = alt.to;
+      target = Number((value * alt.scale).toPrecision(7));
+      break;
+    }
+  }
+  if (before === null) return null;
+  const applied = await link.setParam(id, target);
+  return { param: id, before, applied, target };
+}
+
+/**
+ * Safety interlock: automated arming/flight is only allowed against a SIMULATOR.
+ * Every ArduPilot SITL build exposes SIM_* parameters; real flight controllers never do,
+ * so a real drone forwarded to localhost (e.g. through MAVProxy) is refused.
+ */
+export async function assertSimulatorVehicle(link: MavlinkLink): Promise<void> {
+  const speedup = await link.getParam('SIM_SPEEDUP', 1500);
+  if (speedup === null) {
+    throw new Error(
+      'Güvenlik kilidi: bağlı araç bir simülatör değil (SIM_* parametreleri yok). Otomatik ARM/uçuş yalnızca ArduPilot SITL üzerinde yapılır.'
+    );
+  }
+}
+
 export function filterTunableParams(raw: Record<string, unknown> | undefined): {
   accepted: Record<string, number>;
   rejected: string[];
@@ -196,10 +236,10 @@ function toNorthEast(lat0: number, lon0: number, lat: number, lon: number): { n:
   return { n: dLat * R, e: dLon * R * Math.cos((lat0 * Math.PI) / 180) };
 }
 
-let flightTestRunning = false;
+const LOCK_NAME = 'ArduPilot uçuş testi';
 
 export function isFlightTestRunning(): boolean {
-  return flightTestRunning;
+  return currentSitlJob() !== null;
 }
 
 interface Recorded extends TelemetrySample {
@@ -209,8 +249,7 @@ interface Recorded extends TelemetrySample {
 }
 
 export async function runArduPilotFlightTest(options: FlightTestOptions = {}): Promise<FlightTestReport> {
-  if (flightTestRunning) throw new Error('Zaten çalışan bir ArduPilot uçuş testi var; bitmesini bekleyin.');
-  flightTestRunning = true;
+  acquireSitlLock(LOCK_NAME);
 
   const takeoffAltM = clamp(Number(options.takeoffAltM ?? 10) || 10, 2, 30);
   const hoverS = clamp(Number(options.hoverS ?? 8) || 8, 3, 60);
@@ -256,6 +295,7 @@ export async function runArduPilotFlightTest(options: FlightTestOptions = {}): P
     if (vehicle.armed) {
       throw new Error('Araç zaten ARM durumda (başka bir istemci uçuruyor olabilir). Güvenlik nedeniyle test başlatılmadı.');
     }
+    await assertSimulatorVehicle(link);
     const ratesOk = await link.setMessageRates(DEFAULT_MESSAGE_RATES_HZ);
     endPhase(true, `${link.transport.toUpperCase()} ${link.host}:${link.port} · sysid ${vehicle.sysid} · mod ${vehicle.modeName} · ${ratesOk}/${Object.keys(DEFAULT_MESSAGE_RATES_HZ).length} akış hızı kabul edildi`);
 
@@ -274,33 +314,22 @@ export async function runArduPilotFlightTest(options: FlightTestOptions = {}): P
     if (Object.keys(requestedParams).length > 0) {
       startPhase('PARAMS');
       for (const [requestedId, value] of Object.entries(requestedParams)) {
-        let id = requestedId;
-        let target = value;
-        let before = await link.getParam(id);
-        for (const alt of before === null ? alternateParams(id) : []) {
-          before = await link.getParam(alt.to);
-          if (before !== null) {
-            id = alt.to;
-            target = Number((value * alt.scale).toPrecision(7));
-            break;
-          }
-        }
-        if (before === null) {
-          params.push({ param: requestedId, before: null, applied: null, status: 'SKIPPED_NOT_IN_FIRMWARE', note: 'Bu firmware sürümünde parametre yok.' });
-          continue;
-        }
         try {
-          const applied = await link.setParam(id, target);
-          const renamed = id !== requestedId;
+          const r = await applyParamWithAlternates(link, requestedId, value);
+          if (!r) {
+            params.push({ param: requestedId, before: null, applied: null, status: 'SKIPPED_NOT_IN_FIRMWARE', note: 'Bu firmware sürümünde parametre yok.' });
+            continue;
+          }
+          const renamed = r.param !== requestedId;
           params.push({
-            param: id,
-            before,
-            applied,
+            param: r.param,
+            before: r.before,
+            applied: r.applied,
             status: 'APPLIED',
-            note: renamed ? `${requestedId}=${value} → ${id}=${target}${target !== value ? ' (birim dönüştürüldü)' : ''}` : undefined,
+            note: renamed ? `${requestedId}=${value} → ${r.param}=${r.target}${r.target !== value ? ' (birim dönüştürüldü)' : ''}` : undefined,
           });
         } catch (err) {
-          params.push({ param: id, before, applied: null, status: 'REJECTED', note: err instanceof Error ? err.message : String(err) });
+          params.push({ param: requestedId, before: null, applied: null, status: 'REJECTED', note: err instanceof Error ? err.message : String(err) });
         }
       }
       const appliedCount = params.filter((p) => p.status === 'APPLIED').length;
@@ -407,7 +436,7 @@ export async function runArduPilotFlightTest(options: FlightTestOptions = {}): P
     const vehicleType = link?.vehicle.mavType ?? null;
     const connection = link ? `${link.transport.toUpperCase()} ${link.host}:${link.port}` : 'bağlantı kurulamadı';
     link?.close();
-    flightTestRunning = false;
+    releaseSitlLock(LOCK_NAME);
 
     // eslint-disable-next-line no-unsafe-finally
     return buildReport({

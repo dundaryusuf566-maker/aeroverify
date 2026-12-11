@@ -122,8 +122,9 @@ test('MavlinkLink refuses non-loopback hosts', () => {
 // ---------------------------------------------------------------------------
 // Fake ArduCopter over TCP: heartbeat + PARAM_* + COMMAND_LONG handling
 // ---------------------------------------------------------------------------
-function startFakeArduCopter(opts: { armed?: boolean; mavType?: number } = {}) {
+function startFakeArduCopter(opts: { armed?: boolean; mavType?: number; realHardware?: boolean } = {}) {
   const params: Record<string, number> = { ATC_RAT_RLL_P: 0.135, PSC_D_POS_P: 1, ATC_ANGLE_MAX: 30 };
+  if (!opts.realHardware) params.SIM_SPEEDUP = 1; // every SITL build exposes SIM_* parameters
   let customMode = 0;
   let seq = 0;
   const server = net.createServer((sock) => {
@@ -219,6 +220,18 @@ test('flight test refuses to touch a vehicle that is already armed and never app
     assert.equal(fake.params.ATC_RAT_RLL_P, 0.135, 'gains of an armed vehicle must not change');
   } finally {
     await fake.close();
+  }
+});
+
+test('safety interlock: automated flight is refused on a non-simulator (real) flight controller', async () => {
+  const realFc = await startFakeArduCopter({ realHardware: true });
+  try {
+    const report = await runArduPilotFlightTest({ port: realFc.port, params: { ATC_RAT_RLL_P: 0.5 } });
+    assert.equal(report.verdict, 'ABORTED');
+    assert.match(report.abortReason ?? '', /simülatör değil/);
+    assert.equal(realFc.params.ATC_RAT_RLL_P, 0.135, 'no parameter may be written to real hardware');
+  } finally {
+    await realFc.close();
   }
 });
 

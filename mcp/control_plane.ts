@@ -16,6 +16,7 @@ import {
   runArduPilotFlightTest,
   type FlightTestReport,
 } from './ardupilot_flight_test.ts';
+import { FIDELITY_SCENARIOS, runSitlFidelityBenchmark } from './sitl_fidelity.ts';
 import {
   CRC_EXTRA_TABLE,
   MSG_NAME_TABLE,
@@ -255,7 +256,7 @@ export function getMcpErrorMessage(res: JsonRpcResponse): string | null {
 }
 export const MCP_SERVER_INFO = {
   name: 'aeroverify-mcp-control-plane',
-  version: '1.11.0',
+  version: '1.12.0',
 };
 
 const MAX_STDOUT_BYTES = 8 * 1024 * 1024;
@@ -869,6 +870,22 @@ export const MCP_TOOLS: McpToolDefinition[] = [
         params: { type: 'object', description: 'paramSource=custom: { "ATC_RAT_RLL_P": 0.15, ... }' },
         paramText: { type: 'string', description: 'paramSource=custom: ArduPilot .param metni (NAME,VALUE satırları)' },
         restoreParams: { type: 'boolean', default: true },
+      },
+    },
+  },
+  {
+    name: 'run_sitl_fidelity_benchmark',
+    description:
+      'Simülatör ↔ gerçek firmware sadakat kıyaslaması: seçilen senaryoları hem AeroVerify iç C++20 çekirdeğinde hem GERÇEK ArduCopter SITL\'de (rüzgâr, hamle, GPS kaybı, motor ve barometre arızaları SIM_* parametreleriyle) aynı profille koşturur, 7 metriği aynı fonksiyonla karşılaştırır ve iç modelin sistematik sapmalarını raporlar. Her senaryo ≈ 60–75 s gerçek zamanlı uçuştur.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        scenarios: {
+          type: 'array',
+          items: { type: 'string', enum: ['nominal_hover', 'wind_energy_crisis', 'gps_denied_urban', 'actuator_sensor_fault'] },
+          description: 'Boş bırakılırsa 4 senaryonun tamamı (≈ 5 dk)',
+        },
+        port: { type: 'integer', description: 'ArduPilot SITL TCP portu (varsayılan 5762)' },
       },
     },
   },
@@ -1948,6 +1965,24 @@ export async function executeMcpTool(
         restoreParams: args.restoreParams !== false,
       });
       return { ...report, paramOrigin } as unknown as Record<string, unknown>;
+    }
+
+    case 'run_sitl_fidelity_benchmark': {
+      const scenarios = Array.isArray(args.scenarios)
+        ? (args.scenarios as unknown[]).map(String).filter((id) => id in FIDELITY_SCENARIOS).slice(0, 4)
+        : undefined;
+      const port = typeof args.port === 'number' ? args.port : 5762;
+      const bridge = getExternalSitlBridgeStatus();
+      if (bridge.connected && bridge.profile === 'ardupilot_tcp' && bridge.targetPort === port) {
+        disconnectExternalSitlBridge();
+      }
+      const report = await runSitlFidelityBenchmark({
+        scenarios,
+        port,
+        host: typeof args.host === 'string' ? args.host : '127.0.0.1',
+        kernelRunner: runSingleSitlMission,
+      });
+      return report as unknown as Record<string, unknown>;
     }
 
     default:

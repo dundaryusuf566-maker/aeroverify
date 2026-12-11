@@ -47,6 +47,7 @@ import {
 import { AeroAgentWorkbench } from './AeroAgentWorkbench';
 import { MissionPlannerPanel } from './MissionPlannerPanel';
 import { ArduPilotFlightTestPanel } from './ArduPilotFlightTestPanel';
+import { SitlFidelityPanel } from './SitlFidelityPanel';
 import { ExternalSitlAndLogsPanel } from './ExternalSitlAndLogsPanel';
 import { FlightReplay3DPanel, SwarmReplay3DPanel, TerrainReplay3DPanel } from './Lazy3DPanels';
 import { FlightParamsAndDiffPanel } from './FlightParamsAndDiffPanel';
@@ -1771,6 +1772,8 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                       .catch(() => {});
                   }}
                 />
+                {/* Internal kernel vs real ArduCopter fidelity benchmark */}
+                <SitlFidelityPanel apiBase={apiBase} />
                 <ExternalSitlAndLogsPanel
                   apiBase={apiBase}
                   activeReport={report}
