@@ -25,7 +25,17 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CORE = path.join(ROOT, 'core');
 const BIN = path.join(CORE, 'bin');
 const EXE = process.platform === 'win32' ? '.exe' : '';
-const HEADERS = ['physics_engine.hpp', 'mavlink_v2.hpp', 'json_lite.hpp'];
+// Every header the kernel includes — the simulation itself lives in core/sim/*.hpp.
+const HEADERS = [
+  'physics_engine.hpp',
+  'mavlink_v2.hpp',
+  'json_lite.hpp',
+  ...fs
+    .readdirSync(path.join(CORE, 'sim'))
+    .filter((f) => f.endsWith('.hpp'))
+    .sort()
+    .map((f) => path.join('sim', f)),
+];
 const FLAGS = ['-O3', '-std=c++20', '-Wall', '-Wextra', '-Wpedantic'];
 
 const argv = new Set(process.argv.slice(2));

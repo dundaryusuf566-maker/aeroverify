@@ -1,5 +1,24 @@
 # Değişiklik Günlüğü
 
+## 1.13.1: Büyük dosyalar bölündü (davranış değişikliği yok)
+
+### Neden
+`core/physics_engine.hpp` (2120 satır; tek bir `runSimulation` fonksiyonu 1260 satırdı) ve `mcp/control_plane.ts` (2226 satır) fizik, kontrol, puanlama, protokol ve araç tanımlarını iç içe barındırıyordu. 1.13.0'daki kalibrasyonda tek bir kontrolcü değişikliği yaw'ı, puanlamayı ve senaryo sonuçlarını birlikte etkiledi. Bu nedenle hataların kaynağını bulmak zorlaştı.
+
+### C++ çekirdeği → `core/sim/` (17 dosya)
+- `runSimulation`, `Simulation` sınıfına dönüştü ve her adımda sırayla çalışan 8 aşamaya ayrıldı: ortam ve arızalar → GPS, batarya ve failsafe → durum kestirimi → uçuş modu ve görev → kontrol ve karıştırıcı → RK4 dinamiği → telemetri ve MAVLink → iniş veya çarpma.
+- Tipler, gövdeler, senaryolar, JSON girdisi, değerlendirme ve JSON çıktısı ayrı dosyalarda. Dosya haritası `core/sim/README.md` içinde.
+- `physics_engine.hpp` aynı API'yi sunan ince bir giriş noktası olarak kaldı.
+- **Kanıt:** 40 girdi (6 senaryo × 4 gövde ve özel PID/failsafe ayarları) ile çekirdeğin JSON çıktısı bölmeden önce ve sonra **bayt bayt aynı**.
+
+### MCP kontrol düzlemi → 8 modül
+- `mcp_protocol`, `tool_definitions`, `tool_dispatch`, `kernel_runner`, `scenario_catalog`, `monte_carlo`, `param_exporters` ve `audit_log`.
+- `control_plane.ts` aynı 62 dışa aktarımı sunan bir cephe (facade) ve JSON-RPC yönlendiricisi olarak kaldı. Sunucu, stdio MCP sunucusu, CI aracı ve testler değişmeden çalışıyor.
+- **Kanıt:** Eski ve yeni modülün dışa aktarımları, araç tanımları ve `initialize`, `tools/list`, `resources/list`, `tools/call` yanıtları birebir aynı.
+
+### Derleme
+- `scripts/build-core.mjs` ve `core/Makefile` artık `core/sim/*.hpp` değişikliklerini de algılayıp yeniden derliyor.
+
 ## 1.13.0: İç model gerçek ArduCopter'a göre kalibre edildi (sadakat %50 → %100)
 
 ### Sonuç (ArduCopter 4.8.0-dev SITL, gerçek konum `SIM_STATE` ile ölçüldü)

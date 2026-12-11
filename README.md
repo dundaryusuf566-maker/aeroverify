@@ -92,7 +92,20 @@ aeroverify/
 │   └── test-agent.ts                # Cross-platform Python test runner (python3 / python / py -3)
 ├── core/                            # C++20 400 Hz SITL & MAVLink v2 kernel
 │   ├── Makefile                     # POSIX alternative to scripts/build-core.mjs
-│   ├── physics_engine.hpp           # 4-airframe 6-DoF RK4, PID, mission/NFZ, fault physics
+│   ├── physics_engine.hpp           # Public entry point (presetScenario / runSimulation / serializeReportJson)
+│   ├── sim/                         # Kernel split by concern — map in core/sim/README.md
+│   │   ├── types.hpp · math.hpp · airframe.hpp · scenarios.hpp · config_json.hpp · report_json.hpp
+│   │   ├── simulation.hpp           # Simulation class: run state + 8 ordered stages
+│   │   ├── simulation_run.hpp       # Construction, step loop, metric finalisation
+│   │   ├── sim_environment.hpp      # 1 wind/turbulence/gusts + injected faults
+│   │   ├── sim_power_failsafe.hpp   # 2 GPS, battery, battery/GPS/EKF failsafes
+│   │   ├── sim_estimator.hpp        # 3 EKF2-lite error-state estimator
+│   │   ├── sim_flight_mode.hpp      # 4 flight mode, waypoints, geofence/NFZ shaping
+│   │   ├── sim_control.hpp          # 5 guidance, altitude, attitude/rate PID, mixer
+│   │   ├── sim_dynamics.hpp         # 6 RK4 6-DoF integration + airspace audit
+│   │   ├── sim_telemetry.hpp        # 7 telemetry + MAVLink v2 stream
+│   │   ├── sim_termination.hpp      # 8 touchdown / crash
+│   │   └── evaluation.hpp           # Safety-envelope score & PASS/WARN/FAIL verdict
 │   ├── mavlink_v2.hpp               # 16-message 0xFD wire codec + X.25 CRC-16/MCRF4XX
 │   ├── json_lite.hpp                # Depth-bounded, NaN/Inf-safe JSON engine
 │   ├── main.cpp                     # Native CLI runner (--stdin / --scenario / --list-scenarios)
@@ -103,7 +116,15 @@ aeroverify/
 │   ├── ardupilot_export.py          # Airframe-specific ArduPilot `.param` exporter
 │   └── test_agent.py                # 10 end-to-end Python + C++20 integration tests
 ├── mcp/                             # TypeScript MCP control plane & domain engines
-│   ├── control_plane.ts             # JSON-RPC 2.0 / MCP, 29 tools, 3 resources
+│   ├── control_plane.ts             # Public facade + JSON-RPC 2.0 / MCP router (29 tools, 3 resources)
+│   ├── mcp_protocol.ts              # Protocol versions, JSON-RPC types & helpers
+│   ├── tool_definitions.ts          # The 29 MCP tool schemas (tools/list)
+│   ├── tool_dispatch.ts             # executeMcpTool: tool name → implementation
+│   ├── kernel_runner.ts             # Sandboxed C++ kernel / Python agent subprocesses, health report
+│   ├── scenario_catalog.ts          # Scenario catalogue + untrusted-input sanitising
+│   ├── monte_carlo.ts               # Seeded Monte Carlo stress (P05/P50/P95)
+│   ├── param_exporters.ts           # MAVLink hex inspector, ArduPilot .param & QGC WPL 110 exporters
+│   ├── audit_log.ts                 # Recent MCP call audit log
 │   ├── mavlink_link.ts              # Real-autopilot MAVLink v2 client (TCP/UDP stream parser, params, commands, modes)
 │   ├── ardupilot_flight_test.ts     # Automated ArduCopter SITL flight test + 4.7+ param renames/unit scaling
 │   ├── sitl_fidelity.ts             # Internal kernel ↔ real ArduCopter fidelity benchmark (SIM_* fault injection)
