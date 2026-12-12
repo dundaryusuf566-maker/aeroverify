@@ -15,6 +15,7 @@ import {
   type FrequencyAnalysisReport,
   type NotchMode,
 } from './aeroVerify';
+import { t, pct } from './i18n';
 
 interface FrequencyAnalysisPanelProps {
   apiBase: string;
@@ -144,7 +145,7 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
         onReportReady?.(json.data);
         onAuditUpdate?.();
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Frekans analizi çalıştırılamadı.');
+        setError(err instanceof Error ? err.message : t('Could not run the frequency analysis.'));
       } finally {
         setLoading(false);
       }
@@ -315,15 +316,15 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
       {/* Header & Primary Action */}
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h4 className="text-xs font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-            <Waves className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
-            <span>Frekans Yanıtı (Bode Marjı) &amp; 400 Hz FFT Çentik Filtre</span>
+          <h4 className="text-xs font-semibold text-ink-900 dark:text-ink-100 flex items-center gap-1.5">
+            <Waves className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
+            <span>{t('Frequency response (Bode margin) & 400 Hz FFT notch filter')}</span>
           </h4>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-            Açık çevrim Faz/Kazanç Marjı (PM/GM) ve Radix-2 FFT ile harmonik motor titreşimi bastırma (
-            <code className="font-mono text-[10.5px] text-slate-700 dark:text-slate-300">INS_HNTCH_*</code>
+          <p className="text-[12px] text-ink-500 dark:text-ink-400 mt-0.5">
+            {t('Open-loop phase/gain margin (PM/GM) and Radix-2 FFT harmonic motor-vibration suppression (')}
+            <code className="font-mono text-[11.5px] text-ink-700 dark:text-ink-300">INS_HNTCH_*</code>
             {' / '}
-            <code className="font-mono text-[10.5px] text-slate-700 dark:text-slate-300">IMU_GYRO_NF*</code>
+            <code className="font-mono text-[11.5px] text-ink-700 dark:text-ink-300">IMU_GYRO_NF*</code>
             ).
           </p>
         </div>
@@ -332,28 +333,28 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
           data-testid="aeroverify-freq-run-btn"
           disabled={loading}
           onClick={() => void runAnalysis()}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-cyan-600 hover:bg-cyan-700 text-white disabled:opacity-60 transition-colors cursor-pointer shrink-0"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-brand-600 hover:bg-brand-700 text-white disabled:opacity-60 transition-colors cursor-pointer shrink-0"
         >
           <Play className="w-3.5 h-3.5" />
-          <span>{loading ? 'Analiz Ediliyor…' : 'Frekans & FFT Analizini Çalıştır'}</span>
+          <span>{loading ? t('Analyzing…') : t('Run frequency & FFT analysis')}</span>
         </button>
       </div>
 
       {/* Controls Grid */}
-      <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-3 space-y-2.5">
+      <div className="rounded-lg border border-ink-200 dark:border-ink-800 bg-ink-50/70 dark:bg-ink-950/40 p-3 space-y-2.5">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
             <label
               htmlFor="aeroverify-freq-airframe"
-              className="block text-[10px] font-mono uppercase text-slate-500 dark:text-slate-400 mb-1"
+              className="block text-[12px] font-mono uppercase text-ink-500 dark:text-ink-400 mb-1"
             >
-              Hava Aracı Gövdesi
+              {t('Airframe')}
             </label>
             <select
               id="aeroverify-freq-airframe"
               value={airframe}
               onChange={(e) => setAirframe(e.target.value as AirframeType)}
-              className="w-full px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100"
+              className="w-full px-2 py-1.5 rounded-md border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900 text-xs text-ink-900 dark:text-ink-100"
             >
               {AIRFRAME_CATALOG.map((af) => (
                 <option key={af.id} value={af.id}>
@@ -366,29 +367,29 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
           <div>
             <label
               htmlFor="aeroverify-freq-notch-mode"
-              className="block text-[10px] font-mono uppercase text-slate-500 dark:text-slate-400 mb-1"
+              className="block text-[12px] font-mono uppercase text-ink-500 dark:text-ink-400 mb-1"
             >
-              Çentik Filtre Modu
+              {t('Notch filter mode')}
             </label>
             <select
               id="aeroverify-freq-notch-mode"
               data-testid="aeroverify-freq-notch-mode"
               value={notchMode}
               onChange={(e) => setNotchMode(e.target.value as NotchMode)}
-              className="w-full px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100"
+              className="w-full px-2 py-1.5 rounded-md border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900 text-xs text-ink-900 dark:text-ink-100"
             >
-              <option value="auto_harmonic">Otomatik Harmonik (FFT)</option>
-              <option value="manual">Manuel Merkez Frekans</option>
-              <option value="disabled">Filtresiz (Karşılaştırma)</option>
+              <option value="auto_harmonic">{t('Automatic harmonic (FFT)')}</option>
+              <option value="manual">{t('Manual center frequency')}</option>
+              <option value="disabled">{t('No filter (comparison)')}</option>
             </select>
           </div>
         </div>
 
         {/* Row 2: Axis + Harmonics + Sliders */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1.5 border-t border-slate-200/70 dark:border-slate-800/80 text-[11px]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1.5 border-t border-ink-200/70 dark:border-ink-800/80 text-[12px]">
           <div>
-            <span className="block text-[10px] font-mono uppercase text-slate-500 dark:text-slate-400 mb-1">
-              Eksen &amp; Harmonik
+            <span className="block text-[12px] font-mono uppercase text-ink-500 dark:text-ink-400 mb-1">
+              {t('Axis & harmonic')}
             </span>
             <div className="flex items-center gap-1.5">
               {(['roll', 'pitch'] as const).map((ax) => (
@@ -396,21 +397,21 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
                   key={ax}
                   type="button"
                   onClick={() => setAxis(ax)}
-                  className={`flex-1 px-2 py-1 rounded-md text-[11px] font-mono border transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`flex-1 px-2 py-1 rounded-md text-[12px] font-mono border transition-colors cursor-pointer whitespace-nowrap ${
                     axis === ax
-                      ? 'border-cyan-500 bg-cyan-50 dark:bg-cyan-950/40 text-cyan-800 dark:text-cyan-300 font-semibold'
-                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400'
+                      ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/40 text-brand-800 dark:text-brand-300 font-semibold'
+                      : 'border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900 text-ink-600 dark:text-ink-400'
                   }`}
                 >
                   {ax === 'roll' ? 'Roll' : 'Pitch'}
                 </button>
               ))}
               <select
-                aria-label="Harmonik sayısı"
+                aria-label={t('Number of harmonics')}
                 value={harmonics}
                 onChange={(e) => setHarmonics(Number(e.target.value))}
                 disabled={notchMode === 'disabled'}
-                className="px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-mono text-slate-900 dark:text-slate-100 disabled:opacity-50"
+                className="px-2 py-1 rounded-md border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900 text-[12px] font-mono text-ink-900 dark:text-ink-100 disabled:opacity-50"
               >
                 <option value={1}>1× Harm.</option>
                 <option value={2}>2× Harm.</option>
@@ -420,15 +421,15 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
           </div>
 
           <div>
-            <div className="flex items-center justify-between gap-2 font-mono text-[10.5px] text-slate-600 dark:text-slate-400">
-              <span>Pervane Dengesizliği</span>
-              <span className="font-semibold text-slate-900 dark:text-slate-200 tabular-nums whitespace-nowrap">
-                %{propImbalancePct}
+            <div className="flex items-center justify-between gap-2 font-mono text-[11.5px] text-ink-600 dark:text-ink-400">
+              <span>{t('Propeller imbalance')}</span>
+              <span className="font-semibold text-ink-900 dark:text-ink-200 tabular-nums whitespace-nowrap">
+                {pct(propImbalancePct)}
               </span>
             </div>
             <input
               type="range"
-              aria-label="Pervane dengesizliği yüzdesi"
+              aria-label={t('Propeller imbalance percentage')}
               min={0}
               max={100}
               step={2}
@@ -439,42 +440,42 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
           </div>
 
           <div>
-            <div className="flex items-center justify-between gap-2 font-mono text-[10.5px] text-slate-600 dark:text-slate-400">
-              <span>{notchMode === 'manual' ? 'Merkez Frekans' : 'Oto Merkez (FFT)'}</span>
-              <span className="font-semibold text-slate-900 dark:text-slate-200 tabular-nums whitespace-nowrap">
+            <div className="flex items-center justify-between gap-2 font-mono text-[11.5px] text-ink-600 dark:text-ink-400">
+              <span>{notchMode === 'manual' ? t('Center frequency') : t('Auto center (FFT)')}</span>
+              <span className="font-semibold text-ink-900 dark:text-ink-200 tabular-nums whitespace-nowrap">
                 {manualCenterHz} Hz
               </span>
             </div>
             <input
               type="range"
-              aria-label="Çentik merkez frekansı"
+              aria-label={t('Notch center frequency')}
               min={35}
               max={150}
               step={1}
               disabled={notchMode !== 'manual'}
               value={manualCenterHz}
               onChange={(e) => setManualCenterHz(Number(e.target.value))}
-              className="w-full accent-cyan-600 disabled:opacity-40 cursor-pointer"
+              className="w-full accent-brand-600 disabled:opacity-40 cursor-pointer"
             />
           </div>
 
           <div>
-            <div className="flex items-center justify-between gap-2 font-mono text-[10.5px] text-slate-600 dark:text-slate-400">
-              <span>Bant Genişliği (BW)</span>
-              <span className="font-semibold text-slate-900 dark:text-slate-200 tabular-nums whitespace-nowrap">
+            <div className="flex items-center justify-between gap-2 font-mono text-[11.5px] text-ink-600 dark:text-ink-400">
+              <span>{t('Bandwidth (BW)')}</span>
+              <span className="font-semibold text-ink-900 dark:text-ink-200 tabular-nums whitespace-nowrap">
                 {bandwidthHz} Hz
               </span>
             </div>
             <input
               type="range"
-              aria-label="Çentik bant genişliği"
+              aria-label={t('Notch bandwidth')}
               min={6}
               max={42}
               step={1}
               disabled={notchMode === 'disabled'}
               value={bandwidthHz}
               onChange={(e) => setBandwidthHz(Number(e.target.value))}
-              className="w-full accent-cyan-600 disabled:opacity-40 cursor-pointer"
+              className="w-full accent-brand-600 disabled:opacity-40 cursor-pointer"
             />
           </div>
         </div>
@@ -487,13 +488,13 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
       )}
 
       {!report && !loading && (
-        <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-700 p-5 text-center space-y-1.5">
-          <Sliders className="w-5 h-5 mx-auto text-slate-400" />
-          <div className="text-xs font-medium text-slate-700 dark:text-slate-300">
-            Bode Kararlılık &amp; 400 Hz FFT Spektrum Analizi Hazır
+        <div className="rounded-lg border border-dashed border-ink-300 dark:border-ink-700 p-5 text-center space-y-1.5">
+          <Sliders className="w-5 h-5 mx-auto text-ink-400" />
+          <div className="text-xs font-medium text-ink-700 dark:text-ink-300">
+            {t('Bode stability & 400 Hz FFT spectrum analysis is ready')}
           </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-            Yukarıdan analiz başlatarak açık çevrim Faz/Kazanç marjını ölçün ve ArduPilot/PX4 harmonik çentik parametrelerini otomatik oluşturun.
+          <p className="text-[12px] text-ink-500 dark:text-ink-400 max-w-md mx-auto">
+            {t('Start an analysis above to measure the open-loop phase/gain margin and generate ArduPilot/PX4 harmonic notch parameters automatically.')}
           </p>
         </div>
       )}
@@ -501,7 +502,7 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
       {report && (
         <>
           {/* Verdict + 4 Engineering KPI Cards */}
-          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-3 space-y-2.5">
+          <div className="rounded-lg border border-ink-200 dark:border-ink-800 bg-ink-50/70 dark:bg-ink-950/50 p-3 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span
@@ -520,18 +521,18 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
                       ? `▲ WARN · ${report.score}/100`
                       : `✖ FAIL · ${report.score}/100`}
                 </span>
-                <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                <span className="font-mono text-[12px] text-ink-500 dark:text-ink-400">
                   {report.airframeLabel} · {report.axis.toUpperCase()} · {report.sampleRateHz} Hz FFT ({report.fftSize})
                 </span>
               </div>
-              <span className="font-mono text-[10.5px] text-slate-500 dark:text-slate-400">
+              <span className="font-mono text-[11.5px] text-ink-500 dark:text-ink-400">
                 BW {report.filteredMargins.closedLoopBandwidthHz} Hz · Ms {report.filteredMargins.sensitivityPeakDb} dB
               </span>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <div className="p-2 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                <div className="text-[10px] text-slate-500 dark:text-slate-400">Faz Marjı (PM)</div>
+              <div className="p-2 rounded-md border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900">
+                <div className="text-[12px] text-ink-500 dark:text-ink-400">{t('Phase margin (PM)')}</div>
                 <div
                   data-testid="aeroverify-freq-pm"
                   className={`font-mono text-sm font-bold tabular-nums mt-0.5 ${
@@ -544,13 +545,13 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
                 >
                   {report.filteredMargins.phaseMarginDeg.toFixed(1)}°
                 </div>
-                <div className="text-[10px] font-mono text-slate-500">
-                  Δφ çentik: -{report.notchPhaseCostDeg.toFixed(1)}°
+                <div className="text-[12px] font-mono text-ink-500">
+                  {t('Δφ notch: -')}{report.notchPhaseCostDeg.toFixed(1)}°
                 </div>
               </div>
 
-              <div className="p-2 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                <div className="text-[10px] text-slate-500 dark:text-slate-400">Kazanç Marjı (GM)</div>
+              <div className="p-2 rounded-md border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900">
+                <div className="text-[12px] text-ink-500 dark:text-ink-400">{t('Gain margin (GM)')}</div>
                 <div
                   data-testid="aeroverify-freq-gm"
                   className={`font-mono text-sm font-bold tabular-nums mt-0.5 ${
@@ -563,57 +564,57 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
                 >
                   {report.filteredMargins.gainMarginDb.toFixed(1)} dB
                 </div>
-                <div className="text-[10px] font-mono text-slate-500">
+                <div className="text-[12px] font-mono text-ink-500">
                   f_gc: {report.filteredMargins.gainCrossoverHz ?? '—'} Hz
                 </div>
               </div>
 
-              <div className="p-2 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                <div className="text-[10px] text-slate-500 dark:text-slate-400">Tepe Bastırma</div>
+              <div className="p-2 rounded-md border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900">
+                <div className="text-[12px] text-ink-500 dark:text-ink-400">{t('Peak suppression')}</div>
                 <div
                   data-testid="aeroverify-freq-atten"
-                  className="font-mono text-sm font-bold tabular-nums mt-0.5 text-cyan-600 dark:text-cyan-400"
+                  className="font-mono text-sm font-bold tabular-nums mt-0.5 text-brand-600 dark:text-brand-400"
                 >
                   -{report.primaryPeakAttenuationDb.toFixed(1)} dB
                 </div>
-                <div className="text-[10px] font-mono text-slate-500">
+                <div className="text-[12px] font-mono text-ink-500">
                   f₁: {report.notchConfig.centerHz} Hz
                 </div>
               </div>
 
-              <div className="p-2 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                <div className="text-[10px] text-slate-500 dark:text-slate-400">Gyro RMS (&gt;20Hz)</div>
+              <div className="p-2 rounded-md border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900">
+                <div className="text-[12px] text-ink-500 dark:text-ink-400">Gyro RMS (&gt;20Hz)</div>
                 <div
                   data-testid="aeroverify-freq-rms"
-                  className="font-mono text-sm font-bold tabular-nums mt-0.5 text-slate-900 dark:text-slate-100"
+                  className="font-mono text-sm font-bold tabular-nums mt-0.5 text-ink-900 dark:text-ink-100"
                 >
                   {report.filteredGyroRmsDegS.toFixed(2)}°/s
                 </div>
-                <div className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400">
-                  {report.rawGyroRmsDegS.toFixed(2)} → -%{report.rmsReductionPct.toFixed(0)}
+                <div className="text-[12px] font-mono text-emerald-600 dark:text-emerald-400">
+                  {report.rawGyroRmsDegS.toFixed(2)} → -{pct(report.rmsReductionPct.toFixed(0))}
                 </div>
               </div>
             </div>
 
-            <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+            <p className="text-[12px] text-ink-600 dark:text-ink-300 leading-relaxed">
               {report.summary}
             </p>
           </div>
 
           {/* CHART 1: Open-Loop Bode Diagram (Gain dB + Phase deg, Log Frequency) */}
           {bodeSvg && (
-            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-950 text-slate-100 p-3 space-y-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
-                <span className="font-semibold text-cyan-300 inline-flex items-center gap-1.5">
+            <div className="rounded-lg border border-ink-200 dark:border-ink-800 bg-ink-950 text-ink-100 p-3 space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] font-mono">
+                <span className="font-semibold text-brand-300 inline-flex items-center gap-1.5">
                   <Activity className="w-3.5 h-3.5" />
-                  <span>Bode Açık Çevrim Yanıtı (0.5 – 180 Hz Log)</span>
+                  <span>{t('Bode open-loop response (0.5–180 Hz, log)')}</span>
                 </span>
-                <div className="flex items-center gap-3 text-[10px]">
-                  <span className="inline-flex items-center gap-1 text-slate-400">
-                    <span className="w-3 h-0.5 bg-slate-400 inline-block" /> Filtresiz
+                <div className="flex items-center gap-3 text-[12px]">
+                  <span className="inline-flex items-center gap-1 text-ink-400">
+                    <span className="w-3 h-0.5 bg-ink-400 inline-block" /> {t('No filter')}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-cyan-300">
-                    <span className="w-3 h-0.5 bg-cyan-400 inline-block" /> Çentik + LPF
+                  <span className="inline-flex items-center gap-1 text-brand-300">
+                    <span className="w-3 h-0.5 bg-brand-400 inline-block" /> {t('Notch + LPF')}
                   </span>
                   <span className="inline-flex items-center gap-1 text-emerald-400">
                     ● PM {report.filteredMargins.phaseMarginDeg}°
@@ -636,7 +637,7 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
                         y1={bodeSvg.magTop}
                         x2={x}
                         y2={bodeSvg.magTop + bodeSvg.magH}
-                        stroke="#1e293b"
+                        stroke="#283030"
                         strokeWidth={1}
                       />
                       <line
@@ -644,14 +645,14 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
                         y1={bodeSvg.phTop}
                         x2={x}
                         y2={bodeSvg.phTop + bodeSvg.phH}
-                        stroke="#1e293b"
+                        stroke="#283030"
                         strokeWidth={1}
                       />
                       <text
                         x={x}
                         y={bodeSvg.H - 4}
                         textAnchor="middle"
-                        fill="#94a3b8"
+                        fill="#96A09A"
                         fontSize={9}
                         fontFamily="monospace"
                       >
@@ -673,7 +674,7 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
                         y={bodeSvg.magTop}
                         width={Math.max(2, x2 - x1)}
                         height={bodeSvg.magH}
-                        fill="#06b6d4"
+                        fill="#1F5FBF"
                         fillOpacity={0.14}
                       />
                       <rect
@@ -681,7 +682,7 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
                         y={bodeSvg.phTop}
                         width={Math.max(2, x2 - x1)}
                         height={bodeSvg.phH}
-                        fill="#06b6d4"
+                        fill="#1F5FBF"
                         fillOpacity={0.1}
                       />
                     </g>
@@ -698,7 +699,7 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
                         y1={y}
                         x2={bodeSvg.left + bodeSvg.plotW}
                         y2={y}
-                        stroke={db === 0 ? '#f59e0b' : '#1e293b'}
+                        stroke={db === 0 ? '#f59e0b' : '#283030'}
                         strokeDasharray={db === 0 ? '4 3' : undefined}
                         strokeWidth={db === 0 ? 1.2 : 1}
                       />
@@ -706,7 +707,7 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
                         x={bodeSvg.left - 5}
                         y={y + 3}
                         textAnchor="end"
-                        fill={db === 0 ? '#fbbf24' : '#94a3b8'}
+                        fill={db === 0 ? '#fbbf24' : '#96A09A'}
                         fontSize={9}
                         fontFamily="monospace"
                       >
@@ -726,7 +727,7 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
                         y1={y}
                         x2={bodeSvg.left + bodeSvg.plotW}
                         y2={y}
-                        stroke={deg === -180 ? '#f43f5e' : '#1e293b'}
+                        stroke={deg === -180 ? '#f43f5e' : '#283030'}
                         strokeDasharray={deg === -180 ? '4 3' : undefined}
                         strokeWidth={deg === -180 ? 1.2 : 1}
                       />
@@ -734,7 +735,7 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
                         x={bodeSvg.left - 5}
                         y={y + 3}
                         textAnchor="end"
-                        fill={deg === -180 ? '#fb7185' : '#94a3b8'}
+                        fill={deg === -180 ? '#fb7185' : '#96A09A'}
                         fontSize={9}
                         fontFamily="monospace"
                       >
@@ -751,7 +752,7 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
                   width={bodeSvg.plotW}
                   height={bodeSvg.magH}
                   fill="none"
-                  stroke="#334155"
+                  stroke="#3C4543"
                   strokeWidth={1}
                 />
                 <rect
@@ -760,7 +761,7 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
                   width={bodeSvg.plotW}
                   height={bodeSvg.phH}
                   fill="none"
-                  stroke="#334155"
+                  stroke="#3C4543"
                   strokeWidth={1}
                 />
 
@@ -768,14 +769,14 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
                 <polyline
                   points={bodeSvg.rawMagPts}
                   fill="none"
-                  stroke="#64748b"
+                  stroke="#6B7670"
                   strokeWidth={1.4}
                   strokeDasharray="4 3"
                 />
                 <polyline
                   points={bodeSvg.filtMagPts}
                   fill="none"
-                  stroke="#22d3ee"
+                  stroke="#5B8FE8"
                   strokeWidth={2}
                 />
 
@@ -783,7 +784,7 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
                 <polyline
                   points={bodeSvg.rawPhPts}
                   fill="none"
-                  stroke="#64748b"
+                  stroke="#6B7670"
                   strokeWidth={1.4}
                   strokeDasharray="4 3"
                 />
@@ -840,18 +841,18 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
 
           {/* CHART 2: 400 Hz Gyro FFT Vibration Spectrum & Notch Attenuation */}
           {fftSvg && (
-            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-950 text-slate-100 p-3 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+            <div className="rounded-lg border border-ink-200 dark:border-ink-800 bg-ink-950 text-ink-100 p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] font-mono">
                 <span className="font-semibold text-amber-300 inline-flex items-center gap-1.5">
                   <Waves className="w-3.5 h-3.5" />
-                  <span>400 Hz Jiroskop FFT Titreşim Spektrumu (0 – 200 Hz)</span>
+                  <span>{t('400 Hz gyro FFT vibration spectrum (0–200 Hz)')}</span>
                 </span>
-                <div className="flex items-center gap-3 text-[10px]">
+                <div className="flex items-center gap-3 text-[12px]">
                   <span className="inline-flex items-center gap-1 text-rose-400">
                     <span className="w-3 h-0.5 bg-rose-400 inline-block" /> Ham Gyro
                   </span>
                   <span className="inline-flex items-center gap-1 text-emerald-300">
-                    <span className="w-3 h-0.5 bg-emerald-400 inline-block" /> Çentik Sonrası
+                    <span className="w-3 h-0.5 bg-emerald-400 inline-block" /> {t('After notch')}
                   </span>
                 </div>
               </div>
@@ -871,14 +872,14 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
                         y1={fftSvg.top}
                         x2={x}
                         y2={fftSvg.top + fftSvg.plotH}
-                        stroke="#1e293b"
+                        stroke="#283030"
                         strokeWidth={1}
                       />
                       <text
                         x={x}
                         y={fftSvg.H - 6}
                         textAnchor="middle"
-                        fill="#94a3b8"
+                        fill="#96A09A"
                         fontSize={9}
                         fontFamily="monospace"
                       >
@@ -898,14 +899,14 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
                         y1={y}
                         x2={fftSvg.left + fftSvg.plotW}
                         y2={y}
-                        stroke="#1e293b"
+                        stroke="#283030"
                         strokeWidth={1}
                       />
                       <text
                         x={fftSvg.left - 5}
                         y={y + 3}
                         textAnchor="end"
-                        fill="#94a3b8"
+                        fill="#96A09A"
                         fontSize={9}
                         fontFamily="monospace"
                       >
@@ -928,7 +929,7 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
                         y={fftSvg.top}
                         width={Math.max(3, x2 - x1)}
                         height={fftSvg.plotH}
-                        fill="#06b6d4"
+                        fill="#1F5FBF"
                         fillOpacity={0.18}
                       />
                       <line
@@ -936,7 +937,7 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
                         y1={fftSvg.top}
                         x2={xCenter}
                         y2={fftSvg.top + fftSvg.plotH}
-                        stroke="#22d3ee"
+                        stroke="#5B8FE8"
                         strokeDasharray="3 2"
                         strokeWidth={1}
                       />
@@ -944,7 +945,7 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
                         x={xCenter}
                         y={fftSvg.top + 10}
                         textAnchor="middle"
-                        fill="#67e8f9"
+                        fill="#8EB0EC"
                         fontSize={8.5}
                         fontFamily="monospace"
                       >
@@ -961,7 +962,7 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
                   width={fftSvg.plotW}
                   height={fftSvg.plotH}
                   fill="none"
-                  stroke="#334155"
+                  stroke="#3C4543"
                   strokeWidth={1}
                 />
 
@@ -989,9 +990,9 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
                   {report.peaks.map((pk) => (
                     <div
                       key={pk.rank}
-                      className="px-2 py-1.5 rounded bg-slate-900 border border-slate-800 text-[10px] font-mono tabular-nums"
+                      className="px-2 py-1.5 rounded bg-ink-900 border border-ink-800 text-[12px] font-mono tabular-nums"
                     >
-                      <div className="text-slate-400 truncate">{pk.label}</div>
+                      <div className="text-ink-400 truncate">{pk.label}</div>
                       <div className="flex items-baseline justify-between gap-1.5 mt-0.5">
                         <span className="text-white font-semibold whitespace-nowrap">
                           {pk.freqHz} Hz
@@ -1014,17 +1015,17 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
           )}
 
           {/* Recommendations + Ready-to-Flash ArduPilot / PX4 Notch Parameter Export */}
-          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
-            <div className="px-3 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex items-center rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-0.5 text-[11px] font-mono">
+          <div className="rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 overflow-hidden">
+            <div className="px-3 py-2 border-b border-ink-200 dark:border-ink-800 bg-ink-50/80 dark:bg-ink-950/60 flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex items-center rounded-md border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 p-0.5 text-[12px] font-mono">
                 <button
                   type="button"
                   data-testid="aeroverify-freq-export-ardupilot"
                   onClick={() => setExportFormat('ardupilot')}
                   className={`px-2 py-0.5 rounded cursor-pointer transition-colors ${
                     exportFormat === 'ardupilot'
-                      ? 'bg-cyan-600 text-white'
-                      : 'text-slate-600 dark:text-slate-400'
+                      ? 'bg-brand-600 text-white'
+                      : 'text-ink-600 dark:text-ink-400'
                   }`}
                 >
                   ArduPilot (INS_HNTCH_*)
@@ -1035,8 +1036,8 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
                   onClick={() => setExportFormat('px4')}
                   className={`px-2 py-0.5 rounded cursor-pointer transition-colors ${
                     exportFormat === 'px4'
-                      ? 'bg-cyan-600 text-white'
-                      : 'text-slate-600 dark:text-slate-400'
+                      ? 'bg-brand-600 text-white'
+                      : 'text-ink-600 dark:text-ink-400'
                   }`}
                 >
                   PX4 (IMU_GYRO_NF*)
@@ -1047,25 +1048,25 @@ export const FrequencyAnalysisPanel: React.FC<FrequencyAnalysisPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => void handleCopy()}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-ink-200 dark:border-ink-700 text-[12px] font-medium text-ink-700 dark:text-ink-300 hover:bg-ink-100 dark:hover:bg-ink-800 cursor-pointer"
                 >
                   {copied ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
-                  <span>{copied ? 'Kopyalandı' : 'Kopyala'}</span>
+                  <span>{copied ? t('Copied') : t('Copy')}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleDownload}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-cyan-500/60 bg-cyan-50 dark:bg-cyan-950/40 text-[11px] font-medium text-cyan-800 dark:text-cyan-300 hover:bg-cyan-100 dark:hover:bg-cyan-900/50 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-brand-500/60 bg-brand-50 dark:bg-brand-950/40 text-[12px] font-medium text-brand-800 dark:text-brand-300 hover:bg-brand-100 dark:hover:bg-brand-900/50 cursor-pointer"
                 >
                   <Download className="w-3 h-3" />
-                  <span>.{exportFormat === 'ardupilot' ? 'param' : 'params'} İndir</span>
+                  <span>.{exportFormat === 'ardupilot' ? 'param' : 'params'} {t('Download')}</span>
                 </button>
               </div>
             </div>
 
             <pre
               data-testid="aeroverify-freq-params-preview"
-              className="p-3 text-[10.5px] font-mono leading-relaxed text-slate-700 dark:text-slate-300 overflow-x-auto max-h-44"
+              className="p-3 text-[11.5px] font-mono leading-relaxed text-ink-700 dark:text-ink-300 overflow-x-auto max-h-44"
             >
               {exportText}
             </pre>

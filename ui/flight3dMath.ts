@@ -2,6 +2,7 @@ import type {
   AeroMissionGeometry,
   AeroTelemetrySample,
 } from './aeroVerify';
+import { pct } from './i18n';
 
 export type Camera3DMode = 'orbit' | 'chase' | 'top';
 
@@ -272,7 +273,7 @@ export function formatTelemetry3DHud(sample: AeroTelemetrySample | null): {
     altText: `${sample.alt.toFixed(1)} m`,
     spdText: `${sample.spd.toFixed(1)} m/s`,
     attText: `R ${sample.roll >= 0 ? '+' : ''}${sample.roll.toFixed(1)}° · P ${sample.pitch >= 0 ? '+' : ''}${sample.pitch.toFixed(1)}° · Y ${Math.round(sample.yaw)}°`,
-    battText: `${sample.battV.toFixed(2)}V (%${socPct})`,
+    battText: `${sample.battV.toFixed(2)}V (${pct(socPct)})`,
     modeText: sample.mode || 'GUIDED',
   };
 }

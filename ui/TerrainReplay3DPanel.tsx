@@ -30,6 +30,7 @@ import {
   terrainNedMslToScene3D,
   type TerrainCamera3DMode,
 } from './terrain3dMath';
+import { t } from './i18n';
 
 interface TerrainReplay3DPanelProps {
   report: TerrainVerificationReport | null;
@@ -80,7 +81,7 @@ function createBuildingFacadeTexture(maxAniso: number): THREE.CanvasTexture {
   canvas.height = 512;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = '#1e293b';
+    ctx.fillStyle = '#283030';
     ctx.fillRect(0, 0, 256, 512);
     // Horizontal concrete spandrel bands & reflective glass window bays
     const rows = 16;
@@ -93,7 +94,7 @@ function createBuildingFacadeTexture(maxAniso: number): THREE.CanvasTexture {
       for (let c = 0; c < cols; c++) {
         const hash = (r * 31 + c * 17) % 11;
         ctx.fillStyle =
-          hash < 3 ? '#38bdf8' : hash < 6 ? '#0f172a' : hash < 9 ? '#334155' : '#fbbf24';
+          hash < 3 ? '#38bdf8' : hash < 6 ? '#182022' : hash < 9 ? '#3C4543' : '#fbbf24';
         ctx.globalAlpha = hash < 3 ? 0.55 : hash >= 9 ? 0.48 : 0.9;
         ctx.fillRect(
           padX + c * cellW + 3,
@@ -105,7 +106,7 @@ function createBuildingFacadeTexture(maxAniso: number): THREE.CanvasTexture {
     }
     ctx.globalAlpha = 1;
     // Vertical aluminum mullions
-    ctx.strokeStyle = '#475569';
+    ctx.strokeStyle = '#505A56';
     ctx.lineWidth = 2;
     for (let c = 0; c <= cols; c++) {
       const x = padX + c * cellW;
@@ -1059,27 +1060,27 @@ export const TerrainReplay3DPanel: React.FC<TerrainReplay3DPanelProps> = ({
   return (
     <div
       data-testid="aeroverify-terrain-3d-panel"
-      className="relative w-full h-[540px] sm:h-[580px] rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-950 overflow-hidden select-none"
+      className="relative w-full h-[540px] sm:h-[580px] rounded-lg border border-ink-200 dark:border-ink-800 bg-ink-950 overflow-hidden select-none"
     >
       {/* Isolated WebGL Canvas Mount */}
       <div ref={canvasMountRef} className="absolute inset-0 w-full h-full" />
 
       {/* Minimal Top-Left Spec & Live AGL/MSL Telemetry Strip (solid dark surface, zero backdrop-blur) */}
       <div className="absolute top-3 left-3 z-10 pointer-events-none flex flex-col gap-1.5 max-w-[calc(100%-24px)]">
-        <div className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-3 py-1.5 rounded-md bg-slate-950/90 border border-slate-800 text-[11px] font-mono text-slate-200">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-cyan-300">
+        <div className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-3 py-1.5 rounded-md bg-ink-950/90 border border-ink-800 text-[12px] font-mono text-ink-200">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-brand-300">
             <Mountain className="w-3.5 h-3.5" />
-            <span>{report ? report.presetName : '3B Arazi & Engel Haritası'}</span>
+            <span>{report ? report.presetName : t('3D terrain & obstacle map')}</span>
           </span>
           {report && (
             <>
-              <span className="text-slate-600">·</span>
+              <span className="text-ink-600">·</span>
               <span className={activePhaseKey === 'verified' ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold'}>
-                {activePhaseKey === 'verified' ? 'AGL ARAZİ TAKİBİ' : 'HAM SABİT MSL'}
+                {activePhaseKey === 'verified' ? t('AGL terrain following') : t('Raw fixed MSL')}
               </span>
-              <span className="text-slate-600">·</span>
-              <span className="tabular-nums text-slate-300">
-                {report.obstacles.length} 3B engel
+              <span className="text-ink-600">·</span>
+              <span className="tabular-nums text-ink-300">
+                {report.obstacles.length} {t('3D obstacle')}
               </span>
             </>
           )}
@@ -1088,20 +1089,20 @@ export const TerrainReplay3DPanel: React.FC<TerrainReplay3DPanelProps> = ({
         {activeSample && (
           <div
             data-testid="aeroverify-terrain-3d-hud"
-            className="inline-flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-1 rounded-md bg-slate-950/88 border border-slate-800/90 text-[11px] font-mono tabular-nums text-slate-300"
+            className="inline-flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-1 rounded-md bg-ink-950/88 border border-ink-800/90 text-[12px] font-mono tabular-nums text-ink-300"
           >
             <span className={hazardTone}>
               AGL {activeSample.altAgl.toFixed(1)} m
             </span>
-            <span className="text-slate-600">|</span>
+            <span className="text-ink-600">|</span>
             <span>MSL {activeSample.altMsl.toFixed(1)} m</span>
-            <span className="text-slate-600">|</span>
-            <span>Zemin {activeSample.groundMsl.toFixed(1)} m</span>
-            <span className="text-slate-600">|</span>
-            <span className={activeSample.nearestObstacleDistM < (report?.safetyBufferM ?? 7.5) ? 'text-rose-400 font-semibold' : 'text-cyan-300'}>
-              Engel {activeSample.nearestObstacleDistM.toFixed(1)} m
+            <span className="text-ink-600">|</span>
+            <span>{t('Ground')} {activeSample.groundMsl.toFixed(1)} m</span>
+            <span className="text-ink-600">|</span>
+            <span className={activeSample.nearestObstacleDistM < (report?.safetyBufferM ?? 7.5) ? 'text-rose-400 font-semibold' : 'text-brand-300'}>
+              {t('Obstacle')} {activeSample.nearestObstacleDistM.toFixed(1)} m
             </span>
-            <span className="text-slate-600">|</span>
+            <span className="text-ink-600">|</span>
             <span>t={activeSample.t.toFixed(1)}s</span>
           </div>
         )}
@@ -1110,8 +1111,8 @@ export const TerrainReplay3DPanel: React.FC<TerrainReplay3DPanelProps> = ({
       {/* Empty-state overlay if report is loading */}
       {!report && (
         <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
-          <div className="px-4 py-2.5 rounded-md bg-slate-950/90 border border-slate-800 text-xs font-mono text-slate-300">
-            3B Arazi DEM & Engel sahnesi hazırlanıyor…
+          <div className="px-4 py-2.5 rounded-md bg-ink-950/90 border border-ink-800 text-xs font-mono text-ink-300">
+            {t('Preparing the 3D terrain DEM & obstacle scene…')}
           </div>
         </div>
       )}
@@ -1122,14 +1123,14 @@ export const TerrainReplay3DPanel: React.FC<TerrainReplay3DPanelProps> = ({
           type="button"
           data-testid="aeroverify-terrain-3d-dock-toggle"
           onClick={() => setDockCollapsed((prev) => !prev)}
-          className="mb-1 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-t-md bg-slate-950/92 border border-b-0 border-slate-700/90 text-[10px] font-mono text-slate-300 hover:text-white cursor-pointer"
+          className="mb-1 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-t-md bg-ink-950/92 border border-b-0 border-ink-700/90 text-[12px] font-mono text-ink-300 hover:text-white cursor-pointer"
         >
           {dockCollapsed ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-          <span>{dockCollapsed ? 'Kontrolleri Göster (H)' : 'Kontrolleri Gizle (H)'}</span>
+          <span>{dockCollapsed ? t('Show controls (H)') : t('Hide controls (H)')}</span>
         </button>
 
         {!dockCollapsed && (
-          <div className="w-full px-3 py-2 rounded-lg bg-slate-950/94 border border-slate-700/90 space-y-2">
+          <div className="w-full px-3 py-2 rounded-lg bg-ink-950/94 border border-ink-700/90 space-y-2">
             {/* Row 1: Play/Pause, Scrubber, Speed, Phase Toggle */}
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -1137,44 +1138,44 @@ export const TerrainReplay3DPanel: React.FC<TerrainReplay3DPanelProps> = ({
                 data-testid="aeroverify-terrain-3d-play"
                 onClick={() => setPlaying((p) => !p)}
                 disabled={!report}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-cyan-600 hover:bg-cyan-500 text-white text-[11px] font-semibold disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-brand-600 hover:bg-brand-500 text-white text-[12px] font-semibold disabled:opacity-50 cursor-pointer"
               >
                 {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                <span>{playing ? 'Duraklat' : 'Oynat'}</span>
+                <span>{playing ? t('Pause') : t('Play')}</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleReset}
-                title="Başa al ve kamerayı sıfırla"
-                className="p-1.5 rounded border border-slate-700 bg-slate-900 text-slate-300 hover:text-white cursor-pointer"
+                title={t('Rewind and reset the camera')}
+                className="p-1.5 rounded border border-ink-700 bg-ink-900 text-ink-300 hover:text-white cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
               </button>
 
               <input
                 type="range"
-                aria-label="3B arazi uçuş zaman çizelgesi"
+                aria-label={t('3D terrain flight timeline')}
                 min={0}
                 max={durationS}
                 step={0.1}
                 value={Math.min(durationS, currentTimeS)}
                 onChange={(e) => handleScrub(Number(e.target.value))}
-                className="flex-1 min-w-[120px] accent-cyan-500 cursor-pointer"
+                className="flex-1 min-w-[120px] accent-brand-500 cursor-pointer"
               />
 
-              <span className="font-mono text-[11px] tabular-nums text-slate-300 whitespace-nowrap">
+              <span className="font-mono text-[12px] tabular-nums text-ink-300 whitespace-nowrap">
                 {currentTimeS.toFixed(1)}s / {durationS.toFixed(1)}s
               </span>
 
-              <div className="inline-flex items-center rounded border border-slate-700 bg-slate-900 p-0.5 text-[10px] font-mono">
+              <div className="inline-flex items-center rounded border border-ink-700 bg-ink-900 p-0.5 text-[12px] font-mono">
                 {[0.5, 1, 2].map((sp) => (
                   <button
                     key={sp}
                     type="button"
                     onClick={() => setSpeed(sp)}
                     className={`px-1.5 py-0.5 rounded cursor-pointer ${
-                      speed === sp ? 'bg-cyan-600 text-white font-semibold' : 'text-slate-400 hover:text-slate-200'
+                      speed === sp ? 'bg-brand-600 text-white font-semibold' : 'text-ink-400 hover:text-ink-200'
                     }`}
                   >
                     {sp}×
@@ -1184,8 +1185,8 @@ export const TerrainReplay3DPanel: React.FC<TerrainReplay3DPanelProps> = ({
             </div>
 
             {/* Row 2: Phase Switcher, Camera Presets, Layer Toggles */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-800 text-[11px]">
-              <div className="inline-flex items-center gap-1 p-0.5 rounded bg-slate-900 border border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-ink-800 text-[12px]">
+              <div className="inline-flex items-center gap-1 p-0.5 rounded bg-ink-900 border border-ink-800">
                 <button
                   type="button"
                   data-testid="aeroverify-terrain-phase-verified"
@@ -1193,10 +1194,10 @@ export const TerrainReplay3DPanel: React.FC<TerrainReplay3DPanelProps> = ({
                   className={`px-2 py-0.5 rounded font-medium cursor-pointer ${
                     activePhaseKey === 'verified'
                       ? 'bg-emerald-600 text-white'
-                      : 'text-slate-400 hover:text-slate-200'
+                      : 'text-ink-400 hover:text-ink-200'
                   }`}
                 >
-                  AGL Arazi Takibi
+                  {t('AGL terrain following')}
                 </button>
                 <button
                   type="button"
@@ -1205,21 +1206,21 @@ export const TerrainReplay3DPanel: React.FC<TerrainReplay3DPanelProps> = ({
                   className={`px-2 py-0.5 rounded font-medium cursor-pointer ${
                     activePhaseKey === 'baseline'
                       ? 'bg-rose-600 text-white'
-                      : 'text-slate-400 hover:text-slate-200'
+                      : 'text-ink-400 hover:text-ink-200'
                   }`}
                 >
-                  Ham Sabit MSL
+                  {t('Raw fixed MSL')}
                 </button>
               </div>
 
               <div className="inline-flex items-center gap-1">
-                <Camera className="w-3.5 h-3.5 text-slate-500 mr-0.5" />
+                <Camera className="w-3.5 h-3.5 text-ink-500 mr-0.5" />
                 {(
                   [
-                    { id: 'orbit', label: '3/4 Arazi' },
-                    { id: 'chase', label: 'Takip' },
-                    { id: 'ridge', label: 'Sırt/Engel' },
-                    { id: 'top', label: 'Üstten' },
+                    { id: 'orbit', label: t('3/4 terrain') },
+                    { id: 'chase', label: t('Chase') },
+                    { id: 'ridge', label: t('Ridge/obstacle') },
+                    { id: 'top', label: t('Top') },
                   ] as const
                 ).map((c) => (
                   <button
@@ -1227,10 +1228,10 @@ export const TerrainReplay3DPanel: React.FC<TerrainReplay3DPanelProps> = ({
                     type="button"
                     data-testid={`aeroverify-terrain-cam-${c.id}`}
                     onClick={() => handleSelectCamera(c.id)}
-                    className={`px-2 py-0.5 rounded font-mono text-[10px] border cursor-pointer ${
+                    className={`px-2 py-0.5 rounded font-mono text-[12px] border cursor-pointer ${
                       cameraMode === c.id
-                        ? 'border-cyan-500 bg-cyan-950/70 text-cyan-200'
-                        : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
+                        ? 'border-brand-500 bg-brand-950/70 text-brand-200'
+                        : 'border-ink-800 bg-ink-900 text-ink-400 hover:text-ink-200'
                     }`}
                   >
                     {c.label}
@@ -1242,10 +1243,10 @@ export const TerrainReplay3DPanel: React.FC<TerrainReplay3DPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowLidarBeam((v) => !v)}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] border cursor-pointer ${
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[12px] border cursor-pointer ${
                     showLidarBeam
-                      ? 'border-cyan-600 bg-cyan-950/60 text-cyan-200'
-                      : 'border-slate-800 bg-slate-900 text-slate-500'
+                      ? 'border-brand-600 bg-brand-950/60 text-brand-200'
+                      : 'border-ink-800 bg-ink-900 text-ink-500'
                   }`}
                 >
                   <Radar className="w-3 h-3" />
@@ -1254,10 +1255,10 @@ export const TerrainReplay3DPanel: React.FC<TerrainReplay3DPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowBuffers((v) => !v)}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] border cursor-pointer ${
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[12px] border cursor-pointer ${
                     showBuffers
                       ? 'border-amber-600 bg-amber-950/50 text-amber-200'
-                      : 'border-slate-800 bg-slate-900 text-slate-500'
+                      : 'border-ink-800 bg-ink-900 text-ink-500'
                   }`}
                 >
                   <Shield className="w-3 h-3" />
@@ -1266,10 +1267,10 @@ export const TerrainReplay3DPanel: React.FC<TerrainReplay3DPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowBaselinePath((v) => !v)}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] border cursor-pointer ${
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[12px] border cursor-pointer ${
                     showBaselinePath
                       ? 'border-rose-600 bg-rose-950/50 text-rose-200'
-                      : 'border-slate-800 bg-slate-900 text-slate-500'
+                      : 'border-ink-800 bg-ink-900 text-ink-500'
                   }`}
                 >
                   <Eye className="w-3 h-3" />

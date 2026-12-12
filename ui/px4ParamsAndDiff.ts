@@ -3,6 +3,7 @@ import {
   type AeroClosedLoopReport,
   type AirframeType,
 } from './aeroVerify';
+import { t } from './i18n';
 
 export interface ParsedParamEntry {
   name: string;
@@ -327,15 +328,15 @@ export function compareFlightSnapshots(
     lowerIsBetter: boolean;
     epsilon: number;
   }> = [
-    { key: 'score', label: 'Doğrulama Skoru', unit: '/100', lowerIsBetter: false, epsilon: 0.5 },
-    { key: 'minBatteryV', label: 'Min Batarya Voltajı', unit: 'V', lowerIsBetter: false, epsilon: 0.05 },
-    { key: 'endSocPct', label: 'Kalan Batarya (SoC)', unit: '%', lowerIsBetter: false, epsilon: 0.5 },
-    { key: 'maxMotorSaturationPct', label: 'Maks Motor Doyumu', unit: '%', lowerIsBetter: true, epsilon: 0.5 },
-    { key: 'rollOvershootPct', label: 'Roll Aşımı (Overshoot)', unit: '%', lowerIsBetter: true, epsilon: 0.5 },
-    { key: 'maxEkfDriftM', label: 'Maks EKF Sapması', unit: 'm', lowerIsBetter: true, epsilon: 0.05 },
-    { key: 'maxAltitudeErrorM', label: 'Maks İrtifa Hatası', unit: 'm', lowerIsBetter: true, epsilon: 0.05 },
-    { key: 'nfzBreaches', label: 'NFZ İhlali', unit: '', lowerIsBetter: true, epsilon: 0.1 },
-    { key: 'crcIntegrityPct', label: 'MAVLink CRC Bütünlüğü', unit: '%', lowerIsBetter: false, epsilon: 0.1 },
+    { key: 'score', label: t('Verification score'), unit: '/100', lowerIsBetter: false, epsilon: 0.5 },
+    { key: 'minBatteryV', label: t('Min battery voltage'), unit: 'V', lowerIsBetter: false, epsilon: 0.05 },
+    { key: 'endSocPct', label: t('Remaining battery (SoC)'), unit: '%', lowerIsBetter: false, epsilon: 0.5 },
+    { key: 'maxMotorSaturationPct', label: t('Max motor saturation'), unit: '%', lowerIsBetter: true, epsilon: 0.5 },
+    { key: 'rollOvershootPct', label: t('Roll overshoot'), unit: '%', lowerIsBetter: true, epsilon: 0.5 },
+    { key: 'maxEkfDriftM', label: t('Max EKF drift'), unit: 'm', lowerIsBetter: true, epsilon: 0.05 },
+    { key: 'maxAltitudeErrorM', label: t('Max altitude error'), unit: 'm', lowerIsBetter: true, epsilon: 0.05 },
+    { key: 'nfzBreaches', label: t('NFZ violations'), unit: '', lowerIsBetter: true, epsilon: 0.1 },
+    { key: 'crcIntegrityPct', label: t('MAVLink CRC integrity'), unit: '%', lowerIsBetter: false, epsilon: 0.1 },
   ];
 
   const metricDeltas: MetricDeltaRow[] = metricDefs.map((def) => {
@@ -377,25 +378,25 @@ export function compareFlightSnapshots(
 
   const summary =
     `${versionA.label} (${versionA.verdict} ${versionA.score}/100) vs ${versionB.label} (${versionB.verdict} ${versionB.score}/100): ` +
-    `${improvedCount} metrik iyileşti, ${regressedCount} metrik geriledi; ArduPilot'ta ${changedArdupilotCount}, PX4'te ${changedPx4Count} parametre farkı saptandı.`;
+    t('{0} metrics improved, {1} regressed; {2} ArduPilot and {3} PX4 parameter differences found.', { 0: improvedCount, 1: regressedCount, 2: changedArdupilotCount, 3: changedPx4Count });
 
   const mdLines = [
-    `# AeroVerify Sürüm / Uçuş Fark (Diff) Raporu`,
+    t('# AeroVerify version / flight diff report'),
     ``,
-    `- **Baz (Sürüm A):** ${versionA.label} — ${versionA.airframeLabel} · ${versionA.scenarioId} (${versionA.verdict} ${versionA.score}/100)`,
-    `- **Aday (Sürüm B):** ${versionB.label} — ${versionB.airframeLabel} · ${versionB.scenarioId} (${versionB.verdict} ${versionB.score}/100)`,
-    `- **Genel Karar:** **${overallStatus}**`,
+    t('- **Base (version A):** {0}, {1} · {2} ({3} {4}/100)', { 0: versionA.label, 1: versionA.airframeLabel, 2: versionA.scenarioId, 3: versionA.verdict, 4: versionA.score }),
+    t('- **Candidate (version B):** {0}, {1} · {2} ({3} {4}/100)', { 0: versionB.label, 1: versionB.airframeLabel, 2: versionB.scenarioId, 3: versionB.verdict, 4: versionB.score }),
+    t('- **Overall verdict:** **{0}**', { 0: overallStatus }),
     ``,
-    `## Fiziksel KPI Farkları`,
-    `| Metrik | Sürüm A | Sürüm B | Fark (Δ) | Durum |`,
+    t('## Physical KPI differences'),
+    t('| Metric | Version A | Version B | Diff (Δ) | Status |'),
     `| :--- | :---: | :---: | :---: | :---: |`,
     ...metricDeltas.map(
       (m) =>
         `| ${m.label} | ${m.before}${m.unit} | ${m.after}${m.unit} | ${m.delta > 0 ? '+' : ''}${m.delta}${m.unit} | ${m.status} |`
     ),
     ``,
-    `## Değişen PX4 Parametreleri (${changedPx4Count})`,
-    `| Parametre | Sürüm A | Sürüm B | Durum |`,
+    t('## Changed PX4 parameters ({0})', { 0: changedPx4Count }),
+    t('| Parameter | Version A | Version B | Status |'),
     `| :--- | :---: | :---: | :---: |`,
     ...px4ParamDiffs
       .filter((p) => p.status !== 'UNCHANGED')

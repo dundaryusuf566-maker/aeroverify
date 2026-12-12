@@ -23,6 +23,7 @@ import {
   type ArchiveTrendMetricKey,
 } from './archiveTrendMath';
 import { buildPx4ParamsFromReport } from './px4ParamsAndDiff';
+import { t, pct } from './i18n';
 
 interface RegressionArchivePanelProps {
   apiBase: string;
@@ -36,13 +37,13 @@ interface RegressionArchivePanelProps {
 }
 
 const SCENARIO_FILTER_OPTIONS = [
-  { id: 'all', label: 'Tüm Senaryolar' },
-  { id: 'wind_energy_crisis', label: 'Rüzgar & Batarya' },
-  { id: 'pid_oscillation_step', label: 'PID Salınım' },
-  { id: 'gps_denied_urban', label: 'GPS Kesintisi & EKF' },
-  { id: 'mission_geofence_rtl', label: 'Görev & Geofence/NFZ' },
-  { id: 'actuator_sensor_fault', label: 'Motor/Baro/Pusula Arıza' },
-  { id: 'nominal_hover', label: 'Nominal Hover' },
+  { id: 'all', label: 'All scenarios' },
+  { id: 'wind_energy_crisis', label: 'Wind & battery' },
+  { id: 'pid_oscillation_step', label: 'PID oscillation' },
+  { id: 'gps_denied_urban', label: 'GPS outage & EKF' },
+  { id: 'mission_geofence_rtl', label: 'Mission & geofence/NFZ' },
+  { id: 'actuator_sensor_fault', label: 'Motor/baro/compass fault' },
+  { id: 'nominal_hover', label: 'Nominal hover' },
 ];
 
 export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
@@ -96,7 +97,7 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
       const res = await fetch(`${apiBase}/api/aeroverify/archive/list?${params.toString()}`);
       const json = await res.json();
       if (!res.ok || !json.ok || !json.data) {
-        throw new Error(json.error || 'Sürüm arşivi yüklenemedi.');
+        throw new Error(json.error || t('Could not load the version archive.'));
       }
       const next = json.data as ArchiveQueryResult;
       setArchive(next);
@@ -111,7 +112,7 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
         setEntryBId((prev) => (prev && next.entries.some((e) => e.id === prev) ? prev : newestId));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Arşiv sorgu hatası.');
+      setError(err instanceof Error ? err.message : t('Archive query error.'));
     } finally {
       setLoading(false);
     }
@@ -129,12 +130,12 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
       });
       const json = await res.json();
       if (!res.ok || !json.ok || !json.data) {
-        throw new Error(json.error || 'Geçmiş sürüm karşılaştırması başarısız oldu.');
+        throw new Error(json.error || t('Past-version comparison failed.'));
       }
       setDiffReport(json.data as ArchivedReleaseDiffReport);
       onAuditUpdate?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Diff hatası.');
+      setError(err instanceof Error ? err.message : t('Diff error.'));
     } finally {
       setDiffLoading(false);
     }
@@ -169,8 +170,8 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
         notes:
           releaseNote.trim() ||
           (activeReport
-            ? `${activeReport.scenarioName} kapalı döngü doğrulama kaydı (${best?.summary.verdict ?? 'PASS'} ${best?.summary.score ?? 100}/100).`
-            : `${selectedScenarioId} manuel sürüm arşivi kaydı.`),
+            ? t('{0} closed-loop verification record ({1} {2}/100).', { 0: activeReport.scenarioName, 1: best?.summary.verdict ?? 'PASS', 2: best?.summary.score ?? 100 })
+            : t('{0} manual version archive record.', { 0: selectedScenarioId })),
         source: activeReport ? 'closed_loop' : 'manual',
         scenarioId: activeReport?.scenarioId ?? selectedScenarioId,
         airframeType: activeReport?.airframeType ?? activeAirframe,
@@ -199,10 +200,10 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
       });
       const json = await res.json();
       if (!res.ok || !json.ok || !json.data) {
-        throw new Error(json.error || 'Sürüm arşive kaydedilemedi.');
+        throw new Error(json.error || t('Could not save the version to the archive.'));
       }
       const recorded = json.data as { entry: { id: string; releaseTag: string }; archive: ArchiveQueryResult };
-      setSaveNotice(`${recorded.entry.releaseTag} kalıcı arşive kaydedildi.`);
+      setSaveNotice(t('{0} saved to the permanent archive.', { 0: recorded.entry.releaseTag }));
       setReleaseNote('');
       // Increment suggested tag cleanly
       const match = recorded.entry.releaseTag.match(/^(.*?)(\d+)$/);
@@ -213,7 +214,7 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
       await fetchArchive(airframeFilter, scenarioFilter);
       setEntryBId(recorded.entry.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Kayıt hatası.');
+      setError(err instanceof Error ? err.message : t('Save error.'));
     } finally {
       setSaving(false);
     }
@@ -227,11 +228,11 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
       });
       const json = await res.json();
       if (!res.ok || !json.ok) {
-        throw new Error(json.error || 'Arşiv kaydı silinemedi.');
+        throw new Error(json.error || t('Could not delete the archive record.'));
       }
       await fetchArchive(airframeFilter, scenarioFilter);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Silme hatası.');
+      setError(err instanceof Error ? err.message : t('Delete error.'));
     }
   };
 
@@ -276,13 +277,12 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h4 className="text-xs font-semibold text-slate-900 dark:text-slate-100 inline-flex items-center gap-1.5">
-            <Archive className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
-            <span>Kalıcı Sürüm & Regresyon Arşivi (Trend + Geçmiş Diff)</span>
+          <h4 className="text-xs font-semibold text-ink-900 dark:text-ink-100 inline-flex items-center gap-1.5">
+            <Archive className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
+            <span>{t('Version & regression archive (trend + past diff)')}</span>
           </h4>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-            Disk tabanlı kalıcı sürüm günlüğü (<code className="font-mono text-[10px]">regression_archive.json</code>),
-            kronolojik telemetri trend eğrileri ve iki geçmiş sürüm arası parametre/KPI fark denetimi.
+          <p className="text-[12px] text-ink-500 dark:text-ink-400 mt-0.5">
+            {t('Permanent on-disk version log (')}<code className="font-mono text-[12px]">regression_archive.json</code>{t('), metric trend curves over time and a parameter/KPI diff check between any two past versions.')}
           </p>
         </div>
 
@@ -290,20 +290,20 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
           type="button"
           onClick={() => void fetchArchive(airframeFilter, scenarioFilter)}
           disabled={loading}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 text-[11px] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-ink-200 dark:border-ink-700 text-[12px] text-ink-700 dark:text-ink-200 hover:bg-ink-100 dark:hover:bg-ink-800 cursor-pointer whitespace-nowrap"
         >
           <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
-          <span>Yenile</span>
+          <span>{t('Refresh')}</span>
         </button>
       </div>
 
       {/* Record New Release Snapshot Card */}
-      <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-          <span className="font-semibold text-slate-800 dark:text-slate-200">
-            Aktif Doğrulamayı Kalıcı Arşive Kaydet
+      <div className="p-3 rounded-lg border border-ink-200 dark:border-ink-800 bg-ink-50/70 dark:bg-ink-950/60 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+          <span className="font-semibold text-ink-800 dark:text-ink-200">
+            {t('Save the current verification to the archive')}
           </span>
-          <span className="font-mono text-[10px] text-slate-500 whitespace-nowrap">
+          <span className="font-mono text-[12px] text-ink-500 whitespace-nowrap">
             {activeReport
               ? `${activeReport.scenarioId} · ${activeReport.bestRun.summary.verdict} ${activeReport.bestRun.summary.score}/100`
               : `${selectedScenarioId} · ${activeAirframe}`}
@@ -317,18 +317,18 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
               data-testid="aeroverify-archive-tag-input"
               value={releaseTag}
               onChange={(e) => setReleaseTag(e.target.value)}
-              placeholder="Sürüm etiketi (örn. v1.6.1)"
-              className="flex-1 min-w-0 px-2.5 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-xs text-slate-900 dark:text-slate-100"
+              placeholder={t('Version tag (e.g. v1.6.1)')}
+              className="flex-1 min-w-0 px-2.5 py-1.5 rounded border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900 font-mono text-xs text-ink-900 dark:text-ink-100"
             />
             <button
               type="button"
               data-testid="aeroverify-archive-record-btn"
               disabled={saving}
               onClick={() => void handleRecordActiveFlight()}
-              className="shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer whitespace-nowrap"
+              className="shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer whitespace-nowrap"
             >
               <PlusCircle className="w-3.5 h-3.5 shrink-0" />
-              <span>{saving ? 'Kaydediliyor…' : 'Sürümü Arşivle'}</span>
+              <span>{saving ? t('Saving…') : t('Archive version')}</span>
             </button>
           </div>
           <input
@@ -336,15 +336,15 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
             data-testid="aeroverify-archive-note-input"
             value={releaseNote}
             onChange={(e) => setReleaseNote(e.target.value)}
-            placeholder="Sürüm notu (opsiyonel — örn. rüzgar PID + çentik filtre onayı)"
-            className="w-full px-2.5 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100"
+            placeholder={t('Version note (optional, e.g. wind PID + notch filter sign-off)')}
+            className="w-full px-2.5 py-1.5 rounded border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900 text-xs text-ink-900 dark:text-ink-100"
           />
         </div>
 
         {saveNotice && (
           <div
             data-testid="aeroverify-archive-save-notice"
-            className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1.5"
+            className="text-[12px] font-mono text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1.5"
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span>{saveNotice}</span>
@@ -363,16 +363,16 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <select
-              aria-label="Hava aracı gövdesi filtresi"
+              aria-label={t('Airframe filter')}
               value={airframeFilter}
               onChange={(e) => {
                 const next = e.target.value;
                 setAirframeFilter(next);
                 void fetchArchive(next, scenarioFilter);
               }}
-              className="px-2.5 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
+              className="px-2.5 py-1.5 rounded border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900 text-xs text-ink-800 dark:text-ink-100"
             >
-              <option value="all">Tüm Hava Aracı Gövdeleri</option>
+              <option value="all">{t('All airframes')}</option>
               {AIRFRAME_CATALOG.map((af) => (
                 <option key={af.id} value={af.id}>
                   {af.shortLabel}
@@ -381,18 +381,18 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
             </select>
 
             <select
-              aria-label="Senaryo filtresi"
+              aria-label={t('Scenario filter')}
               value={scenarioFilter}
               onChange={(e) => {
                 const next = e.target.value;
                 setScenarioFilter(next);
                 void fetchArchive(airframeFilter, next);
               }}
-              className="px-2.5 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
+              className="px-2.5 py-1.5 rounded border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900 text-xs text-ink-800 dark:text-ink-100"
             >
               {SCENARIO_FILTER_OPTIONS.map((opt) => (
                 <option key={opt.id} value={opt.id}>
-                  {opt.label}
+                  {t(opt.label)}
                 </option>
               ))}
             </select>
@@ -402,43 +402,43 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
             data-testid="aeroverify-archive-kpis"
             className="grid grid-cols-2 gap-2"
           >
-            <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60">
-              <div className="text-[10px] text-slate-500 whitespace-nowrap">Arşivlenen Sürüm</div>
-              <div className="font-mono tabular-nums text-sm font-bold text-slate-900 dark:text-slate-100 mt-0.5 whitespace-nowrap">
+            <div className="p-2.5 rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900/60">
+              <div className="text-[12px] text-ink-500 whitespace-nowrap">{t('Archived versions')}</div>
+              <div className="font-mono tabular-nums text-sm font-bold text-ink-900 dark:text-ink-100 mt-0.5 whitespace-nowrap">
                 {archive.filteredCount} / {archive.totalInStore}
               </div>
-              <div className="font-mono text-[10px] text-slate-500 whitespace-nowrap">
-                Disk JSON kalıcı
+              <div className="font-mono text-[12px] text-ink-500 whitespace-nowrap">
+                {t('Saved as JSON on disk')}
               </div>
             </div>
 
-            <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60">
-              <div className="text-[10px] text-slate-500 whitespace-nowrap">PASS Oranı</div>
+            <div className="p-2.5 rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900/60">
+              <div className="text-[12px] text-ink-500 whitespace-nowrap">{t('PASS rate')}</div>
               <div className="font-mono tabular-nums text-sm font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 whitespace-nowrap">
-                %{archive.passRatePct.toFixed(0)}
+                {pct(archive.passRatePct.toFixed(0))}
               </div>
-              <div className="font-mono text-[10px] text-slate-500 whitespace-nowrap">
+              <div className="font-mono text-[12px] text-ink-500 whitespace-nowrap">
                 Ort: {archive.avgScore.toFixed(1)}/100
               </div>
             </div>
 
-            <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60">
-              <div className="text-[10px] text-slate-500 whitespace-nowrap">Son Skor & Trend</div>
-              <div className="font-mono tabular-nums text-sm font-bold text-cyan-600 dark:text-cyan-400 mt-0.5 whitespace-nowrap">
+            <div className="p-2.5 rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900/60">
+              <div className="text-[12px] text-ink-500 whitespace-nowrap">{t('Last score & trend')}</div>
+              <div className="font-mono tabular-nums text-sm font-bold text-brand-600 dark:text-brand-400 mt-0.5 whitespace-nowrap">
                 {archive.latestScore !== null ? `${archive.latestScore}/100` : '—'}
               </div>
               <div
-                className={`font-mono text-[10px] whitespace-nowrap ${
+                className={`font-mono text-[12px] whitespace-nowrap ${
                   archive.scoreTrendDelta >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'
                 }`}
               >
                 {archive.scoreTrendDelta >= 0 ? '+' : ''}
-                {archive.scoreTrendDelta.toFixed(0)} puan toplam
+                {archive.scoreTrendDelta.toFixed(0)} {t('points total')}
               </div>
             </div>
 
-            <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60">
-              <div className="text-[10px] text-slate-500 whitespace-nowrap">Regresyon Durumu</div>
+            <div className="p-2.5 rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900/60">
+              <div className="text-[12px] text-ink-500 whitespace-nowrap">{t('Regression status')}</div>
               <div
                 className={`font-mono text-sm font-bold mt-0.5 whitespace-nowrap ${
                   archive.regressionAlert.detected
@@ -446,12 +446,12 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
                     : 'text-emerald-600 dark:text-emerald-400'
                 }`}
               >
-                {archive.regressionAlert.detected ? archive.regressionAlert.severity : 'STABİL'}
+                {archive.regressionAlert.detected ? archive.regressionAlert.severity : t('Stable')}
               </div>
-              <div className="font-mono text-[10px] text-slate-500 whitespace-nowrap">
+              <div className="font-mono text-[12px] text-ink-500 whitespace-nowrap">
                 {archive.regressionAlert.detected
-                  ? `${archive.regressionAlert.reasons.length} uyarı`
-                  : 'Gerileme yok'}
+                  ? t('{0} warnings', { 0: archive.regressionAlert.reasons.length })
+                  : t('No regressions')}
               </div>
             </div>
           </div>
@@ -462,7 +462,7 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
                 <AlertTriangle className="w-3.5 h-3.5" />
                 <span>{archive.regressionAlert.headline}</span>
               </div>
-              <ul className="list-disc pl-5 text-[11px] text-rose-700 dark:text-rose-300 space-y-0.5">
+              <ul className="list-disc pl-5 text-[12px] text-rose-700 dark:text-rose-300 space-y-0.5">
                 {archive.regressionAlert.reasons.map((r, i) => (
                   <li key={i}>{r}</li>
                 ))}
@@ -471,19 +471,19 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
           )}
 
           {/* Dark-Mode Multi-Metric Trend Chart SVG */}
-          <div className="p-3 rounded-lg border border-slate-800 bg-slate-950 text-slate-100 space-y-2">
+          <div className="p-3 rounded-lg border border-ink-800 bg-ink-950 text-ink-100 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono text-[11px] font-semibold text-cyan-300 inline-flex items-center gap-1.5">
+              <span className="font-mono text-[12px] font-semibold text-brand-300 inline-flex items-center gap-1.5">
                 <TrendingUp className="w-3.5 h-3.5" />
-                <span>Sürüm Regresyon Trendi — {activeMetricSpec.label}</span>
+                <span>{t('Version regression trend:')} {t(activeMetricSpec.label)}</span>
               </span>
               <span
-                className={`font-mono text-[10px] whitespace-nowrap ${
+                className={`font-mono text-[12px] whitespace-nowrap ${
                   trendGeo.isImproving ? 'text-emerald-400' : 'text-rose-400'
                 }`}
               >
-                Eğim: {trendGeo.slopePerRelease >= 0 ? '+' : ''}
-                {trendGeo.slopePerRelease.toFixed(2)} {activeMetricSpec.unit}/sürüm
+                {t('Slope:')} {trendGeo.slopePerRelease >= 0 ? '+' : ''}
+                {trendGeo.slopePerRelease.toFixed(2)} {t(activeMetricSpec.unit)}{t('/version')}
               </span>
             </div>
 
@@ -494,13 +494,13 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
                   type="button"
                   data-testid={`aeroverify-trend-metric-${m.key}`}
                   onClick={() => setMetricKey(m.key)}
-                  className={`px-2 py-1 rounded font-mono text-[10px] border cursor-pointer whitespace-nowrap ${
+                  className={`px-2 py-1 rounded font-mono text-[12px] border cursor-pointer whitespace-nowrap ${
                     metricKey === m.key
-                      ? 'border-cyan-500 bg-cyan-950/80 text-cyan-200 font-semibold'
-                      : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
+                      ? 'border-brand-500 bg-brand-950/80 text-brand-200 font-semibold'
+                      : 'border-ink-800 bg-ink-900 text-ink-400 hover:text-ink-200'
                   }`}
                 >
-                  {m.shortLabel}
+                  {t(m.shortLabel)}
                 </button>
               ))}
             </div>
@@ -508,9 +508,9 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
             <svg
               data-testid="aeroverify-archive-trend-svg"
               viewBox={`0 0 ${trendGeo.width} ${trendGeo.height}`}
-              className="w-full h-auto rounded bg-slate-950"
+              className="w-full h-auto rounded bg-ink-950"
               role="img"
-              aria-label={`Sürüm trend grafiği: ${activeMetricSpec.label}`}
+              aria-label={t('Version trend chart: {0}', { 0: t(activeMetricSpec.label) })}
             >
               <defs>
                 <linearGradient id="archiveTrendFill" x1="0" y1="0" x2="0" y2="1">
@@ -527,14 +527,14 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
                     y1={tick.y}
                     x2={trendGeo.width - trendGeo.padR}
                     y2={tick.y}
-                    stroke="#1e293b"
+                    stroke="#283030"
                     strokeWidth="1"
                   />
                   <text
                     x={trendGeo.padL - 5}
                     y={tick.y + 3}
                     textAnchor="end"
-                    fill="#94a3b8"
+                    fill="#96A09A"
                     fontSize="8.5"
                     fontFamily="monospace"
                   >
@@ -562,7 +562,7 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
                 fontSize="8"
                 fontFamily="monospace"
               >
-                {activeMetricSpec.targetLabel}
+                {t(activeMetricSpec.targetLabel)}
               </text>
 
               {/* Area Fill */}
@@ -598,14 +598,14 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
                       cy={node.y}
                       r={isSelected ? 5.2 : 3.8}
                       fill={fill}
-                      stroke="#020617"
+                      stroke="#0F1517"
                       strokeWidth="1.4"
                     />
                     <text
                       x={node.x}
                       y={trendGeo.height - 9}
                       textAnchor="middle"
-                      fill={isSelected ? '#e2e8f0' : '#64748b'}
+                      fill={isSelected ? '#DDE2DB' : '#6B7670'}
                       fontSize="8"
                       fontFamily="monospace"
                     >
@@ -617,34 +617,34 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
             </svg>
 
             {focusedNode && (
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/90 text-[10.5px] font-mono text-slate-300">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-ink-800/90 text-[11.5px] font-mono text-ink-300">
                 <span>
-                  Seçili Sürüm: <strong className="text-white">{focusedNode.releaseTag}</strong> ({focusedNode.scenarioId})
+                  {t('Selected version:')} <strong className="text-white">{focusedNode.releaseTag}</strong> ({focusedNode.scenarioId})
                 </span>
-                <span className="tabular-nums text-cyan-300">
-                  {activeMetricSpec.shortLabel}: {focusedNode.value} {activeMetricSpec.unit} · {focusedNode.verdict}
+                <span className="tabular-nums text-brand-300">
+                  {t(activeMetricSpec.shortLabel)}: {focusedNode.value} {t(activeMetricSpec.unit)} · {focusedNode.verdict}
                 </span>
               </div>
             )}
           </div>
 
           {/* Persistent Release Ledger Table */}
-          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 overflow-hidden">
-            <div className="px-3 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex items-center justify-between text-[11px]">
-              <span className="font-semibold text-slate-800 dark:text-slate-200">
-                Kayıtlı Sürüm Günlüğü ({archive.entries.length})
+          <div className="rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900/60 overflow-hidden">
+            <div className="px-3 py-2 border-b border-ink-200 dark:border-ink-800 bg-ink-50/70 dark:bg-ink-950/60 flex items-center justify-between text-[12px]">
+              <span className="font-semibold text-ink-800 dark:text-ink-200">
+                {t('Saved version log (')}{archive.entries.length})
               </span>
-              <span className="font-mono text-[10px] text-slate-500">
-                A / B seçerek geçmiş sürüm diff çalıştırın
+              <span className="font-mono text-[12px] text-ink-500">
+                {t('Pick A / B to diff two past versions')}
               </span>
             </div>
 
-            <div className="divide-y divide-slate-100 dark:divide-slate-800/80 max-h-52 overflow-y-auto">
+            <div className="divide-y divide-ink-100 dark:divide-ink-800/80 max-h-52 overflow-y-auto">
               {archive.entries.map((entry) => (
                 <div
                   key={entry.id}
                   data-testid={`aeroverify-archive-row-${entry.releaseTag}`}
-                  className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
+                  className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[12px] hover:bg-ink-50/80 dark:hover:bg-ink-800/40"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5 font-mono">
@@ -659,18 +659,18 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
                       >
                         {entry.verdict === 'PASS' ? '●' : entry.verdict === 'WARN' ? '▲' : '✖'}
                       </span>
-                      <span className="font-semibold text-slate-900 dark:text-slate-100">
+                      <span className="font-semibold text-ink-900 dark:text-ink-100">
                         {entry.releaseTag}
                       </span>
-                      <span className="text-[10px] text-slate-400">#{entry.gitSha}</span>
-                      <span className="text-[10px] text-cyan-700 dark:text-cyan-400 tabular-nums">
+                      <span className="text-[12px] text-ink-400">#{entry.gitSha}</span>
+                      <span className="text-[12px] text-brand-700 dark:text-brand-400 tabular-nums">
                         {entry.score}/100
                       </span>
-                      <span className="text-[10px] text-slate-500">
+                      <span className="text-[12px] text-ink-500">
                         · {entry.scenarioId}
                       </span>
                     </div>
-                    <div className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    <div className="text-[11.5px] text-ink-500 dark:text-ink-400 truncate mt-0.5">
                       {entry.notes}
                     </div>
                   </div>
@@ -679,10 +679,10 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
                     <button
                       type="button"
                       onClick={() => setEntryAId(entry.id)}
-                      className={`px-1.5 py-0.5 rounded font-mono text-[10px] border cursor-pointer ${
+                      className={`px-1.5 py-0.5 rounded font-mono text-[12px] border cursor-pointer ${
                         entryAId === entry.id
-                          ? 'border-cyan-600 bg-cyan-600 text-white font-semibold'
-                          : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                          ? 'border-brand-600 bg-brand-600 text-white font-semibold'
+                          : 'border-ink-200 dark:border-ink-700 text-ink-600 dark:text-ink-300'
                       }`}
                     >
                       A
@@ -690,10 +690,10 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
                     <button
                       type="button"
                       onClick={() => setEntryBId(entry.id)}
-                      className={`px-1.5 py-0.5 rounded font-mono text-[10px] border cursor-pointer ${
+                      className={`px-1.5 py-0.5 rounded font-mono text-[12px] border cursor-pointer ${
                         entryBId === entry.id
                           ? 'border-emerald-600 bg-emerald-600 text-white font-semibold'
-                          : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                          : 'border-ink-200 dark:border-ink-700 text-ink-600 dark:text-ink-300'
                       }`}
                     >
                       B
@@ -701,9 +701,9 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
                     {entry.source !== 'seed' && (
                       <button
                         type="button"
-                        title="Arşiv kaydını sil"
+                        title={t('Delete archive record')}
                         onClick={() => void handleDeleteEntry(entry.id)}
-                        className="p-1 rounded text-slate-400 hover:text-rose-500 cursor-pointer"
+                        className="p-1 rounded text-ink-400 hover:text-rose-500 cursor-pointer"
                       >
                         <Trash2 className="w-3 h-3" />
                       </button>
@@ -715,11 +715,11 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
           </div>
 
           {/* Historical Release Diff Controls & Results (A vs B) */}
-          <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 space-y-2.5">
+          <div className="p-3 rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900/60 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 inline-flex items-center gap-1.5">
-                <GitCompare className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400 shrink-0" />
-                <span>Geçmiş Sürüm Karşılaştırması (A → B Regresyon Diff)</span>
+              <span className="text-xs font-semibold text-ink-900 dark:text-ink-100 inline-flex items-center gap-1.5">
+                <GitCompare className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400 shrink-0" />
+                <span>{t('Past-version comparison (A → B regression diff)')}</span>
               </span>
             </div>
 
@@ -727,10 +727,10 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
               <div className="grid grid-cols-2 gap-2">
                 <select
                   data-testid="aeroverify-archive-select-a"
-                  aria-label="Sürüm A (Referans)"
+                  aria-label={t('Version A (reference)')}
                   value={entryAId}
                   onChange={(e) => setEntryAId(e.target.value)}
-                  className="min-w-0 w-full px-2 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-[11px] text-slate-900 dark:text-slate-100"
+                  className="min-w-0 w-full px-2 py-1.5 rounded border border-ink-200 dark:border-ink-700 bg-ink-50 dark:bg-ink-950 font-mono text-[12px] text-ink-900 dark:text-ink-100"
                 >
                   {archive.entries.map((e) => (
                     <option key={e.id} value={e.id}>
@@ -741,10 +741,10 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
 
                 <select
                   data-testid="aeroverify-archive-select-b"
-                  aria-label="Sürüm B (Aday)"
+                  aria-label={t('Version B (candidate)')}
                   value={entryBId}
                   onChange={(e) => setEntryBId(e.target.value)}
-                  className="min-w-0 w-full px-2 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-[11px] text-slate-900 dark:text-slate-100"
+                  className="min-w-0 w-full px-2 py-1.5 rounded border border-ink-200 dark:border-ink-700 bg-ink-50 dark:bg-ink-950 font-mono text-[12px] text-ink-900 dark:text-ink-100"
                 >
                   {archive.entries.map((e) => (
                     <option key={e.id} value={e.id}>
@@ -760,19 +760,19 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
                   data-testid="aeroverify-archive-diff-btn"
                   disabled={diffLoading || !entryAId || !entryBId}
                   onClick={() => void runHistoricalDiff(entryAId, entryBId)}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-900 dark:bg-cyan-600 hover:bg-slate-800 dark:hover:bg-cyan-500 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-ink-900 dark:bg-brand-600 hover:bg-ink-800 dark:hover:bg-brand-500 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer whitespace-nowrap"
                 >
                   <GitCompare className="w-3.5 h-3.5 shrink-0" />
-                  <span>{diffLoading ? 'Karşılaştırılıyor…' : 'Geçmiş Sürüm Diff'}</span>
+                  <span>{diffLoading ? t('Comparing…') : t('Past-version diff')}</span>
                 </button>
                 {diffReport && (
                   <button
                     type="button"
                     onClick={handleDownloadDiffMarkdown}
-                    className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
+                    className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-ink-200 dark:border-ink-700 text-[12px] font-medium text-ink-700 dark:text-ink-200 hover:bg-ink-100 dark:hover:bg-ink-800 cursor-pointer whitespace-nowrap"
                   >
                     <Download className="w-3.5 h-3.5 shrink-0" />
-                    <span>Diff Raporu (.md)</span>
+                    <span>{t('Diff report (.md)')}</span>
                   </button>
                 )}
               </div>
@@ -780,47 +780,47 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
 
             {diffReport && (
               <div data-testid="aeroverify-archive-diff-result" className="space-y-2.5 pt-1">
-                <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 rounded bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px]">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 rounded bg-ink-50 dark:bg-ink-950 border border-ink-200 dark:border-ink-800 text-[12px]">
                   <span
                     className={`font-mono font-bold ${
                       diffReport.overallStatus === 'IMPROVED'
                         ? 'text-emerald-600 dark:text-emerald-400'
                         : diffReport.overallStatus === 'REGRESSED'
                           ? 'text-rose-600 dark:text-rose-400'
-                          : 'text-slate-600 dark:text-slate-300'
+                          : 'text-ink-600 dark:text-ink-300'
                     }`}
                   >
                     {diffReport.overallStatus === 'IMPROVED'
-                      ? '▲ İYİLEŞME (IMPROVED)'
+                      ? t('▲ Improved')
                       : diffReport.overallStatus === 'REGRESSED'
-                        ? '▼ REGRESYON (REGRESSED)'
-                        : '● EŞDEĞER (EQUIVALENT)'}
+                        ? t('▼ Regressed')
+                        : t('● Equivalent')}
                   </span>
-                  <span className="font-mono text-[10.5px] text-slate-600 dark:text-slate-400">
-                    {diffReport.releaseTagA} → {diffReport.releaseTagB} · ArduPilot {diffReport.changedArdupilotCount} / PX4 {diffReport.changedPx4Count} fark
+                  <span className="font-mono text-[11.5px] text-ink-600 dark:text-ink-400">
+                    {diffReport.releaseTagA} → {diffReport.releaseTagB} · ArduPilot {diffReport.changedArdupilotCount} / PX4 {diffReport.changedPx4Count} {t('changes')}
                   </span>
                 </div>
 
                 {/* Metric Delta Table */}
-                <div className="overflow-x-auto rounded border border-slate-200 dark:border-slate-800">
-                  <table className="w-full text-left border-collapse font-mono text-[10.5px] tabular-nums">
+                <div className="overflow-x-auto rounded border border-ink-200 dark:border-ink-800">
+                  <table className="w-full text-left border-collapse font-mono text-[11.5px] tabular-nums">
                     <thead>
-                      <tr className="bg-slate-50 dark:bg-slate-950 text-slate-500 border-b border-slate-200 dark:border-slate-800">
-                        <th className="py-1.5 px-2 font-medium">Metrik</th>
+                      <tr className="bg-ink-50 dark:bg-ink-950 text-ink-500 border-b border-ink-200 dark:border-ink-800">
+                        <th className="py-1.5 px-2 font-medium">{t('Metric')}</th>
                         <th className="py-1.5 px-2 font-medium">{diffReport.releaseTagA}</th>
                         <th className="py-1.5 px-2 font-medium">{diffReport.releaseTagB}</th>
                         <th className="py-1.5 px-2 font-medium text-right">Delta</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                    <tbody className="divide-y divide-ink-100 dark:divide-ink-800/80">
                       {diffReport.metricDeltas.slice(0, 7).map((row) => (
                         <tr key={row.key}>
-                          <td className="py-1 px-2 text-slate-700 dark:text-slate-300">{row.label}</td>
-                          <td className="py-1 px-2 text-slate-500">
+                          <td className="py-1 px-2 text-ink-700 dark:text-ink-300">{row.label}</td>
+                          <td className="py-1 px-2 text-ink-500">
                             {row.before}
                             {row.unit}
                           </td>
-                          <td className="py-1 px-2 text-slate-900 dark:text-slate-100 font-semibold">
+                          <td className="py-1 px-2 text-ink-900 dark:text-ink-100 font-semibold">
                             {row.after}
                             {row.unit}
                           </td>
@@ -830,7 +830,7 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
                                 ? 'text-emerald-600 dark:text-emerald-400'
                                 : row.status === 'REGRESSED'
                                   ? 'text-rose-600 dark:text-rose-400'
-                                  : 'text-slate-400'
+                                  : 'text-ink-400'
                             }`}
                           >
                             {row.delta > 0 ? '+' : ''}
@@ -845,15 +845,15 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
 
                 {/* Parameter-Level Diff Toggle (ArduPilot vs PX4) */}
                 <div className="space-y-1.5">
-                  <div className="inline-flex items-center gap-1 p-0.5 rounded bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[10.5px] font-mono">
+                  <div className="inline-flex items-center gap-1 p-0.5 rounded bg-ink-100 dark:bg-ink-950 border border-ink-200 dark:border-ink-800 text-[11.5px] font-mono">
                     <button
                       type="button"
                       data-testid="aeroverify-archive-diff-tab-ardupilot"
                       onClick={() => setDiffParamTab('ardupilot')}
                       className={`px-2 py-0.5 rounded cursor-pointer ${
                         diffParamTab === 'ardupilot'
-                          ? 'bg-cyan-600 text-white font-semibold'
-                          : 'text-slate-600 dark:text-slate-400'
+                          ? 'bg-brand-600 text-white font-semibold'
+                          : 'text-ink-600 dark:text-ink-400'
                       }`}
                     >
                       ArduPilot .param ({diffReport.changedArdupilotCount})
@@ -864,8 +864,8 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
                       onClick={() => setDiffParamTab('px4')}
                       className={`px-2 py-0.5 rounded cursor-pointer ${
                         diffParamTab === 'px4'
-                          ? 'bg-cyan-600 text-white font-semibold'
-                          : 'text-slate-600 dark:text-slate-400'
+                          ? 'bg-brand-600 text-white font-semibold'
+                          : 'text-ink-600 dark:text-ink-400'
                       }`}
                     >
                       PX4 .params ({diffReport.changedPx4Count})
@@ -873,21 +873,21 @@ export const RegressionArchivePanel: React.FC<RegressionArchivePanelProps> = ({
                   </div>
 
                   {activeParamDiffRows.length > 0 ? (
-                    <div className="max-h-36 overflow-y-auto rounded border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950 font-mono text-[10.5px] divide-y divide-slate-200/70 dark:divide-slate-800/80">
+                    <div className="max-h-36 overflow-y-auto rounded border border-ink-200 dark:border-ink-800 bg-ink-50/70 dark:bg-ink-950 font-mono text-[11.5px] divide-y divide-ink-200/70 dark:divide-ink-800/80">
                       {activeParamDiffRows.map((p) => (
                         <div key={p.name} className="px-2.5 py-1 flex items-center justify-between gap-2">
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">{p.name}</span>
-                          <span className="tabular-nums text-slate-600 dark:text-slate-300">
+                          <span className="font-semibold text-ink-800 dark:text-ink-200">{p.name}</span>
+                          <span className="tabular-nums text-ink-600 dark:text-ink-300">
                             <span className="text-rose-500">{p.before ?? '—'}</span>
-                            <span className="mx-1.5 text-slate-400">→</span>
+                            <span className="mx-1.5 text-ink-400">→</span>
                             <span className="text-emerald-600 dark:text-emerald-400 font-semibold">{p.after ?? '—'}</span>
                           </span>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <div className="text-[11px] font-mono text-slate-500 px-2 py-1.5">
-                      Seçili iki sürüm arasında parametre farkı bulunmadı.
+                    <div className="text-[12px] font-mono text-ink-500 px-2 py-1.5">
+                      {t('No parameter differences between the two selected versions.')}
                     </div>
                   )}
                 </div>

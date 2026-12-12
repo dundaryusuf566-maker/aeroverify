@@ -16,6 +16,7 @@ import {
   type FlightLogAnalysisReport,
   type SitlBridgeProfile,
 } from './aeroVerify';
+import { t, pct } from './i18n';
 
 interface ExternalSitlAndLogsPanelProps {
   apiBase: string;
@@ -124,7 +125,7 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
       setBridgeStatus(json.data as ExternalSitlBridgeStatus);
       onRefreshAudit();
     } catch (err) {
-      setBridgeError(err instanceof Error ? err.message : 'MAVLink köprüsü başlatılamadı.');
+      setBridgeError(err instanceof Error ? err.message : t('Could not start the MAVLink bridge.'));
     } finally {
       setBridgeBusy(false);
     }
@@ -139,7 +140,7 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
       if (json?.data) setBridgeStatus(json.data as ExternalSitlBridgeStatus);
       onRefreshAudit();
     } catch (err) {
-      setBridgeError(err instanceof Error ? err.message : 'Bağlantı kapatılamadı.');
+      setBridgeError(err instanceof Error ? err.message : t('Could not close the connection.'));
     } finally {
       setBridgeBusy(false);
     }
@@ -172,7 +173,7 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
       if (stJson?.ok && stJson.data) setBridgeStatus(stJson.data as ExternalSitlBridgeStatus);
       onRefreshAudit();
     } catch (err) {
-      setBridgeError(err instanceof Error ? err.message : 'Canlı UDP komutu gönderilemedi.');
+      setBridgeError(err instanceof Error ? err.message : t('Could not send the live UDP command.'));
     } finally {
       setCmdBusy(false);
     }
@@ -194,7 +195,7 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
       setLogReport(json.data as FlightLogAnalysisReport);
       onRefreshAudit();
     } catch (err) {
-      setLogError(err instanceof Error ? err.message : 'Uçuş kaydı analiz edilemedi.');
+      setLogError(err instanceof Error ? err.message : t('Could not analyze the flight log.'));
     } finally {
       setLogBusy(false);
     }
@@ -203,7 +204,7 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
   const handleUploadFlightLog = async (file: File | null) => {
     if (!file) return;
     if (file.size > 4 * 1024 * 1024) {
-      setLogError('Dosya boyutu 4 MB güvenlik sınırını aşıyor.');
+      setLogError(t('The file is larger than the 4 MB safety limit.'));
       return;
     }
     const buf = await file.arrayBuffer();
@@ -243,7 +244,7 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
       }
       await analyzeBase64FlightLog(String(sampleJson.base64), String(sampleJson.filename));
     } catch (err) {
-      setLogError(err instanceof Error ? err.message : 'Örnek uçuş kaydı çözümlenemedi.');
+      setLogError(err instanceof Error ? err.message : t('Could not decode the sample flight log.'));
       setLogBusy(false);
     }
   };
@@ -274,7 +275,7 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      setLogError(err instanceof Error ? err.message : `.${format} dosyası indirilemedi.`);
+      setLogError(err instanceof Error ? err.message : t('Could not download the .{0} file.', { 0: format }));
     }
   };
 
@@ -315,28 +316,28 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
       {/* CARD A: Live Bidirectional External PX4 / ArduPilot SITL UDP Socket Bridge */}
       <div
         data-testid="aeroverify-sitl-bridge-card"
-        className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 space-y-3"
+        className="p-4 rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900/70 space-y-3"
       >
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 inline-flex items-center gap-1.5">
-              <Activity className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
-              <span>Harici PX4 / ArduPilot SITL Canlı MAVLink Köprüsü</span>
+            <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-100 inline-flex items-center gap-1.5">
+              <Activity className="w-4 h-4 text-brand-600 dark:text-brand-400" />
+              <span>{t('External PX4 / ArduPilot SITL live MAVLink bridge')}</span>
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Gerçek çift yönlü UDP/TCP soketi (yalnızca <code className="font-mono text-[11px]">127.0.0.1</code> loopback) ile Mission Planner ArduPilot SITL'ine (TCP 5762), harici PX4/ArduPilot SITL'e veya dahili loopback eşine bağlanın.
+            <p className="text-xs text-ink-500 dark:text-ink-400 mt-0.5">
+              {t('Connect over a real two-way UDP/TCP socket (')} <code className="font-mono text-[12px]">127.0.0.1</code> {t('loopback only) to Mission Planner\'s ArduPilot SITL (TCP 5762), an external PX4/ArduPilot SITL or the built-in loopback peer.')}
             </p>
           </div>
           <span
-            className={`text-[11px] font-mono font-semibold whitespace-nowrap ${
+            className={`text-[12px] font-mono font-semibold whitespace-nowrap ${
               bridgeStatus?.connected
                 ? 'text-emerald-600 dark:text-emerald-400'
-                : 'text-slate-400 dark:text-slate-500'
+                : 'text-ink-400 dark:text-ink-500'
             }`}
           >
             {bridgeStatus?.connected
-              ? `● BAĞLI (${bridgeStatus.autopilotDetected})`
-              : '○ BEKLEMEDE'}
+              ? t('● Connected ({0})', { 0: bridgeStatus.autopilotDetected })
+              : t('○ Idle')}
           </span>
         </div>
 
@@ -344,7 +345,7 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           {(
             [
-              { id: 'loopback_sim', label: 'Yerel Loopback Test (Canlı UDP)' },
+              { id: 'loopback_sim', label: t('Local loopback test (live UDP)') },
               { id: 'ardupilot_tcp', label: 'ArduPilot SITL / Mission Planner (TCP 5762)' },
               { id: 'px4', label: 'PX4 (14540↔14580)' },
               { id: 'ardupilot', label: 'ArduPilot UDP (14550)' },
@@ -355,10 +356,10 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
               type="button"
               disabled={bridgeStatus?.connected}
               onClick={() => handleSelectProfile(item.id)}
-              className={`px-2.5 py-1 rounded border text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 ${
+              className={`px-2.5 py-1 rounded border text-[12px] font-medium transition-colors cursor-pointer disabled:opacity-50 ${
                 profile === item.id
-                  ? 'border-cyan-500 bg-cyan-50/80 dark:bg-cyan-950/40 text-cyan-800 dark:text-cyan-300'
-                  : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'
+                  ? 'border-brand-500 bg-brand-50/80 dark:bg-brand-950/40 text-brand-800 dark:text-brand-300'
+                  : 'border-ink-200 dark:border-ink-700 text-ink-600 dark:text-ink-400 hover:bg-ink-50 dark:hover:bg-ink-800'
               }`}
             >
               {item.label}
@@ -368,38 +369,38 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
 
         {/* Port / Peer Controls + Connect/Disconnect */}
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="px-2 py-1.5 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 font-mono text-[11px] text-slate-600 dark:text-slate-400">
+          <span className="px-2 py-1.5 rounded border border-ink-200 dark:border-ink-800 bg-ink-50 dark:bg-ink-950 font-mono text-[12px] text-ink-600 dark:text-ink-400">
             127.0.0.1
           </span>
 
           {profile === 'loopback_sim' ? (
             <select
-              aria-label="Simüle edilecek otopilot"
+              aria-label={t('Autopilot to simulate')}
               disabled={bridgeStatus?.connected}
               value={emulateAutopilot}
               onChange={(e) => setEmulateAutopilot(e.target.value as 'PX4' | 'ARDUPILOT')}
-              className="px-2.5 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-[11px]"
+              className="px-2.5 py-1.5 rounded border border-ink-200 dark:border-ink-700 bg-ink-50 dark:bg-ink-950 font-mono text-[12px]"
             >
-              <option value="PX4">PX4 Autopilot Eşi</option>
-              <option value="ARDUPILOT">ArduPilot Eşi</option>
+              <option value="PX4">{t('PX4 Autopilot peer')}</option>
+              <option value="ARDUPILOT">{t('ArduPilot peer')}</option>
             </select>
           ) : profile === 'ardupilot_tcp' ? (
-            <label className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-500">
+            <label className="inline-flex items-center gap-1 font-mono text-[12px] text-ink-500">
               <span>TCP</span>
               <input
                 type="number"
                 min={1024}
                 max={65535}
-                aria-label="ArduPilot SITL TCP portu"
+                aria-label={t('ArduPilot SITL TCP port')}
                 disabled={bridgeStatus?.connected}
                 value={targetPort}
                 onChange={(e) => setTargetPort(Number(e.target.value) || 5762)}
-                className="w-20 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                className="w-20 px-2 py-1 rounded border border-ink-200 dark:border-ink-700 bg-ink-50 dark:bg-ink-950 text-ink-900 dark:text-ink-100"
               />
             </label>
           ) : (
             <>
-              <label className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-500">
+              <label className="inline-flex items-center gap-1 font-mono text-[12px] text-ink-500">
                 <span>RX</span>
                 <input
                   type="number"
@@ -408,10 +409,10 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
                   disabled={bridgeStatus?.connected}
                   value={listenPort}
                   onChange={(e) => setListenPort(Number(e.target.value) || 14540)}
-                  className="w-20 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                  className="w-20 px-2 py-1 rounded border border-ink-200 dark:border-ink-700 bg-ink-50 dark:bg-ink-950 text-ink-900 dark:text-ink-100"
                 />
               </label>
-              <label className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-500">
+              <label className="inline-flex items-center gap-1 font-mono text-[12px] text-ink-500">
                 <span>TX</span>
                 <input
                   type="number"
@@ -420,7 +421,7 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
                   disabled={bridgeStatus?.connected}
                   value={targetPort}
                   onChange={(e) => setTargetPort(Number(e.target.value) || 14580)}
-                  className="w-20 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                  className="w-20 px-2 py-1 rounded border border-ink-200 dark:border-ink-700 bg-ink-50 dark:bg-ink-950 text-ink-900 dark:text-ink-100"
                 />
               </label>
             </>
@@ -432,10 +433,10 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
               data-testid="aeroverify-bridge-connect-btn"
               disabled={bridgeBusy}
               onClick={() => void handleConnectBridge()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-cyan-600 hover:bg-cyan-700 text-white disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white disabled:opacity-50 cursor-pointer"
             >
               <Plug className="w-3.5 h-3.5" />
-              <span>{bridgeBusy ? 'Bağlanıyor…' : profile === 'ardupilot_tcp' ? 'SITL\'e Bağlan' : 'UDP Soketini Bağla'}</span>
+              <span>{bridgeBusy ? t('Connecting…') : profile === 'ardupilot_tcp' ? t('Connect to SITL') : t('Open UDP socket')}</span>
             </button>
           ) : (
             <button
@@ -446,7 +447,7 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/70 disabled:opacity-50 cursor-pointer"
             >
               <Unplug className="w-3.5 h-3.5" />
-              <span>Bağlantıyı Kes</span>
+              <span>{t('Disconnect')}</span>
             </button>
           )}
         </div>
@@ -461,9 +462,9 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
         {bridgeStatus?.connected && (
           <div
             data-testid="aeroverify-bridge-live-panel"
-            className="p-3 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2.5 text-xs"
+            className="p-3 rounded-md border border-ink-200 dark:border-ink-800 bg-ink-50 dark:bg-ink-950 space-y-2.5 text-xs"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 font-mono tabular-nums text-[11px] text-slate-600 dark:text-slate-400">
+            <div className="flex flex-wrap items-center justify-between gap-2 font-mono tabular-nums text-[12px] text-ink-600 dark:text-ink-400">
               <span>
                 {bridgeStatus.profile === 'ardupilot_tcp'
                   ? `TCP 127.0.0.1:${bridgeStatus.targetPort}`
@@ -472,46 +473,46 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
               </span>
               <span>
                 RX <strong className="text-emerald-600 dark:text-emerald-400">{bridgeStatus.packetsRx}</strong> · TX{' '}
-                <strong className="text-cyan-600 dark:text-cyan-400">{bridgeStatus.packetsTx}</strong> · CRC Hata {bridgeStatus.crcErrors}
+                <strong className="text-brand-600 dark:text-brand-400">{bridgeStatus.packetsTx}</strong> {t('· CRC errors')} {bridgeStatus.crcErrors}
               </span>
             </div>
 
             <div className="grid grid-cols-2 gap-2 font-mono tabular-nums">
-              <div className="p-2 rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                <div className="text-[10px] text-slate-500">Roll / Pitch</div>
-                <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+              <div className="p-2 rounded border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900">
+                <div className="text-[12px] text-ink-500">Roll / Pitch</div>
+                <div className="text-xs font-semibold text-ink-900 dark:text-ink-100 whitespace-nowrap">
                   {bridgeStatus.liveTelemetry.rollDeg.toFixed(1)}° / {bridgeStatus.liveTelemetry.pitchDeg.toFixed(1)}°
                 </div>
               </div>
-              <div className="p-2 rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                <div className="text-[10px] text-slate-500">Batarya</div>
-                <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+              <div className="p-2 rounded border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900">
+                <div className="text-[12px] text-ink-500">{t('Battery')}</div>
+                <div className="text-xs font-semibold text-ink-900 dark:text-ink-100">
                   {bridgeStatus.liveTelemetry.batteryV !== null
                     ? `${bridgeStatus.liveTelemetry.batteryV.toFixed(2)}V · ${bridgeStatus.liveTelemetry.currentA?.toFixed(1) ?? 0}A`
-                    : 'Bekleniyor'}
+                    : t('Waiting')}
                 </div>
               </div>
-              <div className="p-2 rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                <div className="text-[10px] text-slate-500">GPS / İrtifa</div>
-                <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                  {bridgeStatus.liveTelemetry.gpsFix}D · {bridgeStatus.liveTelemetry.satellites} uydu
+              <div className="p-2 rounded border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900">
+                <div className="text-[12px] text-ink-500">{t('GPS / altitude')}</div>
+                <div className="text-xs font-semibold text-ink-900 dark:text-ink-100">
+                  {bridgeStatus.liveTelemetry.gpsFix}D · {bridgeStatus.liveTelemetry.satellites} {t('satellites')}
                 </div>
               </div>
-              <div className="p-2 rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                <div className="text-[10px] text-slate-500">EKF PosVar</div>
-                <div className="text-xs font-semibold text-cyan-700 dark:text-cyan-400">
+              <div className="p-2 rounded border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900">
+                <div className="text-[12px] text-ink-500">EKF PosVar</div>
+                <div className="text-xs font-semibold text-brand-700 dark:text-brand-400">
                   {bridgeStatus.liveTelemetry.ekfPosVar.toFixed(3)}
                 </div>
               </div>
             </div>
 
             {/* Live UDP Command Row */}
-            <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-1.5">
+            <div className="pt-2 border-t border-ink-200 dark:border-ink-800 flex flex-wrap items-center gap-1.5">
               <select
-                aria-label="Canlı UDP komut tipi"
+                aria-label={t('Live UDP command type')}
                 value={cmdAction}
                 onChange={(e) => setCmdAction(e.target.value as 'PARAM_SET' | 'COMMAND_LONG' | 'PARAM_REQUEST_LIST')}
-                className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-[11px]"
+                className="px-2 py-1 rounded border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900 font-mono text-[12px]"
               >
                 <option value="PARAM_SET">PARAM_SET (#23)</option>
                 <option value="COMMAND_LONG">COMMAND_LONG (#76)</option>
@@ -522,28 +523,28 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
                 <>
                   <input
                     type="text"
-                    aria-label="UDP parametre adı"
+                    aria-label={t('UDP parameter name')}
                     value={cmdParamId}
                     onChange={(e) => setCmdParamId(e.target.value)}
-                    className="w-28 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-[11px]"
+                    className="w-28 px-2 py-1 rounded border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900 font-mono text-[12px]"
                   />
                   <input
                     type="number"
                     step="0.1"
-                    aria-label="UDP parametre değeri"
+                    aria-label={t('UDP parameter value')}
                     value={cmdParamVal}
                     onChange={(e) => setCmdParamVal(e.target.value)}
-                    className="w-16 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-[11px]"
+                    className="w-16 px-2 py-1 rounded border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900 font-mono text-[12px]"
                   />
                 </>
               )}
 
               {cmdAction === 'COMMAND_LONG' && (
                 <select
-                  aria-label="MAV komutu"
+                  aria-label={t('MAV command')}
                   value={cmdName}
                   onChange={(e) => setCmdName(e.target.value)}
-                  className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-[11px]"
+                  className="px-2 py-1 rounded border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900 font-mono text-[12px]"
                 >
                   <option value="MAV_CMD_NAV_RETURN_TO_LAUNCH">RTL (#20)</option>
                   <option value="MAV_CMD_NAV_LAND">LAND (#21)</option>
@@ -556,17 +557,17 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
                 data-testid="aeroverify-bridge-cmd-btn"
                 disabled={cmdBusy}
                 onClick={() => void handleSendLiveCommand()}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold bg-slate-900 dark:bg-cyan-600 text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[12px] font-semibold bg-ink-900 dark:bg-brand-600 text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
               >
                 <Send className="w-3 h-3" />
-                <span>{cmdBusy ? 'Gönderiliyor…' : 'Canlı UDP Gönder'}</span>
+                <span>{cmdBusy ? t('Sending…') : t('Send live UDP')}</span>
               </button>
             </div>
 
             {cmdReply && (
               <div
                 data-testid="aeroverify-bridge-cmd-reply"
-                className={`px-2.5 py-1.5 rounded border font-mono text-[11px] ${
+                className={`px-2.5 py-1.5 rounded border font-mono text-[12px] ${
                   cmdReply.ackReceived
                     ? 'border-emerald-300 dark:border-emerald-900 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300'
                     : 'border-amber-300 dark:border-amber-900 bg-amber-50/70 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300'
@@ -583,22 +584,22 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
       {/* CARD B: ArduPilot DataFlash (.bin) & PX4 ULog (.ulg) Binary Flight Log Analyzer */}
       <div
         data-testid="aeroverify-flightlog-card"
-        className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 space-y-3"
+        className="p-4 rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900/70 space-y-3"
       >
         <div>
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 inline-flex items-center gap-1.5">
-            <FileCode2 className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
-            <span>ArduPilot DataFlash (.bin) & PX4 ULog (.ulg) Analizörü</span>
+          <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-100 inline-flex items-center gap-1.5">
+            <FileCode2 className="w-4 h-4 text-brand-600 dark:text-brand-400" />
+            <span>{t('ArduPilot DataFlash (.bin) & PX4 ULog (.ulg) analyzer')}</span>
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Gerçek ikili <code className="font-mono text-[11px]">.bin</code> (0xA3 0x95) veya <code className="font-mono text-[11px]">.ulg</code> (ULog v1) kara kutu kaydı yükleyip titreşim, clipping, motor dengesizliği ve EKF anomalilerini teşhis edin.
+          <p className="text-xs text-ink-500 dark:text-ink-400 mt-0.5">
+            {t('Load a real binary')} <code className="font-mono text-[12px]">.bin</code> {t('(0xA3 0x95) or')} <code className="font-mono text-[12px]">.ulg</code> {t('(ULog v1) black-box log and diagnose vibration, clipping, motor imbalance and EKF anomalies.')}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-cyan-600 hover:bg-cyan-700 text-white transition-colors cursor-pointer">
+          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white transition-colors cursor-pointer">
             <Upload className="w-3.5 h-3.5" />
-            <span>.bin / .ulg Yükle</span>
+            <span>{t('Load .bin / .ulg')}</span>
             <input
               type="file"
               accept=".bin,.ulg,.tlog"
@@ -612,9 +613,9 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
             data-testid="aeroverify-analyze-bin-btn"
             disabled={logBusy}
             onClick={() => void handleGenerateAndAnalyzeSample('bin')}
-            className="px-2.5 py-1.5 rounded-md text-xs font-medium border border-cyan-300 dark:border-cyan-800 bg-cyan-50/70 dark:bg-cyan-950/30 text-cyan-800 dark:text-cyan-300 hover:bg-cyan-100/70 dark:hover:bg-cyan-950/60 disabled:opacity-50 cursor-pointer"
+            className="px-2.5 py-1.5 rounded-md text-xs font-medium border border-brand-300 dark:border-brand-800 bg-brand-50/70 dark:bg-brand-950/30 text-brand-800 dark:text-brand-300 hover:bg-brand-100/70 dark:hover:bg-brand-950/60 disabled:opacity-50 cursor-pointer"
           >
-            {logBusy ? 'Çözümleniyor…' : 'Aktif Uçuşu .bin Analiz Et'}
+            {logBusy ? t('Decoding…') : t('Analyze current flight as .bin')}
           </button>
 
           <button
@@ -622,15 +623,15 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
             data-testid="aeroverify-analyze-ulg-btn"
             disabled={logBusy}
             onClick={() => void handleGenerateAndAnalyzeSample('ulg')}
-            className="px-2.5 py-1.5 rounded-md text-xs font-medium border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+            className="px-2.5 py-1.5 rounded-md text-xs font-medium border border-ink-200 dark:border-ink-700 bg-ink-50 dark:bg-ink-900 text-ink-700 dark:text-ink-200 hover:bg-ink-100 dark:hover:bg-ink-800 disabled:opacity-50 cursor-pointer"
           >
-            Aktif Uçuşu .ulg Analiz Et
+            {t('Analyze current flight as .ulg')}
           </button>
 
           <button
             type="button"
             onClick={() => void handleDownloadSampleLog('bin')}
-            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-[11px] font-mono border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-[12px] font-mono border border-ink-200 dark:border-ink-700 text-ink-600 dark:text-ink-300 hover:bg-ink-50 dark:hover:bg-ink-800 cursor-pointer"
           >
             <Download className="w-3 h-3" />
             <span>.bin</span>
@@ -639,7 +640,7 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
           <button
             type="button"
             onClick={() => void handleDownloadSampleLog('ulg')}
-            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-[11px] font-mono border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md text-[12px] font-mono border border-ink-200 dark:border-ink-700 text-ink-600 dark:text-ink-300 hover:bg-ink-50 dark:hover:bg-ink-800 cursor-pointer"
           >
             <Download className="w-3 h-3" />
             <span>.ulg</span>
@@ -655,34 +656,34 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
         {logReport && (
           <div
             data-testid="aeroverify-flightlog-report"
-            className="p-3 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2.5 text-xs"
+            className="p-3 rounded-md border border-ink-200 dark:border-ink-800 bg-ink-50 dark:bg-ink-950 space-y-2.5 text-xs"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 font-mono tabular-nums">
-              <span className="font-semibold text-slate-900 dark:text-slate-100">
-                {logReport.formatLabel} · {logReport.totalRecords} kayıt · {(logReport.totalBytes / 1024).toFixed(1)} KB
+              <span className="font-semibold text-ink-900 dark:text-ink-100">
+                {logReport.formatLabel} · {logReport.totalRecords} {t('records ·')} {(logReport.totalBytes / 1024).toFixed(1)} KB
               </span>
-              <span className="text-[11px] text-cyan-700 dark:text-cyan-400">
+              <span className="text-[12px] text-brand-700 dark:text-brand-400">
                 {logReport.firmwareInfo}
               </span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono tabular-nums text-[11px]">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono tabular-nums text-[12px]">
               <div>
-                <span className="text-slate-500 block text-[10px]">Min Batarya</span>
+                <span className="text-ink-500 block text-[12px]">{t('Min battery')}</span>
                 <strong>{logReport.telemetrySummary.minBatteryV !== null ? `${logReport.telemetrySummary.minBatteryV.toFixed(2)} V` : '—'}</strong>
               </div>
               <div>
-                <span className="text-slate-500 block text-[10px]">Maks Titreşim</span>
+                <span className="text-ink-500 block text-[12px]">{t('Max vibration')}</span>
                 <strong>
                   {logReport.telemetrySummary.maxVibrationMps2.toFixed(1)} m/s² (Clip:{logReport.telemetrySummary.totalAccelClips})
                 </strong>
               </div>
               <div>
-                <span className="text-slate-500 block text-[10px]">Motor Yayılımı</span>
-                <strong>%{logReport.telemetrySummary.maxMotorSpreadPct.toFixed(1)}</strong>
+                <span className="text-ink-500 block text-[12px]">{t('Motor spread')}</span>
+                <strong>{pct(logReport.telemetrySummary.maxMotorSpreadPct.toFixed(1))}</strong>
               </div>
               <div>
-                <span className="text-slate-500 block text-[10px]">EKF / GPS Kayıp</span>
+                <span className="text-ink-500 block text-[12px]">{t('EKF / GPS loss')}</span>
                 <strong>
                   {logReport.telemetrySummary.maxEkfPosVar.toFixed(2)} / {logReport.telemetrySummary.gpsOutageCount}
                 </strong>
@@ -691,41 +692,41 @@ export const ExternalSitlAndLogsPanel: React.FC<ExternalSitlAndLogsPanelProps> =
 
             {sparklineGeom && (
               <div className="space-y-1">
-                <div className="flex items-center justify-between text-[10px] font-mono text-slate-500">
-                  <span>Kara Kutu Zaman Serisi ({logReport.durationS}s)</span>
+                <div className="flex items-center justify-between text-[12px] font-mono text-ink-500">
+                  <span>{t('Black-box time series (')}{logReport.durationS}s)</span>
                   <span>
-                    <span className="text-amber-500">━ Batarya (V)</span> · <span className="text-cyan-500">━ Roll (°)</span>
+                    <span className="text-amber-500">{t('━ Battery (V)')}</span> · <span className="text-brand-500">━ Roll (°)</span>
                   </span>
                 </div>
                 <svg
                   viewBox="0 0 360 66"
                   role="img"
-                  aria-label="Kara kutu batarya ve roll zaman serisi"
-                  className="w-full h-16 rounded border border-slate-200 dark:border-slate-800 bg-slate-950"
+                  aria-label={t('Black-box battery and roll time series')}
+                  className="w-full h-16 rounded border border-ink-200 dark:border-ink-800 bg-ink-950"
                 >
                   <polyline points={sparklineGeom.battLine} fill="none" stroke="#F59E0B" strokeWidth="1.6" />
-                  <polyline points={sparklineGeom.rollLine} fill="none" stroke="#06B6D4" strokeWidth="1.4" strokeOpacity="0.9" />
+                  <polyline points={sparklineGeom.rollLine} fill="none" stroke="#1F5FBF" strokeWidth="1.4" strokeOpacity="0.9" />
                 </svg>
               </div>
             )}
 
-            <ul className="space-y-1 text-[11px] text-slate-700 dark:text-slate-300">
+            <ul className="space-y-1 text-[12px] text-ink-700 dark:text-ink-300">
               {logReport.detectedAnomalies.map((an, idx) => (
                 <li key={idx}>• {an}</li>
               ))}
             </ul>
 
-            <div className="pt-1.5 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono text-[11px] text-slate-500">
-                Önerilen SITL: <strong className="text-cyan-700 dark:text-cyan-400">{logReport.recommendedScenarioId}</strong>
+            <div className="pt-1.5 border-t border-ink-200 dark:border-ink-800 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-[12px] text-ink-500">
+                {t('Suggested SITL:')} <strong className="text-brand-700 dark:text-brand-400">{logReport.recommendedScenarioId}</strong>
               </span>
               <button
                 type="button"
                 data-testid="aeroverify-flightlog-replay-btn"
                 onClick={() => onReplayScenario(logReport.recommendedScenarioId, logReport.replayScenarioPayload)}
-                className="px-2.5 py-1 rounded text-[11px] font-semibold bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:opacity-90 cursor-pointer"
+                className="px-2.5 py-1 rounded text-[12px] font-semibold bg-ink-900 dark:bg-ink-100 text-white dark:text-ink-900 hover:opacity-90 cursor-pointer"
               >
-                SITL&apos;de Yeniden Canlandır →
+                {t('Replay in SITL →')}
               </button>
             </div>
           </div>

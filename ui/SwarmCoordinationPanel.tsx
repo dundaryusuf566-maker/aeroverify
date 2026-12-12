@@ -20,6 +20,7 @@ import type {
   SwarmVerificationReport,
 } from './aeroVerify';
 import { SwarmReplay3DPanel } from './Lazy3DPanels';
+import { t, pct } from './i18n';
 
 interface SwarmCoordinationPanelProps {
   apiBase: string;
@@ -38,28 +39,28 @@ const SWARM_PRESETS: Array<{
 }> = [
   {
     id: 'crossing_corridor',
-    label: 'Çapraz Koridor',
+    label: 'Crossing corridor',
     vehicles: 3,
-    summary: '3 İHA · Merkez kavşak',
+    summary: '3 drones · central intersection',
   },
   {
     id: 'v_formation_nfz',
-    label: 'V-Formasyon',
+    label: 'V formation',
     vehicles: 4,
-    summary: '4 İHA · Dar + NFZ',
+    summary: '4 drones · narrow + NFZ',
   },
   {
     id: 'perimeter_swarm',
-    label: 'Çevre Devriye',
+    label: 'Perimeter patrol',
     vehicles: 5,
-    summary: '5 İHA · Radyal geçiş',
+    summary: '5 drones · radial crossing',
   },
 ];
 
 const STRATEGY_OPTIONS: Array<{ id: SwarmDeconflictionStrategy; label: string }> = [
-  { id: 'hybrid_3d', label: 'Hibrit 3B (İrtifa + Yanal)' },
-  { id: 'altitude_layering', label: 'İrtifa Katmanlama (ΔZ)' },
-  { id: 'lateral_offset', label: 'Yanal Koridor' },
+  { id: 'hybrid_3d', label: 'Hybrid 3D (altitude + lateral)' },
+  { id: 'altitude_layering', label: 'Altitude layering (ΔZ)' },
+  { id: 'lateral_offset', label: 'Lateral corridor' },
 ];
 
 function sampleAtTime(samples: SwarmTelemetrySample[], timeS: number): SwarmTelemetrySample | null {
@@ -178,7 +179,7 @@ export const SwarmCoordinationPanel: React.FC<SwarmCoordinationPanelProps> = ({
         error?: string;
       };
       if (!res.ok || !json.ok || !json.data) {
-        throw new Error(json.error || 'Sürü çarpışma önleme doğrulaması başarısız oldu.');
+        throw new Error(json.error || t('Swarm collision-avoidance check failed.'));
       }
       setReport(json.data);
       setViewPhase('deconflicted');
@@ -188,7 +189,7 @@ export const SwarmCoordinationPanel: React.FC<SwarmCoordinationPanelProps> = ({
       onReportReady?.(json.data);
       onAuditUpdate?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Sürü doğrulaması çalıştırılamadı.');
+      setError(err instanceof Error ? err.message : t('Could not run the swarm check.'));
     } finally {
       setLoading(false);
     }
@@ -241,15 +242,15 @@ export const SwarmCoordinationPanel: React.FC<SwarmCoordinationPanelProps> = ({
   return (
     <div className="space-y-4">
       {/* Header & Controls */}
-      <div className="space-y-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+      <div className="space-y-3 pb-3 border-b border-ink-200 dark:border-ink-800">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-slate-100">
-              <Users className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
-              <span>Çoklu İHA Sürü & Çarpışma Önleme (C++20 SITL)</span>
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-ink-900 dark:text-ink-100">
+              <Users className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
+              <span>{t('Multi-drone swarm & collision avoidance (C++20 SITL)')}</span>
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-              2–5 bağımsız İHA (sysid 1..N) eşzamanlı 400 Hz SITL koşusuyla taban çakışmalarını saptar ve 3B ayrıştırmayı doğrular.
+            <p className="text-[12px] text-ink-500 dark:text-ink-400 mt-0.5">
+              {t('Runs 2–5 independent drones (sysid 1..N) in a simultaneous 400 Hz SITL run, finds baseline conflicts and verifies 3D separation.')}
             </p>
           </div>
           <button
@@ -257,10 +258,10 @@ export const SwarmCoordinationPanel: React.FC<SwarmCoordinationPanelProps> = ({
             data-testid="aeroverify-swarm-run-btn"
             disabled={loading}
             onClick={() => void handleRunSwarm()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-cyan-600 hover:bg-cyan-700 text-white disabled:opacity-50 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white disabled:opacity-50 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
           >
             <Play className="w-3.5 h-3.5" />
-            <span>{loading ? 'Sürü Doğrulanıyor…' : 'Sürü Doğrulamasını Başlat'}</span>
+            <span>{loading ? t('Verifying swarm…') : t('Start swarm check')}</span>
           </button>
         </div>
 
@@ -275,15 +276,15 @@ export const SwarmCoordinationPanel: React.FC<SwarmCoordinationPanelProps> = ({
                 onClick={() => setPreset(item.id)}
                 className={`p-2 rounded-md border text-left transition-colors cursor-pointer min-w-0 ${
                   selected
-                    ? 'border-cyan-500 bg-cyan-50/70 dark:bg-cyan-950/30 text-slate-900 dark:text-white'
-                    : 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700'
+                    ? 'border-brand-500 bg-brand-50/70 dark:bg-brand-950/30 text-ink-900 dark:text-white'
+                    : 'border-ink-200 dark:border-ink-800 bg-ink-50/50 dark:bg-ink-950/40 text-ink-700 dark:text-ink-300 hover:border-ink-300 dark:hover:border-ink-700'
                 }`}
               >
-                <div className="text-[11px] font-semibold leading-tight">
-                  {item.label}
+                <div className="text-[12px] font-semibold leading-tight">
+                  {t(item.label)}
                 </div>
-                <div className="font-mono text-[10px] text-cyan-700 dark:text-cyan-400 mt-0.5 leading-tight">
-                  {item.summary}
+                <div className="font-mono text-[12px] text-brand-700 dark:text-brand-400 mt-0.5 leading-tight">
+                  {t(item.summary)}
                 </div>
               </button>
             );
@@ -292,35 +293,35 @@ export const SwarmCoordinationPanel: React.FC<SwarmCoordinationPanelProps> = ({
 
         {/* Strategy & Minimum Separation Controls */}
         <div className="grid grid-cols-1 sm:grid-cols-[1.45fr_1fr] gap-2">
-          <label className="flex flex-col gap-1 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 min-w-0">
-            <span className="text-[10px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              Ayrıştırma Stratejisi
+          <label className="flex flex-col gap-1 px-2.5 py-1.5 rounded-md border border-ink-200 dark:border-ink-800 bg-ink-50/50 dark:bg-ink-950/40 min-w-0">
+            <span className="text-[12px] font-medium uppercase tracking-wide text-ink-500 dark:text-ink-400">
+              {t('Separation strategy')}
             </span>
             <select
-              aria-label="Ayrıştırma Stratejisi"
+              aria-label={t('Separation strategy')}
               value={strategy}
               onChange={(e) => setStrategy(e.target.value as SwarmDeconflictionStrategy)}
-              className="w-full min-w-0 bg-transparent font-mono text-[11px] font-medium text-slate-900 dark:text-slate-100 focus:outline-none cursor-pointer"
+              className="w-full min-w-0 bg-transparent font-mono text-[12px] font-medium text-ink-900 dark:text-ink-100 focus:outline-none cursor-pointer"
             >
               {STRATEGY_OPTIONS.map((opt) => (
-                <option key={opt.id} value={opt.id} className="bg-white dark:bg-slate-900">
-                  {opt.label}
+                <option key={opt.id} value={opt.id} className="bg-white dark:bg-ink-900">
+                  {t(opt.label)}
                 </option>
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 min-w-0">
-            <span className="text-[10px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              Min Güvenli Mesafe
+          <label className="flex flex-col gap-1 px-2.5 py-1.5 rounded-md border border-ink-200 dark:border-ink-800 bg-ink-50/50 dark:bg-ink-950/40 min-w-0">
+            <span className="text-[12px] font-medium uppercase tracking-wide text-ink-500 dark:text-ink-400">
+              {t('Min safe distance')}
             </span>
             <select
-              aria-label="Min Güvenli Mesafe"
+              aria-label={t('Min safe distance')}
               value={minSeparationM}
               onChange={(e) => setMinSeparationM(Number(e.target.value))}
-              className="w-full min-w-0 bg-transparent font-mono text-[11px] font-medium text-slate-900 dark:text-slate-100 focus:outline-none cursor-pointer"
+              className="w-full min-w-0 bg-transparent font-mono text-[12px] font-medium text-ink-900 dark:text-ink-100 focus:outline-none cursor-pointer"
             >
               {[6, 8, 10, 12].map((val) => (
-                <option key={val} value={val} className="bg-white dark:bg-slate-900">
+                <option key={val} value={val} className="bg-white dark:bg-ink-900">
                   {val}.0 m (3B)
                 </option>
               ))}
@@ -337,15 +338,15 @@ export const SwarmCoordinationPanel: React.FC<SwarmCoordinationPanelProps> = ({
       )}
 
       {!report && !loading && (
-        <div className="p-4 rounded-md border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-950/40 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-          Bir sürü senaryosu ve ayrıştırma stratejisi seçip <strong className="text-slate-900 dark:text-slate-200">Sürü Doğrulamasını Başlat</strong> düğmesine tıklayın veya soldaki ajana <code className="font-mono text-cyan-700 dark:text-cyan-400">/swarm crossing</code> yazın.
+        <div className="p-4 rounded-md border border-dashed border-ink-300 dark:border-ink-700 bg-ink-50/50 dark:bg-ink-950/40 text-xs text-ink-600 dark:text-ink-400 leading-relaxed">
+          {t('Pick a swarm scenario and a separation strategy, then press')} <strong className="text-ink-900 dark:text-ink-200">{t('Start swarm check')}</strong> {t('or type')} <code className="font-mono text-brand-700 dark:text-brand-400">/swarm crossing</code> {t('to the agent on the left.')}
         </div>
       )}
 
       {report && activePhase && (
         <div className="space-y-4">
           {/* Summary Strip */}
-          <div className="p-3 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 space-y-2.5">
+          <div className="p-3 rounded-md border border-ink-200 dark:border-ink-800 bg-ink-50/70 dark:bg-ink-950/50 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 {report.verdict === 'PASS' ? (
@@ -365,69 +366,69 @@ export const SwarmCoordinationPanel: React.FC<SwarmCoordinationPanelProps> = ({
                 >
                   {report.verdict} · {report.score}/100
                 </span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                  {report.vehicleCount} İHA · {report.durationMs} ms
+                <span className="text-[12px] text-ink-500 dark:text-ink-400 font-mono">
+                  {report.vehicleCount} {t('drones ·')} {report.durationMs} ms
                 </span>
               </div>
-              <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                Min Hedef ≥ {report.minSeparationM.toFixed(1)}m
+              <span className="font-mono text-[12px] text-ink-500 dark:text-ink-400">
+                {t('Min target ≥')} {report.minSeparationM.toFixed(1)}m
               </span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-              <div className="p-2 rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                <div className="text-slate-500 dark:text-slate-400">Min 3B Mesafe</div>
-                <div className="font-mono font-semibold tabular-nums mt-0.5 text-slate-900 dark:text-white">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[12px]">
+              <div className="p-2 rounded border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900">
+                <div className="text-ink-500 dark:text-ink-400">{t('Min 3D distance')}</div>
+                <div className="font-mono font-semibold tabular-nums mt-0.5 text-ink-900 dark:text-white">
                   <span className="text-rose-600 dark:text-rose-400">{report.baseline.minSeparation3DM.toFixed(1)}m</span>
-                  <span className="text-slate-400 mx-1">→</span>
+                  <span className="text-ink-400 mx-1">→</span>
                   <span className="text-emerald-600 dark:text-emerald-400">{report.deconflicted.minSeparation3DM.toFixed(1)}m</span>
                 </div>
               </div>
-              <div className="p-2 rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                <div className="text-slate-500 dark:text-slate-400">Mesafe İhlali</div>
+              <div className="p-2 rounded border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900">
+                <div className="text-ink-500 dark:text-ink-400">{t('Distance violations')}</div>
                 <div className="font-mono font-semibold tabular-nums mt-0.5">
                   <span className="text-rose-600 dark:text-rose-400">{report.baseline.breachCount}</span>
-                  <span className="text-slate-400 mx-1">→</span>
+                  <span className="text-ink-400 mx-1">→</span>
                   <span className={report.deconflicted.breachCount === 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
                     {report.deconflicted.breachCount}
                   </span>
                 </div>
               </div>
-              <div className="p-2 rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                <div className="text-slate-500 dark:text-slate-400">NFZ / Geofence</div>
-                <div className="font-mono font-semibold tabular-nums mt-0.5 text-slate-900 dark:text-white">
+              <div className="p-2 rounded border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900">
+                <div className="text-ink-500 dark:text-ink-400">NFZ / Geofence</div>
+                <div className="font-mono font-semibold tabular-nums mt-0.5 text-ink-900 dark:text-white">
                   {report.deconflicted.totalNfzBreaches} / {report.deconflicted.totalGeofenceBreaches}
                 </div>
               </div>
-              <div className="p-2 rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                <div className="text-slate-500 dark:text-slate-400">Filo MAVLink CRC</div>
+              <div className="p-2 rounded border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900">
+                <div className="text-ink-500 dark:text-ink-400">Filo MAVLink CRC</div>
                 <div className="font-mono font-semibold tabular-nums mt-0.5 text-emerald-600 dark:text-emerald-400">
-                  %{report.deconflicted.fleetCrcIntegrityPct.toFixed(0)}
+                  {pct(report.deconflicted.fleetCrcIntegrityPct.toFixed(0))}
                 </div>
               </div>
             </div>
 
-            <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+            <p className="text-[12px] text-ink-600 dark:text-ink-300 leading-relaxed">
               {report.resolutionSummary}
             </p>
           </div>
 
           {/* 2B / 3B Multi-UAV Tactical Airspace */}
-          <div className="rounded-md border border-slate-200 dark:border-slate-800 bg-slate-950 text-slate-100 overflow-hidden">
-            <div className="px-3 py-2 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <div className="rounded-md border border-ink-200 dark:border-ink-800 bg-ink-950 text-ink-100 overflow-hidden">
+            <div className="px-3 py-2 border-b border-ink-800 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   data-testid="aeroverify-swarm-view-2d"
                   onClick={() => setMapMode('2d')}
-                  className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[10.5px] font-mono cursor-pointer transition-colors ${
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11.5px] font-mono cursor-pointer transition-colors ${
                     mapMode === '2d'
-                      ? 'bg-cyan-600 text-white'
-                      : 'bg-slate-900 text-slate-400 hover:text-slate-200 border border-slate-800'
+                      ? 'bg-brand-600 text-white'
+                      : 'bg-ink-900 text-ink-400 hover:text-ink-200 border border-ink-800'
                   }`}
                 >
                   <Radio className="w-3 h-3" />
-                  <span>2B Harita</span>
+                  <span>{t('2D map')}</span>
                 </button>
                 <button
                   type="button"
@@ -436,25 +437,25 @@ export const SwarmCoordinationPanel: React.FC<SwarmCoordinationPanelProps> = ({
                     setPlaying(false);
                     setMapMode('3d');
                   }}
-                  className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[10.5px] font-mono cursor-pointer transition-colors ${
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11.5px] font-mono cursor-pointer transition-colors ${
                     mapMode === '3d'
-                      ? 'bg-cyan-600 text-white'
-                      : 'bg-slate-900 text-slate-400 hover:text-slate-200 border border-slate-800'
+                      ? 'bg-brand-600 text-white'
+                      : 'bg-ink-900 text-ink-400 hover:text-ink-200 border border-ink-800'
                   }`}
                 >
                   <Box className="w-3 h-3" />
-                  <span>3B Sürü</span>
+                  <span>{t('3D swarm')}</span>
                 </button>
                 {onOpenFull3D && (
                   <button
                     type="button"
                     data-testid="aeroverify-swarm-open-full-3d"
                     onClick={() => onOpenFull3D(report)}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded text-[10.5px] font-mono bg-slate-900 text-cyan-300 hover:bg-slate-800 border border-slate-700 cursor-pointer transition-colors"
-                    title="Tam ekran 3B Sürü Oynatıcısında aç"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11.5px] font-mono bg-ink-900 text-brand-300 hover:bg-ink-800 border border-ink-700 cursor-pointer transition-colors"
+                    title={t('Open in the full-screen 3D swarm player')}
                   >
                     <Maximize2 className="w-3 h-3" />
-                    <span>Tam 3B</span>
+                    <span>{t('Full 3D')}</span>
                   </button>
                 )}
               </div>
@@ -463,31 +464,31 @@ export const SwarmCoordinationPanel: React.FC<SwarmCoordinationPanelProps> = ({
                   type="button"
                   data-testid="aeroverify-swarm-phase-deconflicted"
                   onClick={() => setViewPhase('deconflicted')}
-                  className={`px-2 py-1 rounded text-[10.5px] font-mono cursor-pointer transition-colors ${
+                  className={`px-2 py-1 rounded text-[11.5px] font-mono cursor-pointer transition-colors ${
                     viewPhase === 'deconflicted'
                       ? 'bg-emerald-600 text-white'
-                      : 'bg-slate-900 text-slate-400 hover:text-slate-200 border border-slate-800'
+                      : 'bg-ink-900 text-ink-400 hover:text-ink-200 border border-ink-800'
                   }`}
                 >
-                  Doğrulanmış ({report.deconflicted.breachCount})
+                  {t('Verified (')}{report.deconflicted.breachCount})
                 </button>
                 <button
                   type="button"
                   data-testid="aeroverify-swarm-phase-baseline"
                   onClick={() => setViewPhase('baseline')}
-                  className={`px-2 py-1 rounded text-[10.5px] font-mono cursor-pointer transition-colors ${
+                  className={`px-2 py-1 rounded text-[11.5px] font-mono cursor-pointer transition-colors ${
                     viewPhase === 'baseline'
                       ? 'bg-rose-600 text-white'
-                      : 'bg-slate-900 text-slate-400 hover:text-slate-200 border border-slate-800'
+                      : 'bg-ink-900 text-ink-400 hover:text-ink-200 border border-ink-800'
                   }`}
                 >
-                  Taban ({report.baseline.breachCount})
+                  {t('Baseline (')}{report.baseline.breachCount})
                 </button>
               </div>
             </div>
 
             {mapMode === '3d' ? (
-              <div className="p-2 bg-slate-950">
+              <div className="p-2 bg-ink-950">
                 <SwarmReplay3DPanel
                   report={report}
                   phase={viewPhase}
@@ -500,13 +501,13 @@ export const SwarmCoordinationPanel: React.FC<SwarmCoordinationPanelProps> = ({
             ) : (
             <>
 
-            <div className="relative bg-slate-950 p-2">
+            <div className="relative bg-ink-950 p-2">
               <svg
                 data-testid="aeroverify-swarm-map"
                 viewBox={`0 0 ${mapSpec.width} ${mapSpec.height}`}
                 className="w-full h-[270px] block select-none"
                 role="img"
-                aria-label="Çoklu İHA 2B NED Taktik Çarpışma Önleme Haritası"
+                aria-label={t('Multi-drone 2D NED tactical collision-avoidance map')}
               >
                 {/* Background Grid */}
                 {[-40, -20, 0, 20, 40].map((v) => (
@@ -516,7 +517,7 @@ export const SwarmCoordinationPanel: React.FC<SwarmCoordinationPanelProps> = ({
                       y1={14}
                       x2={mapSpec.toX(v)}
                       y2={mapSpec.height - 14}
-                      stroke={v === 0 ? '#334155' : '#1e293b'}
+                      stroke={v === 0 ? '#3C4543' : '#283030'}
                       strokeWidth={v === 0 ? 1 : 0.7}
                       strokeDasharray={v === 0 ? '3 3' : undefined}
                     />
@@ -525,7 +526,7 @@ export const SwarmCoordinationPanel: React.FC<SwarmCoordinationPanelProps> = ({
                       y1={mapSpec.toY(v)}
                       x2={mapSpec.width - 14}
                       y2={mapSpec.toY(v)}
-                      stroke={v === 0 ? '#334155' : '#1e293b'}
+                      stroke={v === 0 ? '#3C4543' : '#283030'}
                       strokeWidth={v === 0 ? 1 : 0.7}
                       strokeDasharray={v === 0 ? '3 3' : undefined}
                     />
@@ -533,10 +534,10 @@ export const SwarmCoordinationPanel: React.FC<SwarmCoordinationPanelProps> = ({
                 ))}
 
                 {/* Compass labels */}
-                <text x={mapSpec.cx} y={12} textAnchor="middle" fill="#64748b" fontSize="9" fontFamily="monospace">
+                <text x={mapSpec.cx} y={12} textAnchor="middle" fill="#6B7670" fontSize="9" fontFamily="monospace">
                   K (+N)
                 </text>
-                <text x={mapSpec.width - 12} y={mapSpec.cy + 3} textAnchor="end" fill="#64748b" fontSize="9" fontFamily="monospace">
+                <text x={mapSpec.width - 12} y={mapSpec.cy + 3} textAnchor="end" fill="#6B7670" fontSize="9" fontFamily="monospace">
                   D (+E)
                 </text>
 
@@ -671,11 +672,11 @@ export const SwarmCoordinationPanel: React.FC<SwarmCoordinationPanelProps> = ({
                         strokeOpacity={0.65}
                         strokeWidth={1}
                       />
-                      <circle cx={x} cy={y} r={4.2} fill={vehicle.color} stroke="#020617" strokeWidth={1.2} />
+                      <circle cx={x} cy={y} r={4.2} fill={vehicle.color} stroke="#0F1517" strokeWidth={1.2} />
                       <text
                         x={x + 7}
                         y={y - 5}
-                        fill="#f8fafc"
+                        fill="#F5F7F4"
                         fontSize="8.5"
                         fontFamily="monospace"
                       >
@@ -688,29 +689,29 @@ export const SwarmCoordinationPanel: React.FC<SwarmCoordinationPanelProps> = ({
             </div>
 
             {/* Playback & Scrubber Bar */}
-            <div className="px-3 py-2 border-t border-slate-800 bg-slate-900/90 flex items-center gap-2.5 text-[11px] font-mono">
+            <div className="px-3 py-2 border-t border-ink-800 bg-ink-900/90 flex items-center gap-2.5 text-[12px] font-mono">
               <button
                 type="button"
-                aria-label={playing ? 'Oynatmayı duraklat' : 'Sürü oynatmasını başlat'}
+                aria-label={playing ? t('Pause playback') : t('Play the swarm')}
                 onClick={() => setPlaying((p) => !p)}
-                className="p-1.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 cursor-pointer"
+                className="p-1.5 rounded bg-ink-800 hover:bg-ink-700 text-brand-300 cursor-pointer"
               >
                 {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
               </button>
               <button
                 type="button"
-                aria-label="Zamanı başa sar"
+                aria-label={t('Rewind')}
                 onClick={() => {
                   setPlaying(false);
                   setTimeS(0);
                 }}
-                className="p-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
+                className="p-1.5 rounded bg-ink-800 hover:bg-ink-700 text-ink-300 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
               </button>
               <input
                 type="range"
-                aria-label="Sürü uçuş zamanı"
+                aria-label={t('Swarm flight time')}
                 min={0}
                 max={maxTimeS}
                 step={0.1}
@@ -719,9 +720,9 @@ export const SwarmCoordinationPanel: React.FC<SwarmCoordinationPanelProps> = ({
                   setPlaying(false);
                   setTimeS(Number(e.target.value));
                 }}
-                className="flex-1 accent-cyan-500 cursor-pointer"
+                className="flex-1 accent-brand-500 cursor-pointer"
               />
-              <span className="tabular-nums text-slate-300 whitespace-nowrap">
+              <span className="tabular-nums text-ink-300 whitespace-nowrap">
                 t={timeS.toFixed(1)}s / {maxTimeS.toFixed(0)}s
               </span>
             </div>
@@ -731,30 +732,30 @@ export const SwarmCoordinationPanel: React.FC<SwarmCoordinationPanelProps> = ({
 
           {/* Pairwise Separation Matrix Table */}
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+            <div className="flex items-center justify-between text-[12px] font-semibold text-ink-700 dark:text-ink-300">
               <span>
-                Çiftler Arası Mesafe Matrisi ({viewPhase === 'baseline' ? 'Taban' : 'Doğrulanmış'})
+                {t('Pairwise distance matrix (')}{viewPhase === 'baseline' ? t('Baseline') : t('Verified')})
               </span>
-              <span className="font-mono text-slate-500 dark:text-slate-400">
-                {activePhase.pairs.filter((p) => p.passed).length}/{activePhase.pairs.length} çift güvenli
+              <span className="font-mono text-ink-500 dark:text-ink-400">
+                {activePhase.pairs.filter((p) => p.passed).length}/{activePhase.pairs.length} {t('pairs safe')}
               </span>
             </div>
-            <div className="rounded-md border border-slate-200 dark:border-slate-800 overflow-x-auto">
-              <table className="w-full text-left border-collapse text-[11px] font-mono">
-                <thead className="bg-slate-50 dark:bg-slate-950/70 text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+            <div className="rounded-md border border-ink-200 dark:border-ink-800 overflow-x-auto">
+              <table className="w-full text-left border-collapse text-[12px] font-mono">
+                <thead className="bg-ink-50 dark:bg-ink-950/70 text-ink-500 dark:text-ink-400 border-b border-ink-200 dark:border-ink-800">
                   <tr>
-                    <th className="px-2.5 py-1.5 font-medium">Çift</th>
-                    <th className="px-2.5 py-1.5 font-medium">Min 3B</th>
-                    <th className="px-2.5 py-1.5 font-medium">Yatay / ΔZ</th>
+                    <th className="px-2.5 py-1.5 font-medium">{t('Pair')}</th>
+                    <th className="px-2.5 py-1.5 font-medium">{t('Min 3D')}</th>
+                    <th className="px-2.5 py-1.5 font-medium">{t('Lateral / ΔZ')}</th>
                     <th className="px-2.5 py-1.5 font-medium">An</th>
-                    <th className="px-2.5 py-1.5 font-medium">İhlal</th>
-                    <th className="px-2.5 py-1.5 font-medium text-right">Durum</th>
+                    <th className="px-2.5 py-1.5 font-medium">{t('Violation')}</th>
+                    <th className="px-2.5 py-1.5 font-medium text-right">{t('Status')}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                <tbody className="divide-y divide-ink-100 dark:divide-ink-800/80">
                   {activePhase.pairs.map((p) => (
-                    <tr key={p.pairId} className="bg-white dark:bg-slate-900/40">
-                      <td className="px-2.5 py-1.5 text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                    <tr key={p.pairId} className="bg-white dark:bg-ink-900/40">
+                      <td className="px-2.5 py-1.5 text-ink-900 dark:text-ink-100 whitespace-nowrap">
                         {p.pairId}
                       </td>
                       <td className="px-2.5 py-1.5 tabular-nums font-semibold">
@@ -762,13 +763,13 @@ export const SwarmCoordinationPanel: React.FC<SwarmCoordinationPanelProps> = ({
                           {p.minSeparation3DM.toFixed(1)}m
                         </span>
                       </td>
-                      <td className="px-2.5 py-1.5 tabular-nums text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                      <td className="px-2.5 py-1.5 tabular-nums text-ink-600 dark:text-ink-400 whitespace-nowrap">
                         {p.minHorizontalM.toFixed(1)}m / {p.verticalAtClosestM.toFixed(1)}m
                       </td>
-                      <td className="px-2.5 py-1.5 tabular-nums text-slate-500 dark:text-slate-400">
+                      <td className="px-2.5 py-1.5 tabular-nums text-ink-500 dark:text-ink-400">
                         {p.closestTimeS.toFixed(1)}s
                       </td>
-                      <td className="px-2.5 py-1.5 tabular-nums text-slate-700 dark:text-slate-300">
+                      <td className="px-2.5 py-1.5 tabular-nums text-ink-700 dark:text-ink-300">
                         {p.breachSamples}
                       </td>
                       <td className="px-2.5 py-1.5 text-right font-semibold">
@@ -788,24 +789,24 @@ export const SwarmCoordinationPanel: React.FC<SwarmCoordinationPanelProps> = ({
             {activePhase.vehicles.map((v) => (
               <div
                 key={v.sysid}
-                className="p-2.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 text-[11px] space-y-1"
+                className="p-2.5 rounded-md border border-ink-200 dark:border-ink-800 bg-ink-50/60 dark:bg-ink-950/40 text-[12px] space-y-1"
               >
                 <div className="flex items-center justify-between gap-1">
-                  <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-slate-900 dark:text-slate-100">
+                  <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-ink-900 dark:text-ink-100">
                     <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: v.color }} />
                     <span>{v.callsign}</span>
                   </span>
-                  <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                  <span className="font-mono text-[12px] text-ink-500 dark:text-ink-400">
                     SYS #{v.sysid}
                   </span>
                 </div>
-                <div className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
+                <div className="text-[11.5px] text-ink-500 dark:text-ink-400 truncate">
                   {v.airframeLabel}
                 </div>
-                <div className="flex items-center justify-between font-mono text-[10.5px] text-slate-700 dark:text-slate-300 pt-0.5 border-t border-slate-200/70 dark:border-slate-800">
+                <div className="flex items-center justify-between font-mono text-[11.5px] text-ink-700 dark:text-ink-300 pt-0.5 border-t border-ink-200/70 dark:border-ink-800">
                   <span>Z={v.assignedLayerAltM}m</span>
                   <span>{v.minBatteryV.toFixed(1)}V</span>
-                  <span className="text-emerald-600 dark:text-emerald-400">CRC %{v.crcIntegrityPct.toFixed(0)}</span>
+                  <span className="text-emerald-600 dark:text-emerald-400">CRC {pct(v.crcIntegrityPct.toFixed(0))}</span>
                 </div>
               </div>
             ))}

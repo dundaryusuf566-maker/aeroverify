@@ -17,6 +17,7 @@ import type {
   AutonomousPipelineReport,
   PipelinePresetId,
 } from './aeroVerify';
+import { t } from './i18n';
 
 interface AgentPipelinePanelProps {
   apiBase?: string;
@@ -37,21 +38,21 @@ const PIPELINE_PRESETS: Array<{
 }> = [
   {
     id: 'log_to_release_chain',
-    label: 'Kayıttan Sürüme',
+    label: 'Log to release',
     stepsCount: 5,
-    summary: 'Log Analizi → SITL → Monte Carlo → Konsey → CI/CD',
+    summary: 'Log analysis → SITL → Monte Carlo → council → CI/CD',
   },
   {
     id: 'full_release_chain',
-    label: 'Tam Sertifikasyon',
+    label: 'Full certification',
     stepsCount: 4,
-    summary: 'SITL → Monte Carlo → GNC Konseyi → CI/CD Kapısı',
+    summary: 'SITL → Monte Carlo → GNC council → CI/CD gate',
   },
   {
     id: 'rapid_tune_chain',
-    label: 'Hızlı İyileştirme',
+    label: 'Quick fix',
     stepsCount: 3,
-    summary: 'Kapalı Döngü SITL → Monte Carlo → GNC Konseyi',
+    summary: 'Closed-loop SITL → Monte Carlo → GNC council',
   },
 ];
 
@@ -99,7 +100,7 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
         error?: string;
       };
       if (!res.ok || !json.ok || !json.data) {
-        throw new Error(json.error || 'Otonom doğrulama zinciri çalıştırılamadı.');
+        throw new Error(json.error || t('Could not run the autonomous verification chain.'));
       }
       setLocalReport(json.data);
       if (onReportReady) onReportReady(json.data);
@@ -108,7 +109,7 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
       }
       if (json.audit && onAuditUpdate) onAuditUpdate(json.audit);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Bilinmeyen zincir yürütme hatası.');
+      setError(err instanceof Error ? err.message : t('Unknown chain execution error.'));
     } finally {
       setRunning(false);
     }
@@ -128,14 +129,14 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
 
   return (
     <div data-testid="aeroverify-pipeline-panel" className="space-y-4 text-xs">
-      <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
+      <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-ink-200 dark:border-ink-800">
         <div>
-          <h4 className="text-xs font-semibold text-slate-900 dark:text-slate-100 inline-flex items-center gap-1.5">
-            <Workflow className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
-            <span>Çok Adımlı Otonom Ajan Zinciri (Tool Chaining)</span>
+          <h4 className="text-xs font-semibold text-ink-900 dark:text-ink-100 inline-flex items-center gap-1.5">
+            <Workflow className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
+            <span>{t('Multi-step autonomous agent chain (tool chaining)')}</span>
           </h4>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-            Uçuş kaydı teşhisinden kapalı döngü SITL’e, doğrulanmış PID ile Monte Carlo P05/P95’e ve CI/CD kapısına otomatik veri aktarımı.
+          <p className="text-[12px] text-ink-500 dark:text-ink-400 mt-0.5">
+            {t('Passes data automatically from flight-log diagnosis to closed-loop SITL, Monte Carlo P05/P95 with the verified PID, and the CI/CD gate.')}
           </p>
         </div>
         <button
@@ -143,10 +144,10 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
           data-testid="aeroverify-pipeline-run-btn"
           disabled={running}
           onClick={() => void handleRunPipeline()}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-cyan-600 hover:bg-cyan-700 text-white disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
           <Play className="w-3.5 h-3.5" />
-          <span>{running ? 'Zincir Yürütülüyor…' : 'Otonom Zinciri Başlat'}</span>
+          <span>{running ? t('Running chain…') : t('Start autonomous chain')}</span>
         </button>
       </div>
 
@@ -162,20 +163,20 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
               onClick={() => setPreset(item.id)}
               className={`p-2.5 rounded-md border text-left transition-colors cursor-pointer ${
                 active
-                  ? 'border-cyan-500 bg-cyan-50/70 dark:bg-cyan-950/40'
-                  : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/60 hover:border-slate-300 dark:hover:border-slate-700'
+                  ? 'border-brand-500 bg-brand-50/70 dark:bg-brand-950/40'
+                  : 'border-ink-200 dark:border-ink-800 bg-ink-50/60 dark:bg-ink-950/60 hover:border-ink-300 dark:hover:border-ink-700'
               }`}
             >
               <div className="flex flex-wrap items-baseline justify-between gap-x-1.5 gap-y-0.5">
-                <span className="font-semibold text-[11px] text-slate-900 dark:text-slate-100 leading-tight">
-                  {item.label}
+                <span className="font-semibold text-[12px] text-ink-900 dark:text-ink-100 leading-tight">
+                  {t(item.label)}
                 </span>
-                <span className="font-mono text-[10px] text-cyan-700 dark:text-cyan-400 whitespace-nowrap shrink-0">
-                  {item.stepsCount} adım
+                <span className="font-mono text-[12px] text-brand-700 dark:text-brand-400 whitespace-nowrap shrink-0">
+                  {item.stepsCount} {t('steps')}
                 </span>
               </div>
-              <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
-                {item.summary}
+              <div className="text-[12px] text-ink-500 dark:text-ink-400 mt-1 leading-snug">
+                {t(item.summary)}
               </div>
             </button>
           );
@@ -183,26 +184,26 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
       </div>
 
       {/* Compact Pipeline Options */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 text-[11px]">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-md border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900/60 text-[12px]">
         <div className="flex items-center gap-2">
-          <span className="text-slate-500 dark:text-slate-400">Gövde:</span>
-          <span className="font-mono font-semibold text-cyan-700 dark:text-cyan-400">
+          <span className="text-ink-500 dark:text-ink-400">{t('Airframe:')}</span>
+          <span className="font-mono font-semibold text-brand-700 dark:text-brand-400">
             {activeAirframe}
           </span>
         </div>
 
         {preset === 'log_to_release_chain' && (
           <div className="flex items-center gap-1.5">
-            <span className="text-slate-500 dark:text-slate-400">Log:</span>
+            <span className="text-ink-500 dark:text-ink-400">Log:</span>
             {(['bin', 'ulg'] as const).map((fmt) => (
               <button
                 key={fmt}
                 type="button"
                 onClick={() => setLogFormat(fmt)}
-                className={`px-2 py-0.5 rounded border font-mono text-[10px] cursor-pointer ${
+                className={`px-2 py-0.5 rounded border font-mono text-[12px] cursor-pointer ${
                   logFormat === fmt
-                    ? 'border-cyan-500 bg-cyan-50 dark:bg-cyan-950/50 text-cyan-700 dark:text-cyan-300'
-                    : 'border-slate-200 dark:border-slate-700 text-slate-500'
+                    ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300'
+                    : 'border-ink-200 dark:border-ink-700 text-ink-500'
                 }`}
               >
                 .{fmt}
@@ -211,17 +212,17 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
           </div>
         )}
 
-        <label className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+        <label className="inline-flex items-center gap-1.5 text-ink-600 dark:text-ink-300">
           <span>Monte Carlo:</span>
           <select
             value={monteCarloRuns}
             onChange={(e) => setMonteCarloRuns(Number(e.target.value) || 8)}
-            className="px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-[11px]"
+            className="px-1.5 py-0.5 rounded border border-ink-200 dark:border-ink-700 bg-ink-50 dark:bg-ink-950 font-mono text-[12px]"
           >
-            <option value={6}>6 koşu</option>
-            <option value={8}>8 koşu</option>
-            <option value={12}>12 koşu</option>
-            <option value={16}>16 koşu</option>
+            <option value={6}>{t('6 runs')}</option>
+            <option value={8}>{t('8 runs')}</option>
+            <option value={12}>{t('12 runs')}</option>
+            <option value={16}>{t('16 runs')}</option>
           </select>
         </label>
       </div>
@@ -262,11 +263,11 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
                   }`}
                 >
                   {report.overallStatus === 'PASS'
-                    ? '● ZİNCİR TAMAMLANDI — RELEASE_READY'
+                    ? t('● Chain complete: RELEASE_READY')
                     : `▲ ${report.overallStatus} — ${report.releaseSignoff}`}
                 </div>
-                <div className="font-mono tabular-nums text-[11px] text-slate-600 dark:text-slate-400">
-                  {report.passedSteps}/{report.totalSteps} adım geçti · {report.airframeLabel} · {report.resolvedScenarioId} · {report.totalDurationMs} ms
+                <div className="font-mono tabular-nums text-[12px] text-ink-600 dark:text-ink-400">
+                  {report.passedSteps}/{report.totalSteps} {t('steps passed ·')} {report.airframeLabel} · {report.resolvedScenarioId} · {report.totalDurationMs} ms
                 </div>
               </div>
             </div>
@@ -282,10 +283,10 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
                     'text/markdown;charset=utf-8'
                   )
                 }
-                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-mono text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-ink-300 dark:border-ink-700 bg-white dark:bg-ink-900 text-[12px] font-mono text-ink-700 dark:text-ink-200 hover:bg-ink-50 dark:hover:bg-ink-800 cursor-pointer"
               >
                 <Download className="w-3 h-3" />
-                <span>Sertifika .md</span>
+                <span>{t('Certificate .md')}</span>
               </button>
               {report.artifacts.junitXml && (
                 <button
@@ -297,7 +298,7 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
                       'application/xml'
                     )
                   }
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-mono text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded border border-ink-300 dark:border-ink-700 bg-white dark:bg-ink-900 text-[12px] font-mono text-ink-700 dark:text-ink-200 hover:bg-ink-50 dark:hover:bg-ink-800 cursor-pointer"
                 >
                   <Download className="w-3 h-3" />
                   <span>JUnit .xml</span>
@@ -306,10 +307,10 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
               <button
                 type="button"
                 onClick={() => setShowCertPreview((v) => !v)}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-cyan-500/60 bg-cyan-50/70 dark:bg-cyan-950/40 text-[11px] font-mono text-cyan-800 dark:text-cyan-300 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-brand-500/60 bg-brand-50/70 dark:bg-brand-950/40 text-[12px] font-mono text-brand-800 dark:text-brand-300 cursor-pointer"
               >
                 <FileCode2 className="w-3 h-3" />
-                <span>{showCertPreview ? 'Önizlemeyi Gizle' : 'Rapor Önizle'}</span>
+                <span>{showCertPreview ? t('Hide preview') : t('Preview report')}</span>
               </button>
             </div>
           </div>
@@ -320,7 +321,7 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
               <div
                 key={step.stepIndex}
                 data-testid={`aeroverify-pipeline-step-${step.kind}`}
-                className="p-2.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 space-y-1"
+                className="p-2.5 rounded-md border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900/60 space-y-1"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="inline-flex items-center gap-1.5 min-w-0">
@@ -331,23 +332,23 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
                     ) : (
                       <XCircle className="w-3.5 h-3.5 text-rose-500 shrink-0" />
                     )}
-                    <span className="font-mono text-[10px] text-slate-400">#{step.stepIndex}</span>
-                    <span className="font-semibold text-slate-900 dark:text-slate-100">
+                    <span className="font-mono text-[12px] text-ink-400">#{step.stepIndex}</span>
+                    <span className="font-semibold text-ink-900 dark:text-ink-100">
                       {step.title}
                     </span>
                   </div>
-                  <div className="inline-flex items-center gap-2 font-mono tabular-nums text-[10px] shrink-0">
-                    <span className="text-cyan-700 dark:text-cyan-400">{step.toolName}</span>
-                    <span className="text-slate-400">{step.durationMs} ms</span>
+                  <div className="inline-flex items-center gap-2 font-mono tabular-nums text-[12px] shrink-0">
+                    <span className="text-brand-700 dark:text-brand-400">{step.toolName}</span>
+                    <span className="text-ink-400">{step.durationMs} ms</span>
                   </div>
                 </div>
 
-                <div className="text-[11px] text-slate-700 dark:text-slate-300 leading-snug">
+                <div className="text-[12px] text-ink-700 dark:text-ink-300 leading-snug">
                   {step.outputSummary}
                 </div>
 
-                <div className="inline-flex items-center gap-1 text-[10px] font-mono text-slate-500 dark:text-slate-400">
-                  <ArrowRight className="w-3 h-3 text-cyan-600 dark:text-cyan-400 shrink-0" />
+                <div className="inline-flex items-center gap-1 text-[12px] font-mono text-ink-500 dark:text-ink-400">
+                  <ArrowRight className="w-3 h-3 text-brand-600 dark:text-brand-400 shrink-0" />
                   <span>{step.handoffNote}</span>
                 </div>
               </div>
@@ -355,7 +356,7 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
           </div>
 
           {showCertPreview && (
-            <pre className="p-3 rounded-md bg-slate-950 text-slate-100 font-mono text-[11px] leading-relaxed overflow-x-auto max-h-[240px]">
+            <pre className="p-3 rounded-md bg-ink-950 text-ink-100 font-mono text-[12px] leading-relaxed overflow-x-auto max-h-[240px]">
               {report.artifacts.certificateMarkdown}
             </pre>
           )}

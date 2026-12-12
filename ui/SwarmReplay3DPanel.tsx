@@ -28,6 +28,7 @@ import {
   computeSwarmInstantSnapshot,
   type SwarmCamera3DMode,
 } from './swarm3dMath';
+import { t } from './i18n';
 
 interface SwarmReplay3DPanelProps {
   report: SwarmVerificationReport | null;
@@ -949,22 +950,22 @@ export const SwarmReplay3DPanel: React.FC<SwarmReplay3DPanelProps> = ({
       data-breaches={liveSnapshot.activeBreachCount}
       className={`relative w-full ${
         compact ? 'h-[430px]' : 'h-[calc(100vh-195px)] min-h-[540px]'
-      } rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-[#09101f] select-none`}
+      } rounded-xl overflow-hidden border border-ink-200 dark:border-ink-800 bg-ink-950 select-none`}
     >
       {/* Dedicated WebGL Mount Container */}
       <div ref={canvasMountRef} className="absolute inset-0 w-full h-full" />
 
       {/* Minimal Top-Left Swarm 3D Telemetry HUD (solid surface, zero backdrop-blur) */}
       <div className="absolute top-3 left-3 z-10 pointer-events-none flex flex-col gap-1.5 max-w-[368px]">
-        <div className="px-3 py-2 rounded-lg bg-slate-950/92 border border-slate-700/80 text-slate-100 space-y-1.5">
-          <div className="flex items-center justify-between gap-2.5 text-[11px] font-mono">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-cyan-300 min-w-0">
+        <div className="px-3 py-2 rounded-lg bg-ink-950/92 border border-ink-700/80 text-ink-100 space-y-1.5">
+          <div className="flex items-center justify-between gap-2.5 text-[12px] font-mono">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-brand-300 min-w-0">
               <Users className="w-3.5 h-3.5 shrink-0" />
               <span className="truncate">
-                {report ? report.presetLabel : '3B Sürü Hava Sahası'}
+                {report ? report.presetLabel : t('3D swarm airspace')}
               </span>
               {report && (
-                <span className="shrink-0 text-slate-400">· {report.vehicleCount} İHA</span>
+                <span className="shrink-0 text-ink-400">· {report.vehicleCount} {t('Drone')}</span>
               )}
             </span>
             <span
@@ -976,25 +977,25 @@ export const SwarmReplay3DPanel: React.FC<SwarmReplay3DPanelProps> = ({
               }`}
             >
               {liveSnapshot.activeBreachCount > 0
-                ? `✖ ${liveSnapshot.activeBreachCount} İHLAL`
-                : '● GÜVENLİ'}
+                ? t('✖ {0} violations', { 0: liveSnapshot.activeBreachCount })
+                : t('● Safe')}
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[10.5px] font-mono tabular-nums text-slate-300">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11.5px] font-mono tabular-nums text-ink-300">
             <div>
-              <span className="text-slate-500">T </span>
+              <span className="text-ink-500">T </span>
               {currentTimeS.toFixed(1)}s / {durationS.toFixed(0)}s
             </div>
             <div>
-              <span className="text-slate-500">HEDEF </span>
+              <span className="text-ink-500">HEDEF </span>
               ≥ {(report?.minSeparationM ?? 8).toFixed(1)}m
             </div>
             {liveSnapshot.closestPair && (
               <>
-                <div className="col-span-2 pt-0.5 border-t border-slate-800/90 flex items-center justify-between gap-2">
-                  <span className="text-slate-400 truncate">
-                    En Yakın: {liveSnapshot.closestPair.pairId}
+                <div className="col-span-2 pt-0.5 border-t border-ink-800/90 flex items-center justify-between gap-2">
+                  <span className="text-ink-400 truncate">
+                    {t('Closest:')} {liveSnapshot.closestPair.pairId}
                   </span>
                   <span
                     data-testid="aeroverify-swarm3d-closest-dist"
@@ -1015,9 +1016,9 @@ export const SwarmReplay3DPanel: React.FC<SwarmReplay3DPanelProps> = ({
 
           {/* Per-UAV Live Altitude Strip */}
           {liveSnapshot.vehicles.length > 0 && (
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 pt-1 border-t border-slate-800/80 text-[10px] font-mono">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 pt-1 border-t border-ink-800/80 text-[12px] font-mono">
               {liveSnapshot.vehicles.map((v) => (
-                <span key={v.sysid} className="inline-flex items-center gap-1 text-slate-300">
+                <span key={v.sysid} className="inline-flex items-center gap-1 text-ink-300">
                   <span
                     className="w-2 h-2 rounded-full shrink-0"
                     style={{ backgroundColor: v.inBreach ? '#f43f5e' : v.color }}
@@ -1038,58 +1039,58 @@ export const SwarmReplay3DPanel: React.FC<SwarmReplay3DPanelProps> = ({
           type="button"
           onClick={() => setDockCollapsed((c) => !c)}
           aria-expanded={!dockCollapsed}
-          aria-label={dockCollapsed ? '3B Sürü kontrollerini göster' : '3B Sürü kontrollerini gizle'}
-          className="mb-1 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-t-md bg-slate-950/92 border border-b-0 border-slate-700/80 text-[10.5px] font-mono text-slate-300 hover:text-white cursor-pointer"
+          aria-label={dockCollapsed ? t('Show 3D swarm controls') : t('Hide 3D swarm controls')}
+          className="mb-1 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-t-md bg-ink-950/92 border border-b-0 border-ink-700/80 text-[11.5px] font-mono text-ink-300 hover:text-white cursor-pointer"
         >
           {dockCollapsed ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-          <span>{dockCollapsed ? 'Kontrolleri Göster (H)' : 'Kontrolleri Gizle (H)'}</span>
+          <span>{dockCollapsed ? t('Show controls (H)') : t('Hide controls (H)')}</span>
         </button>
 
         {!dockCollapsed && (
-          <div className="w-full px-3 py-2.5 rounded-xl bg-slate-950/94 border border-slate-700/80 text-slate-100 space-y-2 shadow-xl">
+          <div className="w-full px-3 py-2.5 rounded-xl bg-ink-950/94 border border-ink-700/80 text-ink-100 space-y-2 shadow-xl">
             {/* Row 1: Playback & Timeline Scrubber */}
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 data-testid="aeroverify-swarm3d-play"
                 onClick={() => setPlaying((p) => !p)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-cyan-600 hover:bg-cyan-500 text-white cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-brand-600 hover:bg-brand-500 text-white cursor-pointer shrink-0"
               >
                 {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                <span>{playing ? 'Duraklat' : 'Oynat'}</span>
+                <span>{playing ? t('Pause') : t('Play')}</span>
               </button>
               <button
                 type="button"
-                aria-label="Sürü zamanını başa sar"
+                aria-label={t('Rewind the swarm')}
                 onClick={() => handleScrub(0)}
-                className="p-1.5 rounded-md border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 cursor-pointer shrink-0"
+                className="p-1.5 rounded-md border border-ink-700 bg-ink-900 hover:bg-ink-800 text-ink-300 cursor-pointer shrink-0"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
               </button>
 
               <input
                 type="range"
-                aria-label="3B sürü uçuş zamanı"
+                aria-label={t('3D swarm flight time')}
                 min={0}
                 max={durationS}
                 step={0.1}
                 value={currentTimeS}
                 onChange={(e) => handleScrub(Number(e.target.value))}
-                className="flex-1 accent-cyan-500 cursor-pointer"
+                className="flex-1 accent-brand-500 cursor-pointer"
               />
 
-              <span className="font-mono tabular-nums text-[11px] text-slate-300 whitespace-nowrap">
+              <span className="font-mono tabular-nums text-[12px] text-ink-300 whitespace-nowrap">
                 {currentTimeS.toFixed(1)}s / {durationS.toFixed(0)}s
               </span>
 
-              <div className="hidden sm:inline-flex items-center rounded-md border border-slate-700 bg-slate-900 p-0.5 text-[10.5px] font-mono shrink-0">
+              <div className="hidden sm:inline-flex items-center rounded-md border border-ink-700 bg-ink-900 p-0.5 text-[11.5px] font-mono shrink-0">
                 {[0.5, 1, 2].map((mult) => (
                   <button
                     key={mult}
                     type="button"
                     onClick={() => setSpeed(mult)}
                     className={`px-1.5 py-0.5 rounded cursor-pointer ${
-                      speed === mult ? 'bg-cyan-600 text-white' : 'text-slate-400 hover:text-white'
+                      speed === mult ? 'bg-brand-600 text-white' : 'text-ink-400 hover:text-white'
                     }`}
                   >
                     {mult}×
@@ -1099,7 +1100,7 @@ export const SwarmReplay3DPanel: React.FC<SwarmReplay3DPanelProps> = ({
             </div>
 
             {/* Row 2: Phase Switcher + Camera Presets + 3D Overlays */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/90 text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-ink-800/90 text-[12px]">
               {/* Phase toggle: Deconflicted vs Baseline */}
               <div className="inline-flex items-center gap-1">
                 <button
@@ -1109,10 +1110,10 @@ export const SwarmReplay3DPanel: React.FC<SwarmReplay3DPanelProps> = ({
                   className={`px-2 py-1 rounded-md font-mono cursor-pointer transition-colors ${
                     activePhaseKey === 'deconflicted'
                       ? 'bg-emerald-600 text-white'
-                      : 'bg-slate-900 text-slate-300 border border-slate-700 hover:bg-slate-800'
+                      : 'bg-ink-900 text-ink-300 border border-ink-700 hover:bg-ink-800'
                   }`}
                 >
-                  Doğrulanmış ({report?.deconflicted.breachCount ?? 0})
+                  {t('Verified (')}{report?.deconflicted.breachCount ?? 0})
                 </button>
                 <button
                   type="button"
@@ -1121,21 +1122,21 @@ export const SwarmReplay3DPanel: React.FC<SwarmReplay3DPanelProps> = ({
                   className={`px-2 py-1 rounded-md font-mono cursor-pointer transition-colors ${
                     activePhaseKey === 'baseline'
                       ? 'bg-rose-600 text-white'
-                      : 'bg-slate-900 text-slate-300 border border-slate-700 hover:bg-slate-800'
+                      : 'bg-ink-900 text-ink-300 border border-ink-700 hover:bg-ink-800'
                   }`}
                 >
-                  Taban ({report?.baseline.breachCount ?? 0})
+                  {t('Baseline (')}{report?.baseline.breachCount ?? 0})
                 </button>
               </div>
 
               {/* Camera presets */}
               <div className="inline-flex items-center gap-1">
-                <Camera className="w-3.5 h-3.5 text-slate-400 mr-0.5 shrink-0" />
+                <Camera className="w-3.5 h-3.5 text-ink-400 mr-0.5 shrink-0" />
                 {(
                   [
-                    { id: 'orbit', label: 'Serbest 3B' },
-                    { id: 'conflict', label: 'Çakışma Odağı' },
-                    { id: 'top', label: 'Üstten' },
+                    { id: 'orbit', label: t('Free 3D') },
+                    { id: 'conflict', label: t('Conflict focus') },
+                    { id: 'top', label: t('Top') },
                   ] as const
                 ).map((cam) => (
                   <button
@@ -1145,8 +1146,8 @@ export const SwarmReplay3DPanel: React.FC<SwarmReplay3DPanelProps> = ({
                     onClick={() => handleCameraPreset(cam.id)}
                     className={`px-2 py-1 rounded-md font-medium cursor-pointer transition-colors ${
                       cameraMode === cam.id
-                        ? 'bg-cyan-600 text-white'
-                        : 'bg-slate-900 text-slate-300 border border-slate-700 hover:bg-slate-800'
+                        ? 'bg-brand-600 text-white'
+                        : 'bg-ink-900 text-ink-300 border border-ink-700 hover:bg-ink-800'
                     }`}
                   >
                     {cam.label}
@@ -1161,12 +1162,12 @@ export const SwarmReplay3DPanel: React.FC<SwarmReplay3DPanelProps> = ({
                   onClick={() => setShowSafetySpheres((v) => !v)}
                   className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border cursor-pointer ${
                     showSafetySpheres
-                      ? 'border-cyan-500/70 bg-cyan-950/70 text-cyan-200'
-                      : 'border-slate-700 bg-slate-900 text-slate-400'
+                      ? 'border-brand-500/70 bg-brand-950/70 text-brand-200'
+                      : 'border-ink-700 bg-ink-900 text-ink-400'
                   }`}
                 >
                   <Shield className="w-3 h-3" />
-                  <span>Küre</span>
+                  <span>{t('Sphere')}</span>
                 </button>
                 <button
                   type="button"
@@ -1174,11 +1175,11 @@ export const SwarmReplay3DPanel: React.FC<SwarmReplay3DPanelProps> = ({
                   className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border cursor-pointer ${
                     showSeparationLinks
                       ? 'border-amber-500/70 bg-amber-950/60 text-amber-200'
-                      : 'border-slate-700 bg-slate-900 text-slate-400'
+                      : 'border-ink-700 bg-ink-900 text-ink-400'
                   }`}
                 >
                   <GitBranch className="w-3 h-3" />
-                  <span>Vektör</span>
+                  <span>{t('Vector')}</span>
                 </button>
                 <button
                   type="button"
@@ -1186,7 +1187,7 @@ export const SwarmReplay3DPanel: React.FC<SwarmReplay3DPanelProps> = ({
                   className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border cursor-pointer ${
                     showAirspace
                       ? 'border-sky-500/70 bg-sky-950/60 text-sky-200'
-                      : 'border-slate-700 bg-slate-900 text-slate-400'
+                      : 'border-ink-700 bg-ink-900 text-ink-400'
                   }`}
                 >
                   <Eye className="w-3 h-3" />

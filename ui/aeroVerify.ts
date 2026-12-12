@@ -178,11 +178,11 @@ export const AIRFRAME_CATALOG: AirframeProfile[] = [
     wingLiftCapable: false,
     redundancyPct: 0,
     ardupilotFirmware: 'ArduCopter (FRAME_CLASS=1)',
-    summary: '4 rotorlu X-konfigürasyonlu çevik referans çok rotorlu platform.',
+    summary: 'Agile 4-rotor X-configuration reference multirotor.',
   },
   {
     id: 'hexacopter_heavy',
-    label: 'Hexacopter H6 Ağır Yük',
+    label: 'Hexacopter H6 heavy lift',
     shortLabel: 'Hexa H6',
     category: 'MULTIROTOR',
     mavType: 13,
@@ -194,12 +194,12 @@ export const AIRFRAME_CATALOG: AirframeProfile[] = [
     wingLiftCapable: false,
     redundancyPct: 40,
     ardupilotFirmware: 'ArduCopter (FRAME_CLASS=2)',
-    summary: 'Tek motor arızasında %40 yedekli 6 rotorlu ağır sınıf gövde.',
+    summary: 'Heavy 6-rotor airframe with 40% redundancy if one motor fails.',
   },
   {
     id: 'fixed_wing',
-    label: 'Sabit Kanat İHA (Fixed-Wing)',
-    shortLabel: 'Sabit Kanat',
+    label: 'Fixed-wing drone',
+    shortLabel: 'Fixed-wing',
     category: 'FIXED_WING',
     mavType: 1,
     mavTypeName: 'MAV_TYPE_FIXED_WING',
@@ -210,11 +210,11 @@ export const AIRFRAME_CATALOG: AirframeProfile[] = [
     wingLiftCapable: true,
     redundancyPct: 12,
     ardupilotFirmware: 'ArduPlane (TECS + AIRSPEED_CRUISE)',
-    summary: 'Aerodinamik kanat taşımasıyla uzun menzilli düşük sürüklemeli İHA.',
+    summary: 'Long-range, low-drag drone that flies on wing lift.',
   },
   {
     id: 'vtol_quadplane',
-    label: 'QuadPlane VTOL Hibrit',
+    label: 'QuadPlane VTOL hybrid',
     shortLabel: 'VTOL QuadPlane',
     category: 'VTOL',
     mavType: 22,
@@ -226,7 +226,7 @@ export const AIRFRAME_CATALOG: AirframeProfile[] = [
     wingLiftCapable: true,
     redundancyPct: 18,
     ardupilotFirmware: 'ArduPlane QuadPlane (Q_ENABLE=1)',
-    summary: 'Dikey kalkış ve ileri uçuşta kanat taşımasını birleştiren hibrit VTOL.',
+    summary: 'Hybrid VTOL that takes off vertically and uses wing lift in forward flight.',
   },
 ];
 
@@ -668,7 +668,7 @@ export const DEFAULT_FAULT_OVERRIDES: Record<string, FaultOverrides> = {
 
 export const MISSION_PLAN_PRESETS: Record<string, { label: string; plan: AeroMissionGeometry }> = {
   scan_nfz: {
-    label: 'Tarama + NFZ Kaçınma',
+    label: 'Survey + NFZ avoidance',
     plan: {
       geofenceRadiusM: 46,
       geofenceMaxAltM: 26,
@@ -682,7 +682,7 @@ export const MISSION_PLAN_PRESETS: Record<string, { label: string; plan: AeroMis
     },
   },
   square_patrol: {
-    label: 'Kare Çevre Devriyesi',
+    label: 'Square perimeter patrol',
     plan: {
       geofenceRadiusM: 48,
       geofenceMaxAltM: 28,

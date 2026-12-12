@@ -6,6 +6,7 @@
  */
 import React, { Suspense, lazy } from 'react';
 import { Loader2 } from 'lucide-react';
+import { t } from './i18n';
 
 const FlightReplay3DPanelImpl = lazy(() =>
   import('./FlightReplay3DPanel').then((m) => ({ default: m.FlightReplay3DPanel }))
@@ -22,10 +23,10 @@ function Loading3D() {
     <div
       role="status"
       aria-live="polite"
-      className="h-[420px] w-full flex items-center justify-center gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs font-mono text-slate-500 dark:text-slate-400"
+      className="h-[420px] w-full flex items-center justify-center gap-2 rounded-lg border border-ink-200 dark:border-ink-800 bg-ink-50 dark:bg-ink-950 text-xs font-mono text-ink-500 dark:text-ink-400"
     >
       <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-      3D motoru yükleniyor…
+      {t('Loading the 3D engine…')}
     </div>
   );
 }

@@ -14,6 +14,7 @@ import {
   type TerrainPresetId,
   type TerrainVerificationReport,
 } from './aeroVerify';
+import { t } from './i18n';
 
 interface TerrainObstaclePanelProps {
   apiBase: string;
@@ -25,9 +26,9 @@ interface TerrainObstaclePanelProps {
 }
 
 const TERRAIN_PRESETS: Array<{ id: TerrainPresetId; label: string; short: string }> = [
-  { id: 'urban_canyon', label: 'Kentsel Kanyon & Gökdelen', short: 'Kentsel Kanyon' },
-  { id: 'mountain_ridge', label: 'Dağ Sırtı & Vadi (840m MSL)', short: 'Dağ Sırtı' },
-  { id: 'coastal_industrial', label: 'Kıyı Limanı & Vinç/Silo', short: 'Kıyı Limanı' },
+  { id: 'urban_canyon', label: 'Urban canyon & skyscrapers', short: 'Urban canyon' },
+  { id: 'mountain_ridge', label: 'Mountain ridge & valley (840 m MSL)', short: 'Mountain ridge' },
+  { id: 'coastal_industrial', label: 'Coastal port & crane/silo', short: 'Coastal port' },
 ];
 
 export const TerrainObstaclePanel: React.FC<TerrainObstaclePanelProps> = ({
@@ -82,14 +83,14 @@ export const TerrainObstaclePanel: React.FC<TerrainObstaclePanelProps> = ({
       });
       const json = await res.json();
       if (!res.ok || !json.ok || !json.data) {
-        throw new Error(json.error || '3B Arazi & Engel doğrulaması çalıştırılamadı.');
+        throw new Error(json.error || t('Could not run the 3D terrain & obstacle check.'));
       }
       const next = json.data as TerrainVerificationReport;
       setReport(next);
       onReportReady?.(next);
       onAuditUpdate?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Arazi analizi hatası.');
+      setError(err instanceof Error ? err.message : t('Terrain analysis error.'));
     } finally {
       setLoading(false);
     }
@@ -266,14 +267,14 @@ export const TerrainObstaclePanel: React.FC<TerrainObstaclePanelProps> = ({
       {/* Header & Action Buttons */}
       <div className="space-y-2">
         <div>
-          <h4 className="text-xs font-semibold text-slate-900 dark:text-slate-100 inline-flex items-center gap-1.5">
-            <Mountain className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
-            <span>3B Arazi & Engel Haritası (AGL / MSL Fiziği)</span>
+          <h4 className="text-xs font-semibold text-ink-900 dark:text-ink-100 inline-flex items-center gap-1.5">
+            <Mountain className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
+            <span>{t('3D terrain & obstacle map (AGL / MSL physics)')}</span>
           </h4>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-            DEM yükselti haritası, lazer altimetre (LiDAR) arazi takibi ve 3B bina/kule/silo engel kaçınma doğrulaması (
-            <code className="font-mono text-[10px] text-slate-700 dark:text-slate-300">TERRAIN_*</code> /{' '}
-            <code className="font-mono text-[10px] text-slate-700 dark:text-slate-300">MPC_ALT_MODE</code>).
+          <p className="text-[12px] text-ink-500 dark:text-ink-400 mt-0.5">
+            {t('DEM elevation map, laser altimeter (LiDAR) terrain following and 3D building/tower/silo obstacle-avoidance check (')}
+            <code className="font-mono text-[12px] text-ink-700 dark:text-ink-300">TERRAIN_*</code> /{' '}
+            <code className="font-mono text-[12px] text-ink-700 dark:text-ink-300">MPC_ALT_MODE</code>).
           </p>
         </div>
 
@@ -283,10 +284,10 @@ export const TerrainObstaclePanel: React.FC<TerrainObstaclePanelProps> = ({
             data-testid="aeroverify-terrain-run-btn"
             disabled={loading}
             onClick={() => void runVerification()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-cyan-600 hover:bg-cyan-700 text-white disabled:opacity-50 cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white disabled:opacity-50 cursor-pointer whitespace-nowrap"
           >
             <Play className="w-3.5 h-3.5" />
-            <span>{loading ? 'Arazi Hesaplanıyor…' : 'Arazi & Engel Doğrula'}</span>
+            <span>{loading ? t('Computing terrain…') : t('Verify terrain & obstacles')}</span>
           </button>
 
           {report && onOpenFull3D && (
@@ -294,21 +295,21 @@ export const TerrainObstaclePanel: React.FC<TerrainObstaclePanelProps> = ({
               type="button"
               data-testid="aeroverify-terrain-open-3d"
               onClick={() => onOpenFull3D(report)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium border border-cyan-300 dark:border-cyan-800 bg-cyan-50 dark:bg-cyan-950/40 text-cyan-800 dark:text-cyan-200 hover:bg-cyan-100 dark:hover:bg-cyan-900/50 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium border border-brand-300 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/40 text-brand-800 dark:text-brand-200 hover:bg-brand-100 dark:hover:bg-brand-900/50 cursor-pointer whitespace-nowrap"
             >
               <Box className="w-3.5 h-3.5" />
-              <span>3B Arazi Oynatıcısında Aç</span>
+              <span>{t('Open in the 3D terrain player')}</span>
             </button>
           )}
         </div>
       </div>
 
       {/* Controls Card */}
-      <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-2.5">
+      <div className="p-3 rounded-lg border border-ink-200 dark:border-ink-800 bg-ink-50/70 dark:bg-ink-950/60 space-y-2.5">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
-            <label className="block text-[10px] font-mono uppercase tracking-wider text-slate-500 mb-1">
-              Arazi & Engel Haritası
+            <label className="block text-[12px] font-mono uppercase tracking-wider text-ink-500 mb-1">
+              {t('Terrain & obstacle map')}
             </label>
             <select
               data-testid="aeroverify-terrain-preset-select"
@@ -318,24 +319,24 @@ export const TerrainObstaclePanel: React.FC<TerrainObstaclePanelProps> = ({
                 setPreset(next);
                 void runVerification(next);
               }}
-              className="w-full px-2 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
+              className="w-full px-2 py-1.5 rounded border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900 text-xs text-ink-800 dark:text-ink-100"
             >
               {TERRAIN_PRESETS.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.label}
+                  {t(p.label)}
                 </option>
               ))}
             </select>
           </div>
 
           <div>
-            <label className="block text-[10px] font-mono uppercase tracking-wider text-slate-500 mb-1">
-              Hava Aracı Gövdesi
+            <label className="block text-[12px] font-mono uppercase tracking-wider text-ink-500 mb-1">
+              {t('Airframe')}
             </label>
             <select
               value={airframe}
               onChange={(e) => setAirframe(e.target.value as AirframeType)}
-              className="w-full px-2 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100"
+              className="w-full px-2 py-1.5 rounded border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900 text-xs text-ink-800 dark:text-ink-100"
             >
               {AIRFRAME_CATALOG.map((af) => (
                 <option key={af.id} value={af.id}>
@@ -348,9 +349,9 @@ export const TerrainObstaclePanel: React.FC<TerrainObstaclePanelProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 items-end">
           <div className="flex flex-col justify-between">
-            <div className="flex items-center justify-between gap-1.5 text-[11px] mb-1">
-              <span className="text-slate-600 dark:text-slate-400 whitespace-nowrap">Hedef AGL</span>
-              <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+            <div className="flex items-center justify-between gap-1.5 text-[12px] mb-1">
+              <span className="text-ink-600 dark:text-ink-400 whitespace-nowrap">{t('Target AGL')}</span>
+              <span className="font-mono tabular-nums font-semibold text-ink-900 dark:text-ink-100 whitespace-nowrap">
                 {targetAglM.toFixed(0)} m
               </span>
             </div>
@@ -365,14 +366,14 @@ export const TerrainObstaclePanel: React.FC<TerrainObstaclePanelProps> = ({
                 setTargetAglM(v);
                 if (minSafeAglM > v - 3) setMinSafeAglM(Math.max(4, v - 3));
               }}
-              className="w-full accent-cyan-600"
+              className="w-full accent-brand-600"
             />
           </div>
 
           <div className="flex flex-col justify-between">
-            <div className="flex items-center justify-between gap-1.5 text-[11px] mb-1">
-              <span className="text-slate-600 dark:text-slate-400 whitespace-nowrap">Min Güvenli AGL</span>
-              <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+            <div className="flex items-center justify-between gap-1.5 text-[12px] mb-1">
+              <span className="text-ink-600 dark:text-ink-400 whitespace-nowrap">{t('Min safe AGL')}</span>
+              <span className="font-mono tabular-nums font-semibold text-ink-900 dark:text-ink-100 whitespace-nowrap">
                 {minSafeAglM.toFixed(0)} m
               </span>
             </div>
@@ -388,9 +389,9 @@ export const TerrainObstaclePanel: React.FC<TerrainObstaclePanelProps> = ({
           </div>
 
           <div className="flex flex-col justify-between">
-            <div className="flex items-center justify-between gap-1.5 text-[11px] mb-1">
-              <span className="text-slate-600 dark:text-slate-400 whitespace-nowrap">Engel Tamponu</span>
-              <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+            <div className="flex items-center justify-between gap-1.5 text-[12px] mb-1">
+              <span className="text-ink-600 dark:text-ink-400 whitespace-nowrap">{t('Obstacle buffer')}</span>
+              <span className="font-mono tabular-nums font-semibold text-ink-900 dark:text-ink-100 whitespace-nowrap">
                 {safetyBufferM.toFixed(1)} m
               </span>
             </div>
@@ -418,7 +419,7 @@ export const TerrainObstaclePanel: React.FC<TerrainObstaclePanelProps> = ({
           {/* Verdict & 4 KPI Cards */}
           <div
             data-testid="aeroverify-terrain-verdict"
-            className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 space-y-2.5"
+            className="p-3 rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900/60 space-y-2.5"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -433,83 +434,83 @@ export const TerrainObstaclePanel: React.FC<TerrainObstaclePanelProps> = ({
                 >
                   {report.verdict === 'PASS' ? '● PASS' : report.verdict === 'WARN' ? '▲ WARN' : '✖ FAIL'} · {report.score}/100
                 </span>
-                <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                  Taban {report.baseMslM} m MSL · {report.obstacles.length} engel
+                <span className="font-mono text-[12px] text-ink-500 dark:text-ink-400">
+                  {t('Baseline')} {report.baseMslM} m MSL · {report.obstacles.length} {t('obstacles')}
                 </span>
               </div>
-              <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                Rota {report.verified.metrics.totalPathLengthM.toFixed(0)} m
+              <span className="font-mono text-[12px] text-ink-500 dark:text-ink-400">
+                {t('Route')} {report.verified.metrics.totalPathLengthM.toFixed(0)} m
               </span>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <div className="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
-                <div className="text-[10px] text-slate-500 whitespace-nowrap">Min AGL</div>
+              <div className="p-2 rounded border border-ink-200 dark:border-ink-800 bg-ink-50/70 dark:bg-ink-950/60">
+                <div className="text-[12px] text-ink-500 whitespace-nowrap">Min AGL</div>
                 <div className="font-mono tabular-nums text-sm font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 whitespace-nowrap">
                   {report.verified.metrics.minAglM.toFixed(1)} m
                 </div>
-                <div className="font-mono text-[10px] text-rose-500 dark:text-rose-400 whitespace-nowrap">
+                <div className="font-mono text-[12px] text-rose-500 dark:text-rose-400 whitespace-nowrap">
                   Ham: {report.baseline.metrics.minAglM.toFixed(1)} m
                 </div>
               </div>
 
-              <div className="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
-                <div className="text-[10px] text-slate-500 whitespace-nowrap">Engel Mesafesi</div>
-                <div className="font-mono tabular-nums text-sm font-bold text-cyan-600 dark:text-cyan-400 mt-0.5 whitespace-nowrap">
+              <div className="p-2 rounded border border-ink-200 dark:border-ink-800 bg-ink-50/70 dark:bg-ink-950/60">
+                <div className="text-[12px] text-ink-500 whitespace-nowrap">{t('Obstacle distance')}</div>
+                <div className="font-mono tabular-nums text-sm font-bold text-brand-600 dark:text-brand-400 mt-0.5 whitespace-nowrap">
                   {report.verified.metrics.minObstacleClearanceM.toFixed(1)} m
                 </div>
-                <div className="font-mono text-[10px] text-rose-500 dark:text-rose-400 whitespace-nowrap">
+                <div className="font-mono text-[12px] text-rose-500 dark:text-rose-400 whitespace-nowrap">
                   Ham: {report.baseline.metrics.minObstacleClearanceM.toFixed(1)} m
                 </div>
               </div>
 
-              <div className="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
-                <div className="text-[10px] text-slate-500 whitespace-nowrap">Tepe MSL</div>
-                <div className="font-mono tabular-nums text-sm font-bold text-slate-900 dark:text-slate-100 mt-0.5 whitespace-nowrap">
+              <div className="p-2 rounded border border-ink-200 dark:border-ink-800 bg-ink-50/70 dark:bg-ink-950/60">
+                <div className="text-[12px] text-ink-500 whitespace-nowrap">{t('Peak MSL')}</div>
+                <div className="font-mono tabular-nums text-sm font-bold text-ink-900 dark:text-ink-100 mt-0.5 whitespace-nowrap">
                   {report.verified.metrics.maxAltMslM.toFixed(0)} m
                 </div>
-                <div className="font-mono text-[10px] text-slate-500 whitespace-nowrap">
+                <div className="font-mono text-[12px] text-ink-500 whitespace-nowrap">
                   DEM {report.grid.minMslM.toFixed(0)}–{report.grid.maxMslM.toFixed(0)}m
                 </div>
               </div>
 
-              <div className="p-2 rounded border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
-                <div className="text-[10px] text-slate-500 whitespace-nowrap">CFIT / İhlal</div>
+              <div className="p-2 rounded border border-ink-200 dark:border-ink-800 bg-ink-50/70 dark:bg-ink-950/60">
+                <div className="text-[12px] text-ink-500 whitespace-nowrap">{t('CFIT / violations')}</div>
                 <div className="font-mono tabular-nums text-sm font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 whitespace-nowrap">
-                  {verifiedBreaches} ihlal
+                  {verifiedBreaches} {t('violations')}
                 </div>
-                <div className="font-mono text-[10px] text-rose-500 dark:text-rose-400 whitespace-nowrap">
+                <div className="font-mono text-[12px] text-rose-500 dark:text-rose-400 whitespace-nowrap">
                   Ham: {baselineBreaches}
                 </div>
               </div>
             </div>
 
-            <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+            <p className="text-[12px] text-ink-600 dark:text-ink-300 leading-relaxed">
               {report.summary}
             </p>
           </div>
 
           {/* Longitudinal AGL / MSL Elevation Profile SVG */}
           {profileSvg && (
-            <div className="p-3 rounded-lg border border-slate-800 bg-slate-950 text-slate-100 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                <span className="font-semibold text-cyan-300 font-mono">
-                  AGL / MSL Boylamasına Yükseklik & Engel Profili
+            <div className="p-3 rounded-lg border border-ink-800 bg-ink-950 text-ink-100 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+                <span className="font-semibold text-brand-300 font-mono">
+                  {t('AGL / MSL height & obstacle profile along the route')}
                 </span>
-                <div className="flex flex-wrap items-center gap-2.5 text-[10px] font-mono">
-                  <span className="text-emerald-400">━ AGL Takibi</span>
+                <div className="flex flex-wrap items-center gap-2.5 text-[12px] font-mono">
+                  <span className="text-emerald-400">{t('━ AGL following')}</span>
                   <span className="text-rose-400">┅ Ham MSL</span>
                   <span className="text-amber-400">┈ Min AGL</span>
-                  <span className="text-slate-400">■ 3B Engel</span>
+                  <span className="text-ink-400">{t('■ 3D obstacle')}</span>
                 </div>
               </div>
 
               <svg
                 data-testid="aeroverify-terrain-profile-svg"
                 viewBox={`0 0 ${profileSvg.W} ${profileSvg.H}`}
-                className="w-full h-auto rounded bg-slate-950"
+                className="w-full h-auto rounded bg-ink-950"
                 role="img"
-                aria-label="AGL ve MSL boylamasına yükseklik profili"
+                aria-label={t('AGL and MSL height profile along the route')}
               >
                 {/* Horizontal MSL gridlines */}
                 {profileSvg.yTicks.map((tick) => {
@@ -521,14 +522,14 @@ export const TerrainObstaclePanel: React.FC<TerrainObstaclePanelProps> = ({
                         y1={y}
                         x2={profileSvg.W - profileSvg.padR}
                         y2={y}
-                        stroke="#1e293b"
+                        stroke="#283030"
                         strokeWidth="1"
                       />
                       <text
                         x={profileSvg.padL - 5}
                         y={y + 3}
                         textAnchor="end"
-                        fill="#94a3b8"
+                        fill="#96A09A"
                         fontSize="8.5"
                         fontFamily="monospace"
                       >
@@ -546,9 +547,9 @@ export const TerrainObstaclePanel: React.FC<TerrainObstaclePanelProps> = ({
                       y={bar.yTop}
                       width={bar.w}
                       height={Math.max(4, bar.yBot - bar.yTop)}
-                      fill="#475569"
+                      fill="#505A56"
                       fillOpacity="0.65"
-                      stroke="#94a3b8"
+                      stroke="#96A09A"
                       strokeWidth="0.9"
                     />
                     {bar.w >= 14 && (
@@ -556,7 +557,7 @@ export const TerrainObstaclePanel: React.FC<TerrainObstaclePanelProps> = ({
                         x={bar.x + bar.w / 2}
                         y={Math.max(profileSvg.padT + 8, bar.yTop - 3)}
                         textAnchor="middle"
-                        fill="#cbd5e1"
+                        fill="#C4CBC3"
                         fontSize="7.5"
                         fontFamily="monospace"
                       >
@@ -613,7 +614,7 @@ export const TerrainObstaclePanel: React.FC<TerrainObstaclePanelProps> = ({
                       x={x}
                       y={profileSvg.H - 7}
                       textAnchor="middle"
-                      fill="#64748b"
+                      fill="#6B7670"
                       fontSize="8.5"
                       fontFamily="monospace"
                     >
@@ -627,23 +628,23 @@ export const TerrainObstaclePanel: React.FC<TerrainObstaclePanelProps> = ({
 
           {/* Baseline Hazards Caught List */}
           {report.baseline.events.length > 0 && (
-            <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 space-y-1.5">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5">
+            <div className="p-2.5 rounded-lg border border-ink-200 dark:border-ink-800 bg-ink-50/60 dark:bg-ink-950/50 space-y-1.5">
+              <div className="flex items-center justify-between text-[12px]">
+                <span className="font-semibold text-ink-800 dark:text-ink-200 inline-flex items-center gap-1.5">
                   <ShieldAlert className="w-3.5 h-3.5 text-rose-500" />
-                  <span>Ham Sabit MSL Uçuşunda Yakalanan & Çözülen İhlaller</span>
+                  <span>{t('Violations caught in the raw fixed-MSL flight & resolved')}</span>
                 </span>
-                <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
-                  AGL ile %100 giderildi
+                <span className="font-mono text-[12px] text-emerald-600 dark:text-emerald-400">
+                  {t('100% resolved with AGL')}
                 </span>
               </div>
               <div className="space-y-1">
                 {report.baseline.events.slice(0, 3).map((ev, idx) => (
                   <div
                     key={idx}
-                    className="flex items-center justify-between gap-2 text-[11px] font-mono px-2 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800"
+                    className="flex items-center justify-between gap-2 text-[12px] font-mono px-2 py-1 rounded bg-white dark:bg-ink-900 border border-ink-200/80 dark:border-ink-800"
                   >
-                    <span className="text-slate-700 dark:text-slate-300 truncate">{ev.detail}</span>
+                    <span className="text-ink-700 dark:text-ink-300 truncate">{ev.detail}</span>
                     <span className="text-rose-500 whitespace-nowrap shrink-0">t={ev.t.toFixed(1)}s</span>
                   </div>
                 ))}
@@ -652,17 +653,17 @@ export const TerrainObstaclePanel: React.FC<TerrainObstaclePanelProps> = ({
           )}
 
           {/* ArduPilot & PX4 Terrain/Avoidance Parameter Export */}
-          <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 space-y-2">
+          <div className="p-3 rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900/60 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-1 p-0.5 rounded bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px]">
+              <div className="inline-flex items-center gap-1 p-0.5 rounded bg-ink-100 dark:bg-ink-950 border border-ink-200 dark:border-ink-800 text-[12px]">
                 <button
                   type="button"
                   data-testid="aeroverify-terrain-export-ardupilot"
                   onClick={() => setExportFormat('ardupilot')}
                   className={`px-2 py-1 rounded font-mono cursor-pointer ${
                     exportFormat === 'ardupilot'
-                      ? 'bg-cyan-600 text-white font-semibold'
-                      : 'text-slate-600 dark:text-slate-400'
+                      ? 'bg-brand-600 text-white font-semibold'
+                      : 'text-ink-600 dark:text-ink-400'
                   }`}
                 >
                   ArduPilot (TERRAIN_*)
@@ -673,8 +674,8 @@ export const TerrainObstaclePanel: React.FC<TerrainObstaclePanelProps> = ({
                   onClick={() => setExportFormat('px4')}
                   className={`px-2 py-1 rounded font-mono cursor-pointer ${
                     exportFormat === 'px4'
-                      ? 'bg-cyan-600 text-white font-semibold'
-                      : 'text-slate-600 dark:text-slate-400'
+                      ? 'bg-brand-600 text-white font-semibold'
+                      : 'text-ink-600 dark:text-ink-400'
                   }`}
                 >
                   PX4 (MPC_ALT_MODE)
@@ -685,25 +686,25 @@ export const TerrainObstaclePanel: React.FC<TerrainObstaclePanelProps> = ({
                 <button
                   type="button"
                   onClick={handleCopyParams}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 text-[11px] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded border border-ink-200 dark:border-ink-700 text-[12px] text-ink-700 dark:text-ink-200 hover:bg-ink-100 dark:hover:bg-ink-800 cursor-pointer"
                 >
                   {copied ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
-                  <span>{copied ? 'Kopyalandı' : 'Kopyala'}</span>
+                  <span>{copied ? t('Copied') : t('Copy')}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleDownloadParams}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded border border-cyan-300 dark:border-cyan-800 bg-cyan-50 dark:bg-cyan-950/40 text-[11px] text-cyan-800 dark:text-cyan-200 hover:bg-cyan-100 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded border border-brand-300 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/40 text-[12px] text-brand-800 dark:text-brand-200 hover:bg-brand-100 cursor-pointer"
                 >
                   <Download className="w-3 h-3" />
-                  <span>.{exportFormat === 'ardupilot' ? 'param' : 'params'} İndir</span>
+                  <span>.{exportFormat === 'ardupilot' ? 'param' : 'params'} {t('Download')}</span>
                 </button>
               </div>
             </div>
 
             <pre
               data-testid="aeroverify-terrain-params-preview"
-              className="p-2.5 rounded bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-[10.5px] leading-relaxed text-slate-800 dark:text-slate-200 overflow-x-auto max-h-40"
+              className="p-2.5 rounded bg-ink-50 dark:bg-ink-950 border border-ink-200 dark:border-ink-800 font-mono text-[11.5px] leading-relaxed text-ink-800 dark:text-ink-200 overflow-x-auto max-h-40"
             >
               {activeParamsText}
             </pre>

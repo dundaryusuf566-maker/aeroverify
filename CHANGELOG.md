@@ -1,5 +1,25 @@
 # Değişiklik Günlüğü
 
+## 1.15.0: Yeni tasarım ve İngilizce/Türkçe arayüz
+
+### Arayüz iki dilli
+- Arayüz artık **İngilizce** açılıyor; sağ üstteki **EN / TR** düğmesiyle Türkçeye geçiliyor. Seçim tarayıcıda hatırlanıyor.
+- Tüm sekmelerdeki metinler (sonuçlar, 3B oynatıcı, görev planlayıcı, gerçek otopilot, parametre dışa aktarma, ajan ve araçlar, MCP konsolu) iki dilde. Yüzdeler dile göre yazılıyor (`45%` / `%45`).
+- Altyapı: `ui/i18n.tsx` (İngilizce metin anahtar, eksik çeviri İngilizceye düşer) ve `ui/locales/tr.ts` (yaklaşık 900 çeviri).
+- Henüz Türkçe kalanlar: sunucunun ürettiği metinler (karar özetleri, çekirdek ve ajan açıklamaları, MCP araç açıklamaları). Bunlar bir sonraki adımda İngilizceye taşınacak.
+
+### Yeni görünüm
+- Varsayılan **açık tema**; koyu tema da yenilendi. Yeni renkler: hava sahası mavisi ana renk, hedefler için harita macentası, nötr tonlar.
+- Okunaklılık için tasarlanmış **Atkinson Hyperlegible** yazı tipi (çevrimdışı paketlenmiş). Küçük yazılar büyütüldü.
+- Sol panel üç adımlı kurulum oldu: **1 Araç → 2 Senaryo → 3 Koşullar**. Donanım ve sensör arızaları açılır bölümde.
+- İlk açılışta "Başlarken" rehberi. Sonuç sekmesinde tek satırlık karar şeridi ve üç önemli ölçüm.
+- Grafikler: eksen değerleri, ızgara, eşik çizgisi, açıklama (legend) ve fareyle değer okuma. Renkler renk körlüğü denetiminden geçti.
+- Dar ekran ve telefon: kurulum paneli çekmece olarak açılıyor, üstte durum çubuğu var.
+- Gelişmiş sekmeler "Advanced / Gelişmiş" başlığı altında toplandı.
+
+### Testler (144 → 149)
+- 5 dil testi: anahtar ve yer tutucu (`{n}`) tutarlılığı, Türkçe karşılıklar, eksik çevirinin İngilizceye düşmesi.
+
 ## 1.14.0: Tek adımda kurulum ve kurulumsuz taşınabilir paket
 
 ### Kullanıcılar için: taşınabilir paket

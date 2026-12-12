@@ -19,6 +19,7 @@ import {
   Users,
   Wifi,
   Wrench,
+  X,
 } from 'lucide-react';
 import {
   AIRFRAME_CATALOG,
@@ -51,6 +52,7 @@ import { SitlFidelityPanel } from './SitlFidelityPanel';
 import { ExternalSitlAndLogsPanel } from './ExternalSitlAndLogsPanel';
 import { FlightReplay3DPanel, SwarmReplay3DPanel, TerrainReplay3DPanel } from './Lazy3DPanels';
 import { FlightParamsAndDiffPanel } from './FlightParamsAndDiffPanel';
+import { useI18n, t as i18nT, pct } from './i18n';
 
 interface AeroVerifyViewProps {
   apiBase?: string;
@@ -76,6 +78,7 @@ interface AttitudeHudProps {
 }
 
 const AttitudeHud: React.FC<AttitudeHudProps> = ({ sample }) => {
+  const { t } = useI18n();
   const roll = sample?.roll ?? 0;
   const pitch = sample?.pitch ?? 0;
   const yaw = sample?.yaw ?? 0;
@@ -84,10 +87,10 @@ const AttitudeHud: React.FC<AttitudeHudProps> = ({ sample }) => {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-        <span className="font-medium text-slate-800 dark:text-slate-200">Yapay Ufuk & Tutum HUD</span>
+      <div className="flex items-center justify-between text-xs text-ink-500 dark:text-ink-400">
+        <span className="text-sm font-bold text-ink-950 dark:text-white">{t('Attitude and systems')}</span>
         <span className="font-mono tabular-nums">
-          {sample ? `${sample.mode} · t=${sample.t.toFixed(1)}s` : 'Beklemede'}
+          {sample ? `${sample.mode}, t = ${sample.t.toFixed(1)} s` : t('Waiting')}
         </span>
       </div>
 
@@ -96,8 +99,8 @@ const AttitudeHud: React.FC<AttitudeHudProps> = ({ sample }) => {
         <svg
           viewBox="0 0 220 220"
           role="img"
-          aria-label="Yapay ufuk tutum göstergesi"
-          className="w-full max-w-[176px] aspect-square mx-auto rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-950 shrink-0"
+          aria-label={t('Artificial horizon')}
+          className="w-full max-w-[176px] aspect-square mx-auto rounded-lg border border-ink-200 dark:border-ink-800 bg-ink-950 shrink-0"
         >
           <defs>
             <clipPath id="aero-horizon-clip">
@@ -115,11 +118,11 @@ const AttitudeHud: React.FC<AttitudeHudProps> = ({ sample }) => {
                 const w = Math.abs(deg) === 20 ? 34 : 22;
                 return (
                   <g key={deg}>
-                    <line x1={-w} y1={y} x2={w} y2={y} stroke="#E2E8F0" strokeOpacity="0.65" strokeWidth="1" />
+                    <line x1={-w} y1={y} x2={w} y2={y} stroke="#DDE2DB" strokeOpacity="0.65" strokeWidth="1" />
                     <text
                       x={w + 5}
                       y={y + 3}
-                      fill="#94A3B8"
+                      fill="#96A09A"
                       fontSize="8"
                       fontFamily="monospace"
                     >
@@ -136,14 +139,14 @@ const AttitudeHud: React.FC<AttitudeHudProps> = ({ sample }) => {
             <circle cx="110" cy="110" r="3" fill="none" stroke="#F59E0B" strokeWidth="2" />
 
             {/* Top roll arc & bank indicator */}
-            <path d="M 65 36 A 75 75 0 0 1 155 36" fill="none" stroke="#94A3B8" strokeOpacity="0.55" strokeWidth="1" />
+            <path d="M 65 36 A 75 75 0 0 1 155 36" fill="none" stroke="#96A09A" strokeOpacity="0.55" strokeWidth="1" />
             <polygon points="110,28 106,21 114,21" fill="#38BDF8" />
 
             {/* HUD Corner Readouts */}
-            <text x="16" y="24" fill="#E2E8F0" fontSize="9.5" fontFamily="monospace">
+            <text x="16" y="24" fill="#DDE2DB" fontSize="9.5" fontFamily="monospace">
               R {roll >= 0 ? '+' : ''}{roll.toFixed(1)}°
             </text>
-            <text x="150" y="24" fill="#E2E8F0" fontSize="9.5" fontFamily="monospace">
+            <text x="150" y="24" fill="#DDE2DB" fontSize="9.5" fontFamily="monospace">
               P {pitch >= 0 ? '+' : ''}{pitch.toFixed(1)}°
             </text>
             <text x="16" y="202" fill="#38BDF8" fontSize="9.5" fontFamily="monospace">
@@ -157,21 +160,21 @@ const AttitudeHud: React.FC<AttitudeHudProps> = ({ sample }) => {
 
         {/* Precision Telemetry Readouts & 4-Motor Mixer Bars */}
         <div className="min-w-0 space-y-2.5">
-          <div className="divide-y divide-slate-100 dark:divide-slate-800/70 text-xs">
+          <div className="divide-y divide-ink-100 dark:divide-ink-800/70 text-xs">
             <div className="flex items-center justify-between gap-2 py-1 first:pt-0">
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">Batarya</span>
-              <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                {(sample?.battV ?? 0).toFixed(2)}V · {(sample?.currA ?? 0).toFixed(1)}A
+              <span className="text-xs text-ink-500 dark:text-ink-400 truncate">{t('Battery')}</span>
+              <span className="font-mono tabular-nums font-semibold text-ink-900 dark:text-ink-100 whitespace-nowrap">
+                {(sample?.battV ?? 0).toFixed(2)} V, {(sample?.currA ?? 0).toFixed(1)} A
               </span>
             </div>
             <div className="flex items-center justify-between gap-2 py-1">
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">Rüzgar / Hız</span>
-              <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+              <span className="text-xs text-ink-500 dark:text-ink-400 truncate">{t('Wind / ground speed')}</span>
+              <span className="font-mono tabular-nums font-semibold text-ink-900 dark:text-ink-100 whitespace-nowrap">
                 {(sample?.wind ?? 0).toFixed(1)} / {(sample?.spd ?? 0).toFixed(1)} m/s
               </span>
             </div>
             <div className="flex items-center justify-between gap-2 py-1">
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">GPS</span>
+              <span className="text-xs text-ink-500 dark:text-ink-400 truncate">GPS</span>
               <span
                 className={`font-mono tabular-nums font-semibold whitespace-nowrap ${
                   (sample?.gps ?? 3) < 3
@@ -179,23 +182,23 @@ const AttitudeHud: React.FC<AttitudeHudProps> = ({ sample }) => {
                     : 'text-emerald-600 dark:text-emerald-400'
                 }`}
               >
-                {(sample?.gps ?? 3) < 3 ? '✖ NO FIX' : '● 3D FIX'} · {sample?.sats ?? 12}s
+                {(sample?.gps ?? 3) < 3 ? t('No fix') : t('3D fix')}, {t('{n} satellites', { n: sample?.sats ?? 12 })}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2 py-1">
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">EKF Sapma</span>
-              <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                {(sample?.drift ?? 0).toFixed(2)}m · var {(sample?.ekfVar ?? 0).toFixed(2)}
+              <span className="text-xs text-ink-500 dark:text-ink-400 truncate">{t('Position error')}</span>
+              <span className="font-mono tabular-nums font-semibold text-ink-900 dark:text-ink-100 whitespace-nowrap">
+                {(sample?.drift ?? 0).toFixed(2)} m, var {(sample?.ekfVar ?? 0).toFixed(2)}
               </span>
             </div>
           </div>
 
           {/* 4-Motor Normalized Output Bars */}
-          <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
-            <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 mb-1.5">
-              <span>Motor İtki (M1–M4)</span>
+          <div className="pt-2 border-t border-ink-200 dark:border-ink-800">
+            <div className="flex items-center justify-between text-[12px] text-ink-500 dark:text-ink-400 mb-1.5">
+              <span>{t('Motor output (M1–M4)')}</span>
               <span className="font-mono tabular-nums whitespace-nowrap">
-                Doyum {(sample?.sat ?? 0).toFixed(1)}%
+                {t('Saturation')} {(sample?.sat ?? 0).toFixed(1)}%
               </span>
             </div>
             <div className="grid grid-cols-4 gap-1.5">
@@ -204,15 +207,15 @@ const AttitudeHud: React.FC<AttitudeHudProps> = ({ sample }) => {
                 const high = pct >= 90;
                 return (
                   <div key={idx} className="space-y-0.5">
-                    <div className="h-10 rounded bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-end overflow-hidden p-0.5">
+                    <div className="h-10 rounded bg-ink-100 dark:bg-ink-900 border border-ink-200 dark:border-ink-800 flex items-end overflow-hidden p-0.5">
                       <div
                         className={`w-full rounded-xs transition-transform duration-100 ${
-                          high ? 'bg-rose-500' : 'bg-cyan-500'
+                          high ? 'bg-rose-500' : 'bg-brand-600 dark:bg-brand-400'
                         }`}
                         style={{ height: `${pct}%` }}
                       />
                     </div>
-                    <div className="text-center font-mono tabular-nums text-[10px] text-slate-500 dark:text-slate-400">
+                    <div className="text-center font-mono tabular-nums text-[12px] text-ink-500 dark:text-ink-400">
                       M{idx + 1} {pct.toFixed(0)}%
                     </div>
                   </div>
@@ -232,127 +235,123 @@ interface TrajectoryMapProps {
   activeSample: AeroTelemetrySample | null;
 }
 
+const ChartLegend: React.FC<{ items: Array<{ label: string; dashed?: boolean; color: string; marker?: boolean }> }> = ({ items }) => (
+  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-600 dark:text-ink-300">
+    {items.map((it) => (
+      <span key={it.label} className="inline-flex items-center gap-1.5">
+        {it.marker ? (
+          <svg width="12" height="12" aria-hidden="true">
+            <circle cx="6" cy="6" r="4" fill="none" style={{ stroke: it.color }} strokeWidth="2" />
+          </svg>
+        ) : (
+          <svg width="22" height="8" aria-hidden="true">
+            <line x1="1" y1="4" x2="21" y2="4" style={{ stroke: it.color }} strokeWidth="2" strokeDasharray={it.dashed ? '4 3' : undefined} strokeLinecap="round" />
+          </svg>
+        )}
+        {it.label}
+      </span>
+    ))}
+  </div>
+);
+
 const TrajectoryMap: React.FC<TrajectoryMapProps> = ({ baseline, converged, activeSample }) => {
+  const { t } = useI18n();
   const bounds = useMemo(() => computeTrajectoryBounds(baseline, converged), [baseline, converged]);
-  const width = 320;
-  const height = 220;
-  const pad = 22;
+  const width = 360;
+  const height = 240;
+  const padL = 34;
+  const padR = 12;
+  const padT = 12;
+  const padB = 26;
 
   const project = useCallback(
     (e: number, n: number) => {
-      const x = pad + ((e - bounds.minE) / Math.max(1e-6, bounds.maxE - bounds.minE)) * (width - pad * 2);
-      const y = height - pad - ((n - bounds.minN) / Math.max(1e-6, bounds.maxN - bounds.minN)) * (height - pad * 2);
+      const x = padL + ((e - bounds.minE) / Math.max(1e-6, bounds.maxE - bounds.minE)) * (width - padL - padR);
+      const y = height - padB - ((n - bounds.minN) / Math.max(1e-6, bounds.maxN - bounds.minN)) * (height - padT - padB);
       return { x, y };
     },
     [bounds]
   );
 
-  const baselineLine = useMemo(
-    () => baseline.map((s) => {
-      const p = project(s.e, s.n);
-      return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
-    }).join(' '),
-    [baseline, project]
+  const toPoints = useCallback(
+    (track: AeroTelemetrySample[]) =>
+      track
+        .map((s) => {
+          const p = project(s.e, s.n);
+          return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+        })
+        .join(' '),
+    [project]
   );
-
-  const convergedLine = useMemo(
-    () => converged.map((s) => {
-      const p = project(s.e, s.n);
-      return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
-    }).join(' '),
-    [converged, project]
-  );
+  const baselineLine = useMemo(() => toPoints(baseline), [baseline, toPoints]);
+  const convergedLine = useMemo(() => toPoints(converged), [converged, toPoints]);
 
   const origin = converged[0] ? project(converged[0].e, converged[0].n) : project(0, 0);
   const targetSample = baseline[0] ?? converged[0];
   const target = targetSample ? project(targetSample.te, targetSample.tn) : project(0, 30);
   const live = activeSample ? project(activeSample.e, activeSample.n) : origin;
+  const label = 'fill-ink-500 dark:fill-ink-400';
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-        <span className="font-medium text-slate-800 dark:text-slate-200 truncate">2B NED Yörünge</span>
-        <span className="font-mono tabular-nums text-[11px] whitespace-nowrap shrink-0">
-          <span className="text-rose-500">--- Taban</span>
-          <span className="mx-1.5">·</span>
-          <span className="text-cyan-600 dark:text-cyan-400">━ Final</span>
-        </span>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-sm font-bold text-ink-950 dark:text-white">{t('Flight path seen from above')}</h3>
+        <ChartLegend
+          items={[
+            { label: t('Before tuning'), dashed: true, color: 'var(--color-series-before)' },
+            { label: t('After tuning'), color: 'var(--color-series-after)' },
+            { label: t('Target'), color: 'var(--color-target-500)', marker: true },
+          ]}
+        />
       </div>
 
       <svg
         viewBox={`0 0 ${width} ${height}`}
         role="img"
-        aria-label="Kuzey-Doğu uçuş yörüngesi karşılaştırması"
-        className="w-full h-[220px] rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 cursor-crosshair"
+        aria-label={t('Flight path seen from above')}
+        className="w-full h-auto rounded-lg bg-ink-50 dark:bg-ink-950"
       >
-        {/* Subtle coordinate grid */}
-        {[0.25, 0.5, 0.75].map((f) => (
-          <g key={f}>
-            <line
-              x1={pad + f * (width - pad * 2)}
-              y1={pad}
-              x2={pad + f * (width - pad * 2)}
-              y2={height - pad}
-              stroke="currentColor"
-              className="text-slate-200 dark:text-slate-800"
-              strokeWidth="1"
-            />
-            <line
-              x1={pad}
-              y1={pad + f * (height - pad * 2)}
-              x2={width - pad}
-              y2={pad + f * (height - pad * 2)}
-              stroke="currentColor"
-              className="text-slate-200 dark:text-slate-800"
-              strokeWidth="1"
-            />
+        {[0, 0.25, 0.5, 0.75, 1].map((f) => (
+          <g key={f} className="text-ink-200 dark:text-ink-800">
+            <line x1={padL + f * (width - padL - padR)} y1={padT} x2={padL + f * (width - padL - padR)} y2={height - padB} stroke="currentColor" strokeWidth="1" />
+            <line x1={padL} y1={padT + f * (height - padT - padB)} x2={width - padR} y2={padT + f * (height - padT - padB)} stroke="currentColor" strokeWidth="1" />
           </g>
         ))}
 
-        {/* Baseline track (dashed) */}
         {baselineLine && (
-          <polyline
-            fill="none"
-            stroke="#F43F5E"
-            strokeWidth="1.75"
-            strokeDasharray="4 4"
-            strokeOpacity="0.8"
-            points={baselineLine}
-          />
+          <polyline fill="none" style={{ stroke: 'var(--color-series-before)' }} strokeWidth="2" strokeDasharray="5 4" strokeLinejoin="round" points={baselineLine} />
         )}
-
-        {/* Converged track (solid cyan) */}
         {convergedLine && (
-          <polyline
-            fill="none"
-            stroke="#06B6D4"
-            strokeWidth="2.2"
-            points={convergedLine}
-          />
+          <polyline fill="none" style={{ stroke: 'var(--color-series-after)' }} strokeWidth="2.5" strokeLinejoin="round" points={convergedLine} />
         )}
 
-        {/* Home marker */}
-        <circle cx={origin.x} cy={origin.y} r="4" fill="#64748B" />
-        <text x={origin.x + 6} y={origin.y + 3} fontSize="9" fontFamily="monospace" fill="#64748B">
-          HOME
+        <circle cx={origin.x} cy={origin.y} r="4.5" className="fill-ink-700 dark:fill-ink-300" />
+        <text x={origin.x + 8} y={origin.y + 4} fontSize="11" className="fill-ink-700 dark:fill-ink-300" fontWeight="700">
+          {t('Start')}
         </text>
 
-        {/* Target Waypoint reticle */}
-        <g transform={`translate(${target.x} ${target.y})`}>
-          <circle cx="0" cy="0" r="6" fill="none" stroke="#F59E0B" strokeWidth="1.4" />
-          <line x1="-9" y1="0" x2="9" y2="0" stroke="#F59E0B" strokeWidth="1" />
-          <line x1="0" y1="-9" x2="0" y2="9" stroke="#F59E0B" strokeWidth="1" />
+        <g transform={`translate(${target.x} ${target.y})`} style={{ stroke: 'var(--color-target-500)' }}>
+          <circle cx="0" cy="0" r="7" fill="none" strokeWidth="2" />
+          <line x1="-11" y1="0" x2="11" y2="0" strokeWidth="1.5" />
+          <line x1="0" y1="-11" x2="0" y2="11" strokeWidth="1.5" />
         </g>
 
-        {/* Live vehicle marker */}
-        <circle cx={live.x} cy={live.y} r="5" fill="#06B6D4" stroke="#FFFFFF" strokeWidth="1.5" />
+        <circle cx={live.x} cy={live.y} r="6" style={{ fill: 'var(--color-series-after)' }} className="stroke-white dark:stroke-ink-950" strokeWidth="2" />
 
-        {/* Axis labels */}
-        <text x="10" y="14" fontSize="9" fontFamily="monospace" fill="#64748B">
-          N (m) [{bounds.minN.toFixed(0)}..{bounds.maxN.toFixed(0)}]
+        <text x={padL} y={height - 8} fontSize="11" className={label}>
+          {t('East')} {bounds.minE.toFixed(0)} m
         </text>
-        <text x={width - 115} y={height - 6} fontSize="9" fontFamily="monospace" fill="#64748B">
-          E (m) [{bounds.minE.toFixed(0)}..{bounds.maxE.toFixed(0)}]
+        <text x={width - padR} y={height - 8} fontSize="12.5" textAnchor="end" className={label}>
+          {bounds.maxE.toFixed(0)} m
+        </text>
+        <text x="4" y={padT + 10} fontSize="11" className={label}>
+          {bounds.maxN.toFixed(0)}
+        </text>
+        <text x="4" y={height - padB} fontSize="11" className={label}>
+          {bounds.minN.toFixed(0)}
+        </text>
+        <text x="4" y={(padT + height - padB) / 2 + 4} fontSize="11" className={label}>
+          {t('N')}
         </text>
       </svg>
     </div>
@@ -368,8 +367,32 @@ interface DualCurveChartProps {
   thresholdLabel?: string;
   cursorT?: number;
   summaryText: string;
+  decimals?: number;
 }
 
+function niceTicks(min: number, max: number, count = 4): number[] {
+  const span = Math.max(1e-9, max - min);
+  const raw = span / count;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => span / s <= count) ?? raw;
+  const out: number[] = [];
+  for (let v = Math.ceil(min / step) * step; v <= max + 1e-9; v += step) out.push(Number(v.toFixed(10)));
+  return out;
+}
+
+function nearestIndex(points: Array<{ x: number }>, x: number): number {
+  let lo = 0;
+  let hi = points.length - 1;
+  if (hi < 0) return -1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (points[mid].x < x) lo = mid;
+    else hi = mid;
+  }
+  return Math.abs(points[lo].x - x) <= Math.abs(points[hi].x - x) ? lo : hi;
+}
+
+/** Before/after time series with gridlines, a labelled limit line and a hover read-out. */
 const DualCurveChart: React.FC<DualCurveChartProps> = ({
   title,
   unit,
@@ -379,10 +402,16 @@ const DualCurveChart: React.FC<DualCurveChartProps> = ({
   thresholdLabel,
   cursorT,
   summaryText,
+  decimals = 2,
 }) => {
-  const width = 340;
-  const height = 132;
-  const pad = 16;
+  const { t } = useI18n();
+  const width = 320;
+  const height = 180;
+  const padL = 40;
+  const padR = 12;
+  const padT = 10;
+  const padB = 24;
+  const [hoverX, setHoverX] = useState<number | null>(null);
 
   const { xMin, xMax, yMin, yMax } = useMemo(() => {
     const all = [...baseline, ...converged];
@@ -397,82 +426,427 @@ const DualCurveChart: React.FC<DualCurveChartProps> = ({
       if (p.y < minY) minY = p.y;
       if (p.y > maxY) maxY = p.y;
     }
-    const padY = Math.max(0.5, (maxY - minY) * 0.14);
+    const padY = Math.max(0.5, (maxY - minY) * 0.12);
     return { xMin: minX, xMax: Math.max(minX + 1, maxX), yMin: minY - padY, yMax: maxY + padY };
   }, [baseline, converged, thresholdY]);
 
-  const basePoly = useMemo(
-    () => buildSvgPolyline(baseline, xMin, xMax, yMin, yMax, width, height, pad),
-    [baseline, xMin, xMax, yMin, yMax]
-  );
-  const convPoly = useMemo(
-    () => buildSvgPolyline(converged, xMin, xMax, yMin, yMax, width, height, pad),
-    [converged, xMin, xMax, yMin, yMax]
-  );
+  const sx = (x: number) => padL + ((x - xMin) / Math.max(1e-6, xMax - xMin)) * (width - padL - padR);
+  const sy = (y: number) => height - padB - ((y - yMin) / Math.max(1e-6, yMax - yMin)) * (height - padT - padB);
+  const line = (pts: Array<{ x: number; y: number }>) => pts.map((p) => `${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join(' ');
+  const basePoly = useMemo(() => line(baseline), [baseline, xMin, xMax, yMin, yMax]); // eslint-disable-line react-hooks/exhaustive-deps
+  const convPoly = useMemo(() => line(converged), [converged, xMin, xMax, yMin, yMax]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const threshPy =
-    thresholdY !== undefined
-      ? height - pad - ((thresholdY - yMin) / Math.max(1e-6, yMax - yMin)) * (height - pad * 2)
-      : null;
-  const cursorPx =
-    cursorT !== undefined
-      ? pad + ((cursorT - xMin) / Math.max(1e-6, xMax - xMin)) * (width - pad * 2)
-      : null;
+  const yTicks = niceTicks(yMin, yMax, 4);
+  const xTicks = niceTicks(xMin, xMax, 4);
+  const hover = hoverX !== null ? xMin + ((hoverX - padL) / (width - padL - padR)) * (xMax - xMin) : null;
+  const hb = hover !== null ? baseline[nearestIndex(baseline, hover)] : undefined;
+  const hc = hover !== null ? converged[nearestIndex(converged, hover)] : undefined;
+  const label = 'fill-ink-500 dark:fill-ink-400';
 
   return (
-    <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 space-y-2">
+    <div className="p-4 rounded-xl border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 space-y-2">
       <div className="flex items-baseline justify-between gap-2">
-        <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">{title}</h4>
-        <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
-          {summaryText}
-        </span>
+        <h4 className="text-sm font-bold text-ink-950 dark:text-white truncate">{title}</h4>
+        <span className="text-xs tabular-nums text-ink-600 dark:text-ink-300 shrink-0">{summaryText}</span>
       </div>
-
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        role="img"
-        aria-label={title}
-        className="w-full h-[132px] rounded bg-slate-50 dark:bg-slate-950/90 border border-slate-100 dark:border-slate-800/80"
-      >
-        {/* Horizontal axis lines */}
-        <line x1={pad} y1={pad} x2={width - pad} y2={pad} stroke="currentColor" className="text-slate-200 dark:text-slate-800" />
-        <line x1={pad} y1={height - pad} x2={width - pad} y2={height - pad} stroke="currentColor" className="text-slate-200 dark:text-slate-800" />
-
-        {threshPy !== null && (
-          <g>
-            <line
-              x1={pad}
-              y1={threshPy}
-              x2={width - pad}
-              y2={threshPy}
-              stroke="#F59E0B"
-              strokeDasharray="3 3"
-              strokeWidth="1.2"
-            />
-            {thresholdLabel && (
-              <text x={width - pad - 72} y={Math.max(12, threshPy - 4)} fontSize="8.5" fontFamily="monospace" fill="#D97706">
-                {thresholdLabel}
+      <ChartLegend
+        items={[
+          { label: t('Before tuning'), dashed: true, color: 'var(--color-series-before)' },
+          { label: t('After tuning'), color: 'var(--color-series-after)' },
+        ]}
+      />
+      <div className="relative">
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          role="img"
+          aria-label={title}
+          className="w-full h-auto"
+          onMouseMove={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            const x = ((e.clientX - r.left) / r.width) * width;
+            setHoverX(x >= padL && x <= width - padR ? x : null);
+          }}
+          onMouseLeave={() => setHoverX(null)}
+        >
+          {yTicks.map((v) => (
+            <g key={`y${v}`}>
+              <line x1={padL} y1={sy(v)} x2={width - padR} y2={sy(v)} stroke="currentColor" className="text-ink-200 dark:text-ink-800" strokeWidth="1" />
+              <text x={padL - 6} y={sy(v) + 4} fontSize="12.5" textAnchor="end" className={label}>
+                {v.toFixed(Math.abs(yMax - yMin) < 5 ? 1 : 0)}
               </text>
+            </g>
+          ))}
+          {xTicks.map((v) => (
+            <text key={`x${v}`} x={sx(v)} y={height - 6} fontSize="12.5" textAnchor="middle" className={label}>
+              {v.toFixed(0)} s
+            </text>
+          ))}
+          <text x={padL - 6} y={padT + 1} fontSize="12" textAnchor="end" className={label}>
+            {unit}
+          </text>
+
+          {thresholdY !== undefined && (
+            <g>
+              <line x1={padL} y1={sy(thresholdY)} x2={width - padR} y2={sy(thresholdY)} stroke="currentColor" className="text-ink-700 dark:text-ink-300" strokeDasharray="2 3" strokeWidth="1.5" />
+              {thresholdLabel && (
+                <text x={width - padR} y={sy(thresholdY) - 5} fontSize="12.5" textAnchor="end" fontWeight="700" className="fill-ink-700 dark:fill-ink-300">
+                  {thresholdLabel}
+                </text>
+              )}
+            </g>
+          )}
+
+          {basePoly && <polyline fill="none" style={{ stroke: 'var(--color-series-before)' }} strokeWidth="2" strokeDasharray="5 4" strokeLinejoin="round" points={basePoly} />}
+          {convPoly && <polyline fill="none" style={{ stroke: 'var(--color-series-after)' }} strokeWidth="2" strokeLinejoin="round" points={convPoly} />}
+
+          {cursorT !== undefined && hoverX === null && (
+            <line x1={sx(cursorT)} y1={padT} x2={sx(cursorT)} y2={height - padB} stroke="currentColor" className="text-ink-400" strokeWidth="1" />
+          )}
+          {hoverX !== null && (
+            <g>
+              <line x1={hoverX} y1={padT} x2={hoverX} y2={height - padB} stroke="currentColor" className="text-ink-500" strokeWidth="1" />
+              {hb && <circle cx={sx(hb.x)} cy={sy(hb.y)} r="4" style={{ fill: 'var(--color-series-before)' }} className="stroke-white dark:stroke-ink-900" strokeWidth="2" />}
+              {hc && <circle cx={sx(hc.x)} cy={sy(hc.y)} r="4" style={{ fill: 'var(--color-series-after)' }} className="stroke-white dark:stroke-ink-900" strokeWidth="2" />}
+            </g>
+          )}
+        </svg>
+        {hoverX !== null && (hb || hc) && (
+          <div
+            role="status"
+            className="pointer-events-none absolute top-1 px-2.5 py-1.5 rounded-md border border-ink-200 dark:border-ink-700 bg-white/95 dark:bg-ink-950/95 text-xs tabular-nums shadow-sm"
+            style={hoverX > width / 2 ? { right: `${((width - hoverX) / width) * 100 + 2}%` } : { left: `${(hoverX / width) * 100 + 2}%` }}
+          >
+            <div className="font-semibold text-ink-900 dark:text-ink-100">t = {(hc ?? hb)!.x.toFixed(1)} s</div>
+            {hb && (
+              <div className="text-ink-600 dark:text-ink-300">
+                {t('Before')}: {hb.y.toFixed(decimals)} {unit}
+              </div>
             )}
-          </g>
+            {hc && (
+              <div className="text-ink-600 dark:text-ink-300">
+                {t('After')}: {hc.y.toFixed(decimals)} {unit}
+              </div>
+            )}
+          </div>
         )}
+      </div>
+    </div>
+  );
+};
 
-        {basePoly && (
-          <polyline fill="none" stroke="#F43F5E" strokeWidth="1.5" strokeDasharray="4 3" strokeOpacity="0.75" points={basePoly} />
+// ---------------------------------------------------------------------------
+// Shell building blocks (setup steps, readiness, tabs)
+// ---------------------------------------------------------------------------
+
+/** English titles/summaries for the built-in scenarios (the server catalogue is Turkish). */
+const SCENARIO_TEXT_EN: Record<string, { title: string; summary: string }> = {
+  pid_oscillation_step: {
+    title: 'Aggressive PID oscillation & step response',
+    summary: 'A 16° roll step with an over-tuned angle loop and weak D damping: does the attitude controller oscillate?',
+  },
+  wind_energy_crisis: {
+    title: 'Strong headwind & battery voltage sag',
+    summary: 'Climbing into a 58 km/h gust with a 60% battery and a 0.25 kg payload: will the energy last?',
+  },
+  gps_denied_urban: {
+    title: 'GPS loss in an urban canyon',
+    summary: '11 seconds without any satellites plus accelerometer bias: can the vehicle stay inside its corridor?',
+  },
+  actuator_sensor_fault: {
+    title: 'Weak motor, barometer drift & compass interference',
+    summary: 'Motor M2 loses 22% thrust, the barometer drifts +0.34 m/s, the compass is off by 28° and the wind shears.',
+  },
+  mission_geofence_rtl: {
+    title: 'Waypoint mission, geofence & no-fly zone',
+    summary: 'A 4-waypoint survey inside a 46 m geofence and a 26 m ceiling, with a no-fly zone sitting on the route.',
+  },
+  nominal_hover: {
+    title: 'Nominal flight (reference)',
+    summary: 'A light-wind waypoint flight with ECO_RTL and optical-flow fallbacks enabled: the baseline everything else is compared with.',
+  },
+};
+
+const FALLBACK_SCENARIOS: AeroScenarioDescriptor[] = [
+  { id: 'wind_energy_crisis', name: 'Strong headwind & battery voltage sag', category: 'WIND_ENERGY', difficulty: 'Kritik', summary: '', faultSummary: '', passCriteria: [] },
+  { id: 'pid_oscillation_step', name: 'Aggressive PID oscillation & step response', category: 'PID', difficulty: 'Kritik', summary: '', faultSummary: '', passCriteria: [] },
+  { id: 'gps_denied_urban', name: 'GPS loss in an urban canyon', category: 'GPS_EKF', difficulty: 'Kritik', summary: '', faultSummary: '', passCriteria: [] },
+  { id: 'actuator_sensor_fault', name: 'Weak motor, barometer drift & compass interference', category: 'ACTUATOR_SENSOR', difficulty: 'Kritik', summary: '', faultSummary: '', passCriteria: [] },
+  { id: 'mission_geofence_rtl', name: 'Waypoint mission, geofence & no-fly zone', category: 'MISSION_GEOFENCE', difficulty: 'Kritik', summary: '', faultSummary: '', passCriteria: [] },
+  { id: 'nominal_hover', name: 'Nominal flight (reference)', category: 'NOMINAL', difficulty: 'Düşük', summary: '', faultSummary: '', passCriteria: [] },
+];
+
+const TAB_GROUPS: ReadonlyArray<{
+  id: string;
+  label: string | null;
+  tabs: ReadonlyArray<{ id: ConsoleTab; label: string; icon: typeof Activity }>;
+}> = [
+  {
+    id: 'main',
+    label: null,
+    tabs: [
+      { id: 'telemetry', label: 'Results', icon: Activity },
+      { id: 'replay3d', label: '3D replay', icon: Box },
+      { id: 'mission', label: 'Mission planner', icon: Compass },
+    ],
+  },
+  {
+    id: 'advanced',
+    label: 'Advanced',
+    tabs: [
+      { id: 'mavlink', label: 'Real autopilot', icon: Radio },
+      { id: 'params', label: 'Parameter export', icon: Wrench },
+      { id: 'agent', label: 'Agent & tools', icon: Bot },
+      { id: 'mcp', label: 'MCP console', icon: Terminal },
+    ],
+  },
+];
+
+interface SliderSpec {
+  key: keyof FaultOverrides;
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  fallback: number;
+  format: (v: number) => string;
+}
+
+const CONDITION_SLIDERS: SliderSpec[] = [
+  { key: 'windNorthMps', label: 'Headwind (north)', min: -16, max: 6, step: 0.5, fallback: 0, format: (v) => `${v.toFixed(1)} m/s` },
+  { key: 'gustNorthMps', label: 'Wind gust', min: -10, max: 0, step: 0.5, fallback: 0, format: (v) => `${v.toFixed(1)} m/s` },
+  { key: 'initialSocPct', label: 'Battery at take-off', min: 30, max: 98, step: 2, fallback: 90, format: (v) => `${v}%` },
+  { key: 'gpsDropoutDurationS', label: 'GPS outage', min: 0, max: 18, step: 1, fallback: 0, format: (v) => `${v} s` },
+  { key: 'stepRollDeg', label: 'Roll step command', min: 0, max: 25, step: 1, fallback: 0, format: (v) => `${v}°` },
+  { key: 'maxIterations', label: 'Max tuning iterations', min: 1, max: 6, step: 1, fallback: 5, format: (v) => `${v}` },
+];
+
+const FAULT_SLIDERS: SliderSpec[] = [
+  { key: 'motorEfficiencyPct', label: 'Motor M2 efficiency', min: 60, max: 100, step: 2, fallback: 100, format: (v) => `${v}%` },
+  { key: 'baroDriftMps', label: 'Barometer drift', min: -0.6, max: 0.6, step: 0.02, fallback: 0, format: (v) => `${v.toFixed(2)} m/s` },
+  { key: 'compassBiasDeg', label: 'Compass error (EMI)', min: -45, max: 45, step: 1, fallback: 0, format: (v) => `${v}°` },
+  { key: 'windShearMpsPer10m', label: 'Wind shear per 10 m', min: 0, max: 4, step: 0.2, fallback: 0, format: (v) => `${v.toFixed(1)} m/s` },
+];
+
+const ConditionSlider: React.FC<{
+  spec: SliderSpec;
+  overrides: FaultOverrides;
+  setOverrides: React.Dispatch<React.SetStateAction<FaultOverrides>>;
+}> = ({ spec, overrides, setOverrides }) => {
+  const { t } = useI18n();
+  const raw = overrides[spec.key];
+  const value = typeof raw === 'number' ? raw : spec.fallback;
+  return (
+    <label className="block space-y-1">
+      <div className="flex justify-between gap-2 text-xs">
+        <span className="text-ink-600 dark:text-ink-300">{t(spec.label)}</span>
+        <span className="tabular-nums font-semibold text-ink-900 dark:text-ink-100">{spec.format(value)}</span>
+      </div>
+      <input
+        type="range"
+        min={spec.min}
+        max={spec.max}
+        step={spec.step}
+        value={value}
+        onChange={(e) => setOverrides((o) => ({ ...o, [spec.key]: Number(e.target.value) }))}
+        className="w-full accent-brand-600"
+      />
+    </label>
+  );
+};
+
+const SetupStepTitle: React.FC<{ index: number; title: string; hint: string }> = ({ index, title, hint }) => (
+  <div className="flex items-start gap-2.5">
+    <span
+      aria-hidden="true"
+      className="mt-0.5 w-6 h-6 rounded-full bg-ink-900 text-white dark:bg-ink-100 dark:text-ink-900 text-xs font-bold inline-flex items-center justify-center shrink-0"
+    >
+      {index}
+    </span>
+    <div className="leading-tight">
+      <h2 className="text-sm font-bold text-ink-950 dark:text-white">{title}</h2>
+      <p className="text-xs text-ink-500 dark:text-ink-400">{hint}</p>
+    </div>
+  </div>
+);
+
+const ReadinessIndicator: React.FC<{ status: AeroStatusPayload | null; compact?: boolean }> = ({ status, compact = false }) => {
+  const { t } = useI18n();
+  if (!status) {
+    return <span className="text-xs text-ink-500 dark:text-ink-400 truncate">{t('Checking the simulation engine…')}</span>;
+  }
+  if (!status.ok) {
+    return (
+      <span role="alert" title={(status.hints ?? []).join('\n')} className="text-xs text-rose-700 dark:text-rose-300 truncate">
+        {t('Setup incomplete:')} {status.hints?.[0] ?? t('the C++ kernel or the Python agent is not ready.')}
+      </span>
+    );
+  }
+  const py = status.stack.pythonAgent.interpreter?.match(/\((\d+\.\d+)/)?.[1];
+  const details = t('C++ simulation kernel (400 Hz), Python agent {py}, {n} MCP tools', {
+    py: py ?? '3',
+    n: status.stack.mcpControlPlane.toolsCount,
+  });
+  return (
+    <span title={details} className="inline-flex items-center gap-1.5 text-xs text-ink-600 dark:text-ink-300 min-w-0">
+      <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
+      <span className="truncate">
+        <span className="font-semibold text-ink-900 dark:text-ink-100">{t('Ready')}</span>
+        {!compact && <span className="hidden md:inline ml-2 text-ink-500 dark:text-ink-400">{details}</span>}
+      </span>
+    </span>
+  );
+};
+
+const ONBOARDING_KEY = 'aeroverify.gettingStartedDismissed';
+
+const GettingStarted: React.FC<{ onOpenTab: (tab: ConsoleTab) => void; onDismiss: () => void }> = ({ onOpenTab, onDismiss }) => {
+  const { t } = useI18n();
+  const steps = [
+    { title: t('Pick your vehicle'), text: t('Quad, hexa, fixed-wing or VTOL, each with its own mass, thrust and drag.') },
+    { title: t('Pick what goes wrong'), text: t('Wind and a weak battery, GPS loss, a failing motor, a no-fly zone on the route…') },
+    {
+      title: t('Run verification'),
+      text: t('AeroVerify flies the scenario in simulation, finds the cause of every failure and tunes the parameters until the flight passes.'),
+    },
+  ];
+  const next: Array<{ tab: ConsoleTab; label: string }> = [
+    { tab: 'mavlink', label: t('Test the result on real ArduPilot') },
+    { tab: 'params', label: t('Export the tuned .param file') },
+    { tab: 'mission', label: t('Plan a waypoint mission') },
+  ];
+  return (
+    <section aria-labelledby="getting-started-title" className="rounded-xl border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 p-5 sm:p-6">
+      <div className="flex items-start justify-between gap-4">
+        <div className="max-w-2xl">
+          <h2 id="getting-started-title" className="text-lg font-bold text-ink-950 dark:text-white">
+            {t('Verify a flight in three steps')}
+          </h2>
+          <p className="mt-1 text-sm text-ink-600 dark:text-ink-300">
+            {t('Set it up on the left, then press Run verification. A first result is already shown below.')}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onDismiss}
+          className="shrink-0 px-3 py-1.5 rounded-md text-xs font-semibold text-ink-600 hover:bg-ink-100 dark:text-ink-300 dark:hover:bg-ink-800 cursor-pointer"
+        >
+          {t('Got it')}
+        </button>
+      </div>
+      <ol className="mt-5 grid gap-4 md:grid-cols-3">
+        {steps.map((s, i) => (
+          <li key={s.title} className="flex gap-3">
+            <span
+              aria-hidden="true"
+              className="w-7 h-7 rounded-full border-2 border-brand-600 text-brand-700 dark:border-brand-400 dark:text-brand-300 text-sm font-bold inline-flex items-center justify-center shrink-0"
+            >
+              {i + 1}
+            </span>
+            <div>
+              <div className="text-sm font-bold text-ink-950 dark:text-white">{s.title}</div>
+              <p className="mt-0.5 text-sm leading-relaxed text-ink-600 dark:text-ink-300">{s.text}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-5 pt-4 border-t border-ink-200 dark:border-ink-800 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+        <span className="text-ink-500 dark:text-ink-400">{t('After that:')}</span>
+        {next.map((n) => (
+          <button
+            key={n.tab}
+            type="button"
+            onClick={() => onOpenTab(n.tab)}
+            className="font-semibold text-brand-700 hover:underline dark:text-brand-300 cursor-pointer"
+          >
+            {n.label}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+};
+
+const VERDICT_STYLE: Record<string, { edge: string; text: string; label: string }> = {
+  PASS: { edge: 'bg-emerald-600', text: 'text-emerald-700 dark:text-emerald-400', label: 'Passed' },
+  WARN: { edge: 'bg-amber-500', text: 'text-amber-700 dark:text-amber-400', label: 'Passed with warnings' },
+  FAIL: { edge: 'bg-rose-600', text: 'text-rose-700 dark:text-rose-400', label: 'Failed' },
+};
+
+/** The result as a flight-progress strip: verdict edge, outcome, how it got there. */
+const VerdictStrip: React.FC<{
+  report: AeroClosedLoopReport;
+  scenarioName: string;
+  airframeLabel: string;
+  onExport: () => void;
+}> = ({ report, scenarioName, airframeLabel, onExport }) => {
+  const { t } = useI18n();
+  const fin = VERDICT_STYLE[report.finalVerdict] ?? VERDICT_STYLE.FAIL;
+  const init = VERDICT_STYLE[report.initialVerdict] ?? VERDICT_STYLE.FAIL;
+  const tuned = report.totalIterations > 1 || report.initialVerdict !== report.finalVerdict;
+  return (
+    <section
+      aria-label={t('Verification result')}
+      className="relative overflow-hidden rounded-xl border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 pl-5"
+    >
+      <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-2 ${fin.edge}`} />
+      <div className="flex flex-wrap items-center gap-x-8 gap-y-4 p-5">
+        <div className="min-w-[11rem]">
+          <div className={`text-3xl font-bold tracking-tight ${fin.text}`}>{t(fin.label)}</div>
+          <div className="mt-0.5 text-sm text-ink-600 dark:text-ink-300 tabular-nums">
+            {t('Safety score')} <span className="font-bold text-ink-950 dark:text-white">{report.finalScore}</span> / 100
+          </div>
+        </div>
+        <div className="flex-1 min-w-[16rem] space-y-1">
+          <div className="text-sm font-semibold text-ink-950 dark:text-white">{scenarioName}</div>
+          <div className="text-sm text-ink-600 dark:text-ink-300">
+            {tuned
+              ? t('Started as “{from}” ({score}/100) and was tuned in {n} iterations.', {
+                  from: t(init.label),
+                  score: report.initialScore,
+                  n: report.totalIterations,
+                })
+              : t('Passed on the first run, no tuning needed.')}
+          </div>
+          <div className="text-xs text-ink-500 dark:text-ink-400">
+            {airframeLabel}, {t('MAVLink integrity {pct}%', { pct: report.mavlinkAudit.integrityPct.toFixed(0) })}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onExport}
+          className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-sm font-semibold border border-ink-300 dark:border-ink-600 text-ink-900 dark:text-ink-100 hover:bg-ink-100 dark:hover:bg-ink-800 cursor-pointer"
+        >
+          <Download className="w-4 h-4" />
+          <span>{t('Export parameters')}</span>
+        </button>
+      </div>
+    </section>
+  );
+};
+
+const MetricTile: React.FC<{
+  label: string;
+  value: string;
+  unit: string;
+  before: string;
+  delta: { text: string; improved: boolean; neutral: boolean } | null;
+}> = ({ label, value, unit, before, delta }) => {
+  const { t } = useI18n();
+  return (
+    <div className="px-4 py-3.5 rounded-xl border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900">
+      <div className="text-xs text-ink-500 dark:text-ink-400">{label}</div>
+      <div className="mt-1 flex items-baseline gap-1">
+        <span className="text-2xl font-bold tabular-nums text-ink-950 dark:text-white">{value}</span>
+        <span className="text-sm text-ink-500 dark:text-ink-400">{unit}</span>
+      </div>
+      <div className="mt-1 text-xs text-ink-500 dark:text-ink-400 tabular-nums">
+        {t('Before tuning: {value}', { value: before })}
+        {delta && !delta.neutral && (
+          <span className={`ml-1.5 font-semibold ${delta.improved ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
+            ({delta.text})
+          </span>
         )}
-        {convPoly && <polyline fill="none" stroke="#06B6D4" strokeWidth="2" points={convPoly} />}
-
-        {cursorPx !== null && (
-          <line x1={cursorPx} y1={pad} x2={cursorPx} y2={height - pad} stroke="#94A3B8" strokeWidth="1" strokeDasharray="2 2" />
-        )}
-
-        <text x="6" y="12" fontSize="8.5" fontFamily="monospace" fill="#64748B">
-          {yMax.toFixed(1)}{unit}
-        </text>
-        <text x="6" y={height - 4} fontSize="8.5" fontFamily="monospace" fill="#64748B">
-          {yMin.toFixed(1)}{unit}
-        </text>
-      </svg>
+      </div>
     </div>
   );
 };
@@ -492,6 +866,31 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
     airframeType: 'quadcopter_x',
   });
   const [activeTab, setActiveTab] = useState<ConsoleTab>('telemetry');
+  const { t, lang } = useI18n();
+  const [setupOpen, setSetupOpen] = useState<boolean>(false);
+  const [showGettingStarted, setShowGettingStarted] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(ONBOARDING_KEY) !== '1';
+    } catch {
+      return true;
+    }
+  });
+  const dismissGettingStarted = useCallback(() => {
+    setShowGettingStarted(false);
+    try {
+      window.localStorage.setItem(ONBOARDING_KEY, '1');
+    } catch {
+      /* ignore */
+    }
+  }, []);
+  const scenarioTitle = useCallback(
+    (id: string, serverName: string) => (lang === 'tr' ? serverName : SCENARIO_TEXT_EN[id]?.title ?? serverName),
+    [lang]
+  );
+  const scenarioSummary = useCallback(
+    (id: string, serverSummary: string) => (lang === 'tr' ? serverSummary : SCENARIO_TEXT_EN[id]?.summary ?? serverSummary),
+    [lang]
+  );
 
   const [report, setReport] = useState<AeroClosedLoopReport | null>(null);
   const [auditLog, setAuditLog] = useState<AeroMcpAuditEntry[]>([]);
@@ -641,7 +1040,7 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
           setAuditLog(json.audit);
         }
       } catch (err) {
-        setErrorMsg(err instanceof Error ? err.message : 'Kapalı döngü doğrulama başarısız oldu.');
+        setErrorMsg(err instanceof Error ? err.message : i18nT('Closed-loop verification failed.'));
       } finally {
         setRunning(false);
       }
@@ -674,7 +1073,7 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
       setPlayIdx(Math.max(0, json.data.bestRun.telemetry.length - 1));
       if (Array.isArray(json.audit)) setAuditLog(json.audit);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Tekil SITL simülasyonu çalıştırılamadı.');
+      setErrorMsg(err instanceof Error ? err.message : i18nT('Could not run the single SITL simulation.'));
     } finally {
       setRunning(false);
     }
@@ -699,7 +1098,7 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
         }
       } catch (err) {
         if (active) {
-          setErrorMsg(err instanceof Error ? err.message : 'AeroVerify sunucu bağlantısı kurulamadı.');
+          setErrorMsg(err instanceof Error ? err.message : i18nT('Could not connect to the AeroVerify server.'));
         }
       }
     };
@@ -770,7 +1169,7 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
         rpc.result?.structuredContent ?? { valid: false, error: toolError ?? rpc.error?.message ?? 'Decode error' }
       );
     } catch (err) {
-      setInspectResult({ valid: false, error: err instanceof Error ? err.message : 'Hata' });
+      setInspectResult({ valid: false, error: err instanceof Error ? err.message : i18nT('Error') });
     }
   };
 
@@ -816,7 +1215,7 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      setTlogError(err instanceof Error ? err.message : '.tlog dosyası oluşturulamadı.');
+      setTlogError(err instanceof Error ? err.message : i18nT('Could not create the .tlog file.'));
     } finally {
       setTlogBusy(false);
     }
@@ -844,7 +1243,7 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
   const handleUploadTlog = async (file: File | null) => {
     if (!file || tlogBusy) return;
     if (file.size > 2 * 1024 * 1024) {
-      setTlogError('Dosya boyutu 2 MB güvenlik sınırını aşıyor.');
+      setTlogError(i18nT('The file is larger than the 2 MB safety limit.'));
       return;
     }
     setTlogBusy(true);
@@ -853,7 +1252,7 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
       const buf = await file.arrayBuffer();
       await analyzeTlogBase64(arrayBufferToBase64(buf));
     } catch (err) {
-      setTlogError(err instanceof Error ? err.message : '.tlog dosyası çözümlenemedi.');
+      setTlogError(err instanceof Error ? err.message : i18nT('Could not decode the .tlog file.'));
     } finally {
       setTlogBusy(false);
     }
@@ -876,7 +1275,7 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
       const buf = await expRes.arrayBuffer();
       await analyzeTlogBase64(arrayBufferToBase64(buf));
     } catch (err) {
-      setTlogError(err instanceof Error ? err.message : '.tlog doğrulaması başarısız oldu.');
+      setTlogError(err instanceof Error ? err.message : i18nT('The .tlog check failed.'));
     } finally {
       setTlogBusy(false);
     }
@@ -936,7 +1335,7 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
       setMavCmdResult(json.data);
       if (Array.isArray(json.audit)) setAuditLog(json.audit);
     } catch (err) {
-      setMavCmdError(err instanceof Error ? err.message : 'MAVLink komutu gönderilemedi.');
+      setMavCmdError(err instanceof Error ? err.message : i18nT('Could not send the MAVLink command.'));
     } finally {
       setMavCmdBusy(false);
     }
@@ -971,7 +1370,7 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
       setUdpResult(json.data);
       if (Array.isArray(json.audit)) setAuditLog(json.audit);
     } catch (err) {
-      setUdpError(err instanceof Error ? err.message : 'Loopback UDP yayını başarısız oldu.');
+      setUdpError(err instanceof Error ? err.message : i18nT('Loopback UDP broadcast failed.'));
     } finally {
       setUdpBusy(false);
     }
@@ -1001,7 +1400,7 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
     } catch (err) {
       setMcpResponseText(
         JSON.stringify(
-          { error: err instanceof Error ? err.message : 'Geçersiz JSON argümanı veya sunucu hatası.' },
+          { error: err instanceof Error ? err.message : i18nT('Invalid JSON arguments or server error.') },
           null,
           2
         )
@@ -1042,13 +1441,14 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
       }
       setBriefText(data.brief || '');
     } catch (err) {
-      setBriefError(err instanceof Error ? err.message : 'Mühendislik özeti oluşturulamadı.');
+      setBriefError(err instanceof Error ? err.message : i18nT('Could not build the engineering summary.'));
     } finally {
       setBriefLoading(false);
     }
   };
 
   const selectedDescriptor = scenarios.find((s) => s.id === selectedScenarioId);
+  const scenarioList = scenarios.length > 0 ? scenarios : FALLBACK_SCENARIOS;
   const filteredMavFrames = useMemo(
     () => filterMavlinkFrames(report?.bestRun.mavlinkFrames ?? [], mavFilter),
     [report, mavFilter]
@@ -1074,48 +1474,19 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
     : null;
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-[#F8FAFC] dark:bg-[#0B0E17] text-slate-900 dark:text-slate-100">
-      {/* Top Telemetry Ribbon */}
-      <div className="px-4 sm:px-6 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F1420] flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs min-w-0">
-          <span className="font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-            AeroVerify
-          </span>
-          <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
-          {status && !status.ok ? (
-            <span
-              role="alert"
-              title={(status.hints ?? []).join('\n')}
-              className="font-mono text-rose-600 dark:text-rose-400 whitespace-normal"
-            >
-              Kurulum eksik: {status.hints?.[0] ?? 'C++20 çekirdeği veya Python ajanı hazır değil.'}
-            </span>
-          ) : (
-            <span className="font-mono tabular-nums text-slate-600 dark:text-slate-400 whitespace-nowrap">
-              {status?.ok
-                ? `C++20 400Hz · Py${status.stack.pythonAgent.interpreter?.match(/\((\d+\.\d+)/)?.[1] ?? '3'} · MCP ${status.stack.mcpControlPlane.toolsCount}`
-                : 'Çekirdek kontrol ediliyor…'}
-            </span>
-          )}
-          <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
-          <span
-            data-testid="aeroverify-active-airframe-badge"
-            className="font-mono text-cyan-700 dark:text-cyan-400 font-semibold whitespace-nowrap"
+    <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-ink-50 dark:bg-ink-950 text-ink-900 dark:text-ink-100">
+      {/* Narrow screens: setup drawer, readiness and the primary action (on desktop these live in the sidebar and tab bar) */}
+      <div className="lg:hidden px-4 sm:px-6 py-2.5 border-b border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 flex items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => setSetupOpen(true)}
+            className="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-semibold border border-ink-200 dark:border-ink-700 text-ink-800 dark:text-ink-100 hover:bg-ink-100 dark:hover:bg-ink-800 cursor-pointer shrink-0"
           >
-            {(AIRFRAME_CATALOG.find((a) => a.id === selectedAirframe) ?? AIRFRAME_CATALOG[0]).shortLabel}
-          </span>
-          {report && (
-            <>
-              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
-              <span className={`font-mono tabular-nums font-semibold whitespace-nowrap ${finalV.toneClass}`}>
-                {finalV.glyph} {report.finalScore}/100
-              </span>
-              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
-              <span className="font-mono tabular-nums text-slate-600 dark:text-slate-400 whitespace-nowrap">
-                {report.totalIterations} iter · CRC %{report.mavlinkAudit.integrityPct.toFixed(0)}
-              </span>
-            </>
-          )}
+            <Sliders className="w-4 h-4" />
+            <span>{t('Flight setup')}</span>
+          </button>
+          <ReadinessIndicator status={status} />
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -1125,10 +1496,10 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
               data-testid="aeroverify-export-btn"
               onClick={onExportProject}
               disabled={exportingProject}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border border-cyan-300 dark:border-cyan-800 bg-cyan-50/70 dark:bg-cyan-950/40 text-cyan-800 dark:text-cyan-300 hover:bg-cyan-100/70 dark:hover:bg-cyan-950/70 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-medium border border-ink-200 dark:border-ink-700 text-ink-700 dark:text-ink-200 hover:bg-ink-100 dark:hover:bg-ink-800 disabled:opacity-60 cursor-pointer"
             >
-              <Download className="w-3.5 h-3.5" />
-              <span>{exportingProject ? 'Hazırlanıyor…' : 'Projeyi İndir (ZIP / Klasör)'}</span>
+              <Download className="w-4 h-4" />
+              <span>{exportingProject ? t('Preparing…') : t('Download project')}</span>
             </button>
           )}
           <button
@@ -1136,371 +1507,219 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
             data-testid="aeroverify-run-btn"
             onClick={() => void runClosedLoop(selectedScenarioId, overrides)}
             disabled={running}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-semibold bg-cyan-600 hover:bg-cyan-700 text-white disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white disabled:opacity-60 transition-colors whitespace-nowrap cursor-pointer"
           >
-            <Activity className="w-3.5 h-3.5" />
-            <span>{running ? 'Doğrulanıyor…' : 'Kapalı Döngü Doğrula'}</span>
+            <Play className="w-4 h-4" />
+            <span>{running ? t('Verifying…') : t('Run verification')}</span>
           </button>
         </div>
       </div>
 
-      {/* Asymmetric Split Console */}
-      <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
-        {/* Left Control & Fault Injection Column */}
-        <aside className="w-full lg:w-[320px] xl:w-[340px] shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F1420] overflow-y-auto trim-scroll p-4 space-y-5">
-          {/* Airframe / Vehicle Profile Selector */}
-          <section data-testid="aeroverify-airframe-selector" className="space-y-2">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5">
-                <Plane className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
-                <span>Hava Aracı Gövdesi</span>
-              </h2>
-              <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                MAV_TYPE #{(AIRFRAME_CATALOG.find((a) => a.id === selectedAirframe) ?? AIRFRAME_CATALOG[0]).mavType}
-              </span>
-            </div>
-            <div className="grid grid-cols-2 gap-1.5">
-              {AIRFRAME_CATALOG.map((af) => {
-                const active = selectedAirframe === af.id;
-                return (
-                  <button
-                    key={af.id}
-                    type="button"
-                    data-testid={`aeroverify-af-${af.id}`}
-                    onClick={() => handleSelectAirframe(af.id)}
-                    className={`text-left px-2.5 py-2 rounded-lg border transition-colors cursor-pointer ${
-                      active
-                        ? 'border-cyan-500/80 bg-cyan-50/70 dark:bg-cyan-950/30 text-slate-900 dark:text-slate-100'
-                        : 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 text-slate-700 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/60'
-                    }`}
-                  >
-                    <div className="text-[11px] font-semibold leading-tight truncate">{af.shortLabel}</div>
-                    <div className="mt-0.5 text-[10px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                      {af.massKg.toFixed(2)}kg · {af.rotorCount}R{af.wingLiftCapable ? ' · Kanat' : ''}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
+      <div className="flex-1 flex min-h-0 overflow-hidden relative">
+        {/* Mobile: the setup panel is a drawer over the results */}
+        {setupOpen && (
+          <div
+            className="lg:hidden fixed inset-0 z-30 bg-ink-950/40"
+            aria-hidden="true"
+            onClick={() => setSetupOpen(false)}
+          />
+        )}
 
-          {/* Scenario Selector */}
-          <section className="space-y-2.5 pt-3 border-t border-slate-200 dark:border-slate-800">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                Doğrulama Senaryosu
-              </h2>
-              <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                {scenarios.length} preset
-              </span>
-            </div>
+        <aside
+          aria-label={t('Flight setup')}
+          className={`${
+            setupOpen ? 'fixed inset-y-0 left-0 z-40 flex shadow-2xl' : 'hidden'
+          } lg:static lg:z-auto lg:flex lg:shadow-none w-[min(92vw,360px)] lg:w-[340px] xl:w-[360px] shrink-0 flex-col border-r border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900`}
+        >
+          <div className="lg:hidden flex items-center justify-between px-4 py-3 border-b border-ink-200 dark:border-ink-800">
+            <span className="text-sm font-semibold">{t('Flight setup')}</span>
+            <button
+              type="button"
+              onClick={() => setSetupOpen(false)}
+              aria-label={t('Close')}
+              className="w-9 h-9 inline-flex items-center justify-center rounded-md hover:bg-ink-100 dark:hover:bg-ink-800 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
 
-            <div className="space-y-1.5">
-              {(scenarios.length > 0
-                ? scenarios
-                : [
-                    { id: 'wind_energy_crisis', name: 'Şiddetli Karşı Rüzgar & Batarya Voltaj Düşümü', category: 'WIND_ENERGY', difficulty: 'Kritik', summary: '', faultSummary: '', passCriteria: [] },
-                    { id: 'pid_oscillation_step', name: 'Agresif PID Salınım & Step Yanıtı Testi', category: 'PID', difficulty: 'Kritik', summary: '', faultSummary: '', passCriteria: [] },
-                    { id: 'gps_denied_urban', name: 'Kentsel Kanyon GPS Kesintisi & EKF Sapması', category: 'GPS_EKF', difficulty: 'Kritik', summary: '', faultSummary: '', passCriteria: [] },
-                    { id: 'actuator_sensor_fault', name: 'Motor Güç Kaybı, Barometre Kayması & Pusula Paraziti', category: 'ACTUATOR_SENSOR', difficulty: 'Kritik', summary: '', faultSummary: '', passCriteria: [] },
-                    { id: 'mission_geofence_rtl', name: 'Çoklu Waypoint Görev, Yasak Bölge (NFZ) & Geofence Doğrulama', category: 'MISSION_GEOFENCE', difficulty: 'Kritik', summary: '', faultSummary: '', passCriteria: [] },
-                    { id: 'nominal_hover', name: 'Nominal Uçuş & Referans Doğrulama', category: 'NOMINAL', difficulty: 'Düşük', summary: '', faultSummary: '', passCriteria: [] },
-                  ]
-              ).map((sc) => {
-                const active = selectedScenarioId === sc.id;
-                return (
-                  <button
-                    key={sc.id}
-                    type="button"
-                    onClick={() => handleSelectScenario(sc.id)}
-                    className={`w-full text-left px-3 py-2.5 rounded-lg border transition-colors cursor-pointer ${
-                      active
-                        ? 'border-cyan-500/80 bg-cyan-50/70 dark:bg-cyan-950/30 text-slate-900 dark:text-slate-100'
-                        : 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 text-slate-700 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/60'
-                    }`}
-                  >
-                    <div className="text-xs font-semibold leading-snug">{sc.name}</div>
-                    <div className="mt-1 text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                      {sc.category} · {sc.difficulty}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {selectedDescriptor && (
-              <div className="pt-2 text-xs text-slate-600 dark:text-slate-400 space-y-1.5 border-t border-slate-100 dark:border-slate-800/80">
-                <p className="leading-relaxed">{selectedDescriptor.summary}</p>
-                <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                  Arıza: {selectedDescriptor.faultSummary}
-                </div>
+          <ol className="flex-1 overflow-y-auto trim-scroll px-4 py-4 space-y-6">
+            {/* 1 · Vehicle */}
+            <li data-testid="aeroverify-airframe-selector" className="space-y-2.5">
+              <SetupStepTitle index={1} title={t('Vehicle')} hint={t('The airframe you fly')} />
+              <div className="grid grid-cols-2 gap-2">
+                {AIRFRAME_CATALOG.map((af) => {
+                  const active = selectedAirframe === af.id;
+                  return (
+                    <button
+                      key={af.id}
+                      type="button"
+                      data-testid={`aeroverify-af-${af.id}`}
+                      aria-pressed={active}
+                      onClick={() => handleSelectAirframe(af.id)}
+                      className={`text-left px-3 py-2.5 rounded-lg border transition-colors cursor-pointer ${
+                        active
+                          ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-600 dark:border-brand-400 dark:ring-brand-400 dark:bg-brand-950/50'
+                          : 'border-ink-200 dark:border-ink-700 hover:border-ink-400 dark:hover:border-ink-500'
+                      }`}
+                    >
+                      <div className="text-sm font-semibold leading-tight">{t(af.shortLabel)}</div>
+                      <div className="mt-0.5 text-xs text-ink-500 dark:text-ink-400 tabular-nums">
+                        {af.massKg.toFixed(2)} kg, {t('{n} rotors', { n: af.rotorCount })}
+                        {af.wingLiftCapable ? `, ${t('wing')}` : ''}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
-            )}
-          </section>
+            </li>
 
-          {/* Fault & Physics Injection Sliders */}
-          <section className="space-y-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5">
-                <Sliders className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
-                <span>Arıza & Fizik Enjeksiyonu</span>
-              </h2>
-              <button
-                type="button"
-                onClick={() =>
-                  setOverrides(
-                    DEFAULT_FAULT_OVERRIDES[selectedScenarioId] ?? DEFAULT_FAULT_OVERRIDES.wind_energy_crisis
-                  )
-                }
-                className="text-[11px] text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 inline-flex items-center gap-1 cursor-pointer"
-              >
-                <RotateCcw className="w-3 h-3" />
-                <span>Sıfırla</span>
-              </button>
-            </div>
-
-            <div className="space-y-3 text-xs">
-              <label className="block space-y-1">
-                <div className="flex justify-between">
-                  <span className="text-slate-600 dark:text-slate-400">Karşı Rüzgar (Kuzey)</span>
-                  <span className="font-mono tabular-nums font-medium">{overrides.windNorthMps.toFixed(1)} m/s</span>
-                </div>
-                <input
-                  type="range"
-                  min={-16}
-                  max={6}
-                  step={0.5}
-                  value={overrides.windNorthMps}
-                  onChange={(e) => setOverrides((o) => ({ ...o, windNorthMps: Number(e.target.value) }))}
-                  className="w-full accent-cyan-600"
-                />
-              </label>
-
-              <label className="block space-y-1">
-                <div className="flex justify-between">
-                  <span className="text-slate-600 dark:text-slate-400">Ani Rüzgar Hamlesi (Gust)</span>
-                  <span className="font-mono tabular-nums font-medium">{overrides.gustNorthMps.toFixed(1)} m/s</span>
-                </div>
-                <input
-                  type="range"
-                  min={-10}
-                  max={0}
-                  step={0.5}
-                  value={overrides.gustNorthMps}
-                  onChange={(e) => setOverrides((o) => ({ ...o, gustNorthMps: Number(e.target.value) }))}
-                  className="w-full accent-cyan-600"
-                />
-              </label>
-
-              <label className="block space-y-1">
-                <div className="flex justify-between">
-                  <span className="text-slate-600 dark:text-slate-400">Başlangıç Batarya SoC</span>
-                  <span className="font-mono tabular-nums font-medium">%{overrides.initialSocPct}</span>
-                </div>
-                <input
-                  type="range"
-                  min={30}
-                  max={98}
-                  step={2}
-                  value={overrides.initialSocPct}
-                  onChange={(e) => setOverrides((o) => ({ ...o, initialSocPct: Number(e.target.value) }))}
-                  className="w-full accent-cyan-600"
-                />
-              </label>
-
-              <label className="block space-y-1">
-                <div className="flex justify-between">
-                  <span className="text-slate-600 dark:text-slate-400">GPS Kesinti Süresi</span>
-                  <span className="font-mono tabular-nums font-medium">{overrides.gpsDropoutDurationS} s</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={18}
-                  step={1}
-                  value={overrides.gpsDropoutDurationS}
-                  onChange={(e) => setOverrides((o) => ({ ...o, gpsDropoutDurationS: Number(e.target.value) }))}
-                  className="w-full accent-cyan-600"
-                />
-              </label>
-
-              <label className="block space-y-1">
-                <div className="flex justify-between">
-                  <span className="text-slate-600 dark:text-slate-400">Roll Step Komutu</span>
-                  <span className="font-mono tabular-nums font-medium">{overrides.stepRollDeg}°</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={25}
-                  step={1}
-                  value={overrides.stepRollDeg}
-                  onChange={(e) => setOverrides((o) => ({ ...o, stepRollDeg: Number(e.target.value) }))}
-                  className="w-full accent-cyan-600"
-                />
-              </label>
-
-              <label className="block space-y-1">
-                <div className="flex justify-between">
-                  <span className="text-slate-600 dark:text-slate-400">Maks. Kapalı Döngü İterasyon</span>
-                  <span className="font-mono tabular-nums font-medium">{overrides.maxIterations}</span>
-                </div>
-                <input
-                  type="range"
-                  min={1}
-                  max={6}
-                  step={1}
-                  value={overrides.maxIterations}
-                  onChange={(e) => setOverrides((o) => ({ ...o, maxIterations: Number(e.target.value) }))}
-                  className="w-full accent-cyan-600"
-                />
-              </label>
-
-              {/* Deep Hardware & Sensor Fault Sliders */}
-              <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800/80 space-y-2.5">
-                <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                  Donanım & Sensör Arızaları
-                </div>
-
-                <label className="block space-y-1">
-                  <div className="flex justify-between">
-                    <span className="text-slate-600 dark:text-slate-400">Motor M2 Verimi</span>
-                    <span className="font-mono tabular-nums font-medium">%{overrides.motorEfficiencyPct ?? 100}</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={60}
-                    max={100}
-                    step={2}
-                    value={overrides.motorEfficiencyPct ?? 100}
-                    onChange={(e) => setOverrides((o) => ({ ...o, motorEfficiencyPct: Number(e.target.value) }))}
-                    className="w-full accent-cyan-600"
-                  />
-                </label>
-
-                <label className="block space-y-1">
-                  <div className="flex justify-between">
-                    <span className="text-slate-600 dark:text-slate-400">Barometre Kayması</span>
-                    <span className="font-mono tabular-nums font-medium">{(overrides.baroDriftMps ?? 0).toFixed(2)} m/s</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={-0.6}
-                    max={0.6}
-                    step={0.02}
-                    value={overrides.baroDriftMps ?? 0}
-                    onChange={(e) => setOverrides((o) => ({ ...o, baroDriftMps: Number(e.target.value) }))}
-                    className="w-full accent-cyan-600"
-                  />
-                </label>
-
-                <label className="block space-y-1">
-                  <div className="flex justify-between">
-                    <span className="text-slate-600 dark:text-slate-400">Pusula Sapması (EMI)</span>
-                    <span className="font-mono tabular-nums font-medium">{overrides.compassBiasDeg ?? 0}°</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={-45}
-                    max={45}
-                    step={1}
-                    value={overrides.compassBiasDeg ?? 0}
-                    onChange={(e) => setOverrides((o) => ({ ...o, compassBiasDeg: Number(e.target.value) }))}
-                    className="w-full accent-cyan-600"
-                  />
-                </label>
-
-                <label className="block space-y-1">
-                  <div className="flex justify-between">
-                    <span className="text-slate-600 dark:text-slate-400">Rüzgar Kesmesi (Shear)</span>
-                    <span className="font-mono tabular-nums font-medium">{(overrides.windShearMpsPer10m ?? 0).toFixed(1)} m/s</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={4}
-                    step={0.2}
-                    value={overrides.windShearMpsPer10m ?? 0}
-                    onChange={(e) => setOverrides((o) => ({ ...o, windShearMpsPer10m: Number(e.target.value) }))}
-                    className="w-full accent-cyan-600"
-                  />
-                </label>
+            {/* 2 · Scenario */}
+            <li className="space-y-2.5">
+              <SetupStepTitle index={2} title={t('Scenario')} hint={t('What should go wrong in flight')} />
+              <div className="space-y-1.5">
+                {scenarioList.map((sc) => {
+                  const active = selectedScenarioId === sc.id;
+                  return (
+                    <button
+                      key={sc.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => handleSelectScenario(sc.id)}
+                      className={`w-full text-left px-3 py-2.5 rounded-lg border transition-colors cursor-pointer ${
+                        active
+                          ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-600 dark:border-brand-400 dark:ring-brand-400 dark:bg-brand-950/50'
+                          : 'border-ink-200 dark:border-ink-700 hover:border-ink-400 dark:hover:border-ink-500'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-sm font-semibold leading-snug">{scenarioTitle(sc.id, sc.name)}</span>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
-            </div>
+              {selectedDescriptor && (
+                <p className="text-xs leading-relaxed text-ink-600 dark:text-ink-300">
+                  {scenarioSummary(selectedDescriptor.id, selectedDescriptor.summary)}
+                </p>
+              )}
+            </li>
 
-            <div className="pt-2 flex flex-col gap-2">
-              <button
-                type="button"
-                onClick={() => void runClosedLoop(selectedScenarioId, overrides)}
-                disabled={running}
-                className="w-full px-4 py-2 rounded-md text-xs font-semibold bg-cyan-600 hover:bg-cyan-700 text-white disabled:opacity-60 transition-colors cursor-pointer"
-              >
-                {running ? 'Kapalı Döngü Çalışıyor…' : 'Kapalı Döngü Doğrulamayı Başlat'}
-              </button>
-              <button
-                type="button"
-                onClick={() => void runSingleBaseline()}
-                disabled={running}
-                className="w-full px-4 py-2 rounded-md text-xs font-medium border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-60 transition-colors cursor-pointer"
-              >
-                Tekil Ham SITL Koşusu (Revizyonsuz)
-              </button>
+            {/* 3 · Conditions */}
+            <li className="space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <SetupStepTitle index={3} title={t('Conditions')} hint={t('Fine-tune the scenario (optional)')} />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setOverrides(DEFAULT_FAULT_OVERRIDES[selectedScenarioId] ?? DEFAULT_FAULT_OVERRIDES.wind_energy_crisis)
+                  }
+                  className="mt-0.5 text-xs text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100 inline-flex items-center gap-1 cursor-pointer shrink-0"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>{t('Reset')}</span>
+                </button>
+              </div>
+              <div className="space-y-3">
+                {CONDITION_SLIDERS.map((s) => (
+                  <ConditionSlider key={s.key} spec={s} overrides={overrides} setOverrides={setOverrides} />
+                ))}
+              </div>
+              <details className="group rounded-lg border border-ink-200 dark:border-ink-700">
+                <summary className="px-3 py-2 text-xs font-semibold cursor-pointer select-none text-ink-700 dark:text-ink-200">
+                  {t('Hardware & sensor faults')}
+                </summary>
+                <div className="px-3 pb-3 pt-1 space-y-3">
+                  {FAULT_SLIDERS.map((s) => (
+                    <ConditionSlider key={s.key} spec={s} overrides={overrides} setOverrides={setOverrides} />
+                  ))}
+                </div>
+              </details>
+            </li>
+          </ol>
+
+          <div className="px-4 py-3 border-t border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 space-y-2">
+            <div className="hidden lg:block pb-1">
+              <ReadinessIndicator status={status} compact />
             </div>
-          </section>
+            <button
+              type="button"
+              onClick={() => {
+                setSetupOpen(false);
+                void runClosedLoop(selectedScenarioId, overrides);
+              }}
+              disabled={running}
+              className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-md text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white disabled:opacity-60 transition-colors cursor-pointer"
+            >
+              <Play className="w-4 h-4" />
+              <span>{running ? t('Verifying…') : t('Run verification')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSetupOpen(false);
+                void runSingleBaseline();
+              }}
+              disabled={running}
+              className="w-full px-4 py-2 rounded-md text-xs font-medium text-ink-600 dark:text-ink-300 hover:bg-ink-100 dark:hover:bg-ink-800 disabled:opacity-60 cursor-pointer"
+            >
+              {t('Single run without tuning')}
+            </button>
+          </div>
         </aside>
 
-        {/* Main Viewport & Telemetry Stage */}
+        {/* Results & tools */}
         <main className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
-          {/* Segmented Console Navigation */}
-          <div className="px-4 sm:px-5 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-[#0D111B] flex items-center justify-between gap-2 shrink-0 overflow-x-auto">
-            <div role="tablist" aria-label="AeroVerify görünümleri" className="inline-flex flex-nowrap items-center gap-0.5 p-1 rounded-lg bg-slate-200/70 dark:bg-slate-900 shrink-0">
-              {(
-                [
-                  { id: 'telemetry', label: 'Telemetri', icon: Activity },
-                  { id: 'replay3d', label: '3B Oynatıcı', icon: Box },
-                  { id: 'mission', label: 'Görev & NFZ', icon: Compass },
-                  { id: 'agent', label: 'Ajan & Araçlar', icon: Bot },
-                  { id: 'mavlink', label: 'MAVLink v2', icon: Radio },
-                  { id: 'mcp', label: 'MCP Konsol', icon: Terminal },
-                  { id: 'params', label: '.param / PX4', icon: Wrench },
-                ] as const
-              ).map((tab) => {
-                const Icon = tab.icon;
-                const active = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      active
-                        ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span>{tab.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+          <nav
+            aria-label={t('Views')}
+            className="px-4 sm:px-6 border-b border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 flex items-end gap-6 shrink-0 overflow-x-auto"
+          >
+            {TAB_GROUPS.map((group) => (
+              <div key={group.id} className="flex items-end gap-1 shrink-0">
+                {group.label && (
+                  <span className="self-center pr-1 text-xs text-ink-400 dark:text-ink-500 whitespace-nowrap">{t(group.label)}</span>
+                )}
+                <div role="tablist" aria-label={t(group.label ?? 'Main views')} className="flex items-end gap-1">
+                  {group.tabs.map((tab) => {
+                    const Icon = tab.icon;
+                    const active = activeTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setActiveTab(tab.id)}
+                        className={`inline-flex items-center gap-1.5 px-2.5 pt-3 pb-2.5 border-b-2 text-sm font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                          active
+                            ? 'border-brand-600 text-ink-950 dark:border-brand-400 dark:text-white'
+                            : 'border-transparent text-ink-500 hover:text-ink-900 dark:text-ink-400 dark:hover:text-ink-100'
+                        }`}
+                      >
+                        <Icon className="w-4 h-4 shrink-0" />
+                        <span>{t(tab.label)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
 
             {onAskInChat && report && (
               <button
                 type="button"
                 onClick={() =>
                   onAskInChat(
-                    `AeroVerify kapalı döngü doğrulama raporumu analiz et: Senaryo ${report.scenarioName}, Başlangıç ${report.initialVerdict} (${report.initialScore}/100) -> Sonuç ${report.finalVerdict} (${report.finalScore}/100), ${report.totalIterations} iterasyon. Parametre değişiklikleri: ${JSON.stringify(report.overallParamDiffs)}.`
+                    i18nT('Analyze my AeroVerify closed-loop verification report: scenario {0}, start {1} ({2}/100) -> result {3} ({4}/100), {5} iterations. Parameter changes: {6}.', { 0: report.scenarioName, 1: report.initialVerdict, 2: report.initialScore, 3: report.finalVerdict, 4: report.finalScore, 5: report.totalIterations, 6: JSON.stringify(report.overallParamDiffs) })
                   )
                 }
-                className="text-[11px] font-medium text-cyan-700 dark:text-cyan-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                className="ml-auto self-center text-xs font-medium text-brand-700 dark:text-brand-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Sohbete Aktar →
+                {t('Send to chat')}
               </button>
             )}
-          </div>
+          </nav>
 
           {errorMsg && (
             <div role="alert" className="mx-4 sm:mx-6 mt-3 px-4 py-2.5 rounded-lg border border-rose-300 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-xs text-rose-700 dark:text-rose-300">
@@ -1512,84 +1731,62 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
           <div className="flex-1 overflow-y-auto trim-scroll p-4 sm:p-6 space-y-6">
             {activeTab === 'telemetry' && (
               <>
-                {/* 4-Column Quantitative KPI Strip (Before -> After) */}
+                {showGettingStarted && (
+                  <GettingStarted onOpenTab={setActiveTab} onDismiss={dismissGettingStarted} />
+                )}
+
                 {report && (
-                  <section className="grid grid-cols-2 xl:grid-cols-4 gap-3">
-                    <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70">
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">Güvenlik Zarfı Sonucu</div>
-                      <div className="mt-1 flex items-baseline gap-2">
-                        <span className={`font-mono tabular-nums text-xl font-bold ${finalV.toneClass}`}>
-                          {report.finalScore}
-                        </span>
-                        <span className="text-xs font-mono text-slate-400">/ 100</span>
-                      </div>
-                      <div className="mt-1 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                        <span className={initialV.toneClass}>{report.initialVerdict} {report.initialScore}</span>
-                        {' → '}
-                        <span className={finalV.toneClass}>{report.finalVerdict} {report.finalScore}</span>
-                      </div>
-                    </div>
+                  <VerdictStrip
+                    report={report}
+                    scenarioName={scenarioTitle(report.scenarioId, report.scenarioName)}
+                    airframeLabel={t((AIRFRAME_CATALOG.find((a) => a.id === (report.airframeType ?? selectedAirframe)) ?? AIRFRAME_CATALOG[0]).shortLabel)}
+                    onExport={() => setActiveTab('params')}
+                  />
+                )}
 
-                    <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70">
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">Min Batarya Voltajı</div>
-                      <div className="mt-1 flex items-baseline gap-1.5">
-                        <span className="font-mono tabular-nums text-xl font-bold text-slate-900 dark:text-slate-100">
-                          {report.bestRun.metrics.minBatteryV.toFixed(2)}
-                        </span>
-                        <span className="text-xs font-mono text-slate-400">V</span>
-                      </div>
-                      <div className="mt-1 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                        Taban {report.baselineMetrics.minBatteryV.toFixed(2)}V
-                        {battDelta && !battDelta.neutral && (
-                          <span className={battDelta.improved ? ' text-emerald-600 dark:text-emerald-400 ml-1.5' : ' text-rose-600 dark:text-rose-400 ml-1.5'}>
-                            ({battDelta.text})
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70">
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">Roll Aşımı / Motor Doyumu</div>
-                      <div className="mt-1 flex items-baseline gap-1.5">
-                        <span className="font-mono tabular-nums text-xl font-bold text-slate-900 dark:text-slate-100">
-                          {report.bestRun.metrics.rollOvershootPct > 0
-                            ? `${report.bestRun.metrics.rollOvershootPct.toFixed(1)}%`
-                            : `${report.bestRun.metrics.maxMotorSaturationPct.toFixed(1)}%`}
-                        </span>
-                      </div>
-                      <div className="mt-1 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                        {report.baselineMetrics.rollOvershootPct > 0 && overshootDelta
-                          ? `Taban %${report.baselineMetrics.rollOvershootPct.toFixed(1)} (${overshootDelta.text})`
-                          : `Taban doyum %${report.baselineMetrics.maxMotorSaturationPct.toFixed(1)}`}
-                      </div>
-                    </div>
-
-                    <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70">
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">Max EKF Yatay Sapma</div>
-                      <div className="mt-1 flex items-baseline gap-1.5">
-                        <span className="font-mono tabular-nums text-xl font-bold text-slate-900 dark:text-slate-100">
-                          {report.bestRun.metrics.maxEkfDriftM.toFixed(2)}
-                        </span>
-                        <span className="text-xs font-mono text-slate-400">m</span>
-                      </div>
-                      <div className="mt-1 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                        Taban {report.baselineMetrics.maxEkfDriftM.toFixed(2)}m
-                        {driftDelta && !driftDelta.neutral && (
-                          <span className={driftDelta.improved ? ' text-emerald-600 dark:text-emerald-400 ml-1.5' : ' text-rose-600 dark:text-rose-400 ml-1.5'}>
-                            ({driftDelta.text})
-                          </span>
-                        )}
-                      </div>
-                    </div>
+                {/* Key measurements, after tuning vs the untuned first run */}
+                {report && (
+                  <section aria-label={t('Key measurements')} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <MetricTile
+                      label={t('Lowest battery voltage')}
+                      value={report.bestRun.metrics.minBatteryV.toFixed(2)}
+                      unit="V"
+                      before={`${report.baselineMetrics.minBatteryV.toFixed(2)} V`}
+                      delta={battDelta}
+                    />
+                    {report.bestRun.metrics.rollOvershootPct > 0 || report.baselineMetrics.rollOvershootPct > 0 ? (
+                      <MetricTile
+                        label={t('Roll overshoot')}
+                        value={report.bestRun.metrics.rollOvershootPct.toFixed(1)}
+                        unit="%"
+                        before={`${report.baselineMetrics.rollOvershootPct.toFixed(1)}%`}
+                        delta={overshootDelta}
+                      />
+                    ) : (
+                      <MetricTile
+                        label={t('Peak motor saturation')}
+                        value={report.bestRun.metrics.maxMotorSaturationPct.toFixed(1)}
+                        unit="%"
+                        before={`${report.baselineMetrics.maxMotorSaturationPct.toFixed(1)}%`}
+                        delta={null}
+                      />
+                    )}
+                    <MetricTile
+                      label={t('Largest position error (EKF drift)')}
+                      value={report.bestRun.metrics.maxEkfDriftM.toFixed(2)}
+                      unit="m"
+                      before={`${report.baselineMetrics.maxEkfDriftM.toFixed(2)} m`}
+                      delta={driftDelta}
+                    />
                   </section>
                 )}
 
                 {/* Hero Visualization Split: Attitude HUD + 2D NED Trajectory */}
                 <section className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-                  <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70">
+                  <div className="p-4 rounded-xl border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900">
                     <AttitudeHud sample={activeSample} />
                   </div>
-                  <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70">
+                  <div className="p-4 rounded-xl border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900">
                     <TrajectoryMap
                       baseline={baselineTelemetry}
                       converged={telemetry}
@@ -1600,22 +1797,22 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
 
                 {/* Synchronized Playback Scrubber */}
                 {telemetry.length > 1 && (
-                  <section className="px-4 py-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 flex items-center gap-3">
+                  <section className="px-4 py-3 rounded-xl border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 flex items-center gap-3">
                     <button
                       type="button"
                       onClick={() => {
                         if (playIdx >= telemetry.length - 1) setPlayIdx(0);
                         setIsPlaying((p) => !p);
                       }}
-                      aria-label={isPlaying ? 'Oynatmayı duraklat' : 'Uçuş telemetrisini oynat'}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
+                      aria-label={isPlaying ? t('Pause') : t('Play the flight')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-ink-900 dark:bg-ink-100 text-white dark:text-ink-900 hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                      <span>{isPlaying ? 'Duraklat' : 'Uçuşu Oynat'}</span>
+                      <span>{isPlaying ? t('Pause') : t('Play the flight')}</span>
                     </button>
                     <input
                       type="range"
-                      aria-label="Telemetri zaman çubuğu"
+                      aria-label={t('Flight timeline')}
                       min={0}
                       max={telemetry.length - 1}
                       value={Math.min(playIdx, telemetry.length - 1)}
@@ -1623,44 +1820,45 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                         setIsPlaying(false);
                         setPlayIdx(Number(e.target.value));
                       }}
-                      className="flex-1 accent-cyan-600"
+                      className="flex-1 accent-brand-600"
                     />
-                    <span className="font-mono tabular-nums text-xs text-slate-600 dark:text-slate-300 w-24 text-right shrink-0">
-                      t = {(activeSample?.t ?? 0).toFixed(1)} / {telemetry[telemetry.length - 1].t.toFixed(1)}s
+                    <span className="tabular-nums text-sm text-ink-600 dark:text-ink-300 text-right whitespace-nowrap shrink-0">
+                      {(activeSample?.t ?? 0).toFixed(1)} / {telemetry[telemetry.length - 1].t.toFixed(1)} s
                     </span>
                   </section>
                 )}
 
                 {/* 3 Synchronized Multi-Physics Time-Series Charts */}
                 {report && (
-                  <section className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                  <section className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
                     <DualCurveChart
-                      title="Roll Tutum Yanıtı"
+                      title={t('Roll attitude')}
                       unit="°"
                       baseline={baselineTelemetry.map((s) => ({ x: s.t, y: s.roll }))}
                       converged={telemetry.map((s) => ({ x: s.t, y: s.roll }))}
                       cursorT={activeSample?.t}
-                      summaryText={`Aşım %${report.bestRun.metrics.rollOvershootPct.toFixed(1)}`}
+                      summaryText={t('Overshoot {v}%', { v: report.bestRun.metrics.rollOvershootPct.toFixed(1) })}
+                      decimals={1}
                     />
                     <DualCurveChart
-                      title="Batarya Voltajı (LiPo)"
+                      title={t('Battery voltage')}
                       unit="V"
                       baseline={baselineTelemetry.map((s) => ({ x: s.t, y: s.battV }))}
                       converged={telemetry.map((s) => ({ x: s.t, y: s.battV }))}
                       thresholdY={12.8}
-                      thresholdLabel="12.8V Taban"
+                      thresholdLabel={t('12.8 V floor')}
                       cursorT={activeSample?.t}
-                      summaryText={`Min ${report.bestRun.metrics.minBatteryV.toFixed(2)}V`}
+                      summaryText={t('Lowest {v} V', { v: report.bestRun.metrics.minBatteryV.toFixed(2) })}
                     />
                     <DualCurveChart
-                      title="EKF Yatay Sapma"
+                      title={t('Position error (EKF drift)')}
                       unit="m"
                       baseline={baselineTelemetry.map((s) => ({ x: s.t, y: s.drift }))}
                       converged={telemetry.map((s) => ({ x: s.t, y: s.drift }))}
                       thresholdY={3.8}
-                      thresholdLabel="3.8m Koridor"
+                      thresholdLabel={t('3.8 m corridor')}
                       cursorT={activeSample?.t}
-                      summaryText={`Max ${report.bestRun.metrics.maxEkfDriftM.toFixed(2)}m`}
+                      summaryText={t('Largest {v} m', { v: report.bestRun.metrics.maxEkfDriftM.toFixed(2) })}
                     />
                   </section>
                 )}
@@ -1670,21 +1868,21 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                   <section className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                          Kapalı Döngü Ajan Karar & Revizyon Zaman Çizelgesi
+                        <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-100">
+                          {t('How the agent tuned it')}
                         </h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                          Her iterasyonda C++20 SITL çalıştırıldı, MAVLink CRC denetlendi ve fiziksel kök nedene göre parametreler revize edildi.
+                        <p className="text-xs text-ink-500 dark:text-ink-400">
+                          {t('Each iteration flies the simulation, checks every MAVLink message and changes the parameters behind the physical root cause.')}
                         </p>
                       </div>
                       <button
                         type="button"
                         onClick={() => void handleGenerateBrief()}
                         disabled={briefLoading}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900 text-ink-800 dark:text-ink-200 hover:bg-ink-50 dark:hover:bg-ink-800 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                       >
-                        <Sparkles className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
-                        <span>{briefLoading ? 'Özet Hazırlanıyor…' : 'Uçuşa Elverişlilik Özeti Üret'}</span>
+                        <Sparkles className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
+                        <span>{briefLoading ? t('Writing the summary…') : t('Write an airworthiness summary')}</span>
                       </button>
                     </div>
 
@@ -1695,52 +1893,52 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                     )}
 
                     {briefText && (
-                      <div className="p-4 rounded-lg border border-cyan-200 dark:border-cyan-900/70 bg-cyan-50/40 dark:bg-cyan-950/20 space-y-1.5">
-                        <div className="text-xs font-semibold text-cyan-900 dark:text-cyan-200">
-                          Baş Mühendis Uçuşa Elverişlilik Değerlendirmesi
+                      <div className="p-4 rounded-lg border border-brand-200 dark:border-brand-900/70 bg-brand-50/40 dark:bg-brand-950/20 space-y-1.5">
+                        <div className="text-xs font-semibold text-brand-900 dark:text-brand-200">
+                          {t('Airworthiness summary')}
                         </div>
-                        <div className="text-xs leading-relaxed text-slate-700 dark:text-slate-300 whitespace-pre-wrap">
+                        <div className="text-xs leading-relaxed text-ink-700 dark:text-ink-300 whitespace-pre-wrap">
                           {briefText}
                         </div>
                       </div>
                     )}
 
-                    <div className="divide-y divide-slate-200 dark:divide-slate-800 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70">
+                    <div className="divide-y divide-ink-200 dark:divide-ink-800 rounded-xl border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900">
                       {report.iterations.map((it) => {
                         const v = verdictGlyph(it.verdict);
                         return (
                           <div key={it.iteration} className="p-4 space-y-2.5">
                             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                               <div className="flex items-center gap-2.5">
-                                <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
-                                  İterasyon {it.iteration}
+                                <span className="font-mono font-semibold text-ink-900 dark:text-ink-100">
+                                  {t('Iteration {n}', { n: it.iteration })}
                                 </span>
                                 <span className={`font-mono font-semibold ${v.toneClass}`}>
                                   {v.glyph} {it.score}/100
                                 </span>
-                                <span className="text-slate-400">·</span>
-                                <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                                <span className="text-ink-400">·</span>
+                                <span className="font-mono tabular-nums text-ink-500 dark:text-ink-400">
                                   C++20 {it.metrics.computeTimeMs.toFixed(1)} ms
                                 </span>
-                                <span className="text-slate-400">·</span>
-                                <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                                  CRC %{it.mavlinkAudit.integrityPct.toFixed(0)} ({it.mavlinkAudit.crcVerifiedCount} paket)
+                                <span className="text-ink-400">·</span>
+                                <span className="font-mono tabular-nums text-ink-500 dark:text-ink-400">
+                                  {t('MAVLink {pct}% ({n} messages)', { pct: it.mavlinkAudit.integrityPct.toFixed(0), n: it.mavlinkAudit.crcVerifiedCount })}
                                 </span>
                               </div>
-                              <div className="font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400">
-                                MinV {it.metrics.minBatteryV.toFixed(2)}V · Doyum %{it.metrics.maxMotorSaturationPct.toFixed(0)} · Drift {it.metrics.maxEkfDriftM.toFixed(2)}m
+                              <div className="font-mono tabular-nums text-[12px] text-ink-500 dark:text-ink-400">
+                                {t('Lowest {v} V, motors {sat}%, drift {d} m', { v: it.metrics.minBatteryV.toFixed(2), sat: it.metrics.maxMotorSaturationPct.toFixed(0), d: it.metrics.maxEkfDriftM.toFixed(2) })}
                               </div>
                             </div>
 
-                            <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+                            <p className="text-xs leading-relaxed text-ink-700 dark:text-ink-300">
                               {it.hypothesis}
                             </p>
 
                             {it.paramDiffs.length > 0 && (
-                              <div className="pt-1 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-400">
+                              <div className="pt-1 flex flex-wrap gap-x-4 gap-y-1 text-[12px] font-mono tabular-nums text-ink-600 dark:text-ink-400">
                                 {it.paramDiffs.map((d) => (
                                   <span key={d.param}>
-                                    <span className="text-slate-500">{d.param}:</span>{' '}
+                                    <span className="text-ink-500">{d.param}:</span>{' '}
                                     <span className="text-rose-600 dark:text-rose-400">{String(d.before)}</span>
                                     {' → '}
                                     <span className="text-emerald-600 dark:text-emerald-400 font-semibold">{String(d.after)}</span>
@@ -1797,14 +1995,14 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                 {/* .tlog Export/Upload Diagnosis + Bidirectional MAVLink v2 & Loopback UDP */}
                 <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                   {/* Card 1: Authentic .tlog Export, Upload & Log-to-SITL Replay */}
-                  <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 space-y-3">
+                  <div className="p-4 rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900/70 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                          Gerçek .tlog İkili Uçuş Kaydı & Teşhis
+                        <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-100">
+                          {i18nT('Real .tlog binary flight log & diagnosis')}
                         </h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                          Mission Planner / QGC uyumlu 8-bayt zaman damgalı .tlog indirin veya gerçek uçuş kaydı yükleyip SITL&apos;de canlandırın.
+                        <p className="text-xs text-ink-500 dark:text-ink-400">
+                          {i18nT('Download a Mission Planner / QGC-compatible .tlog with 8-byte timestamps, or load a real flight log and replay it in SITL.')}
                         </p>
                       </div>
                     </div>
@@ -1815,15 +2013,15 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                         data-testid="aeroverify-tlog-export-btn"
                         onClick={() => void handleExportTlog()}
                         disabled={!report || tlogBusy}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-cyan-600 hover:bg-cyan-700 text-white disabled:opacity-50 transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white disabled:opacity-50 transition-colors cursor-pointer"
                       >
                         <Download className="w-3.5 h-3.5" />
-                        <span>.tlog İndir</span>
+                        <span>{i18nT('Download .tlog')}</span>
                       </button>
 
-                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border border-ink-200 dark:border-ink-700 bg-ink-50 dark:bg-ink-900 text-ink-700 dark:text-ink-200 hover:bg-ink-100 dark:hover:bg-ink-800 transition-colors cursor-pointer">
                         <Upload className="w-3.5 h-3.5" />
-                        <span>.tlog Yükle</span>
+                        <span>{i18nT('Load .tlog')}</span>
                         <input
                           type="file"
                           accept=".tlog,.bin,.mavlink"
@@ -1837,9 +2035,9 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                         data-testid="aeroverify-tlog-selfcheck-btn"
                         onClick={() => void handleQuickTestCurrentTlog()}
                         disabled={!report || tlogBusy}
-                        className="px-3 py-1.5 rounded-md text-xs font-medium border border-cyan-300 dark:border-cyan-800 bg-cyan-50/70 dark:bg-cyan-950/30 text-cyan-800 dark:text-cyan-300 hover:bg-cyan-100/70 dark:hover:bg-cyan-950/60 disabled:opacity-50 transition-colors cursor-pointer"
+                        className="px-3 py-1.5 rounded-md text-xs font-medium border border-brand-300 dark:border-brand-800 bg-brand-50/70 dark:bg-brand-950/30 text-brand-800 dark:text-brand-300 hover:bg-brand-100/70 dark:hover:bg-brand-950/60 disabled:opacity-50 transition-colors cursor-pointer"
                       >
-                        {tlogBusy ? 'Analiz Ediliyor…' : 'Aktif Uçuşu .tlog Teşhis Et'}
+                        {tlogBusy ? i18nT('Analyzing…') : i18nT('Diagnose current flight as .tlog')}
                       </button>
                     </div>
 
@@ -1850,37 +2048,37 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                     )}
 
                     {tlogReport && (
-                      <div data-testid="aeroverify-tlog-report" className="p-3 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2 text-xs">
+                      <div data-testid="aeroverify-tlog-report" className="p-3 rounded-md border border-ink-200 dark:border-ink-800 bg-ink-50 dark:bg-ink-950 space-y-2 text-xs">
                         <div className="flex flex-wrap items-center justify-between gap-2 font-mono tabular-nums">
-                          <span className="font-semibold text-slate-900 dark:text-slate-100">
-                            {tlogReport.totalFrames} çerçeve · {(tlogReport.totalBytes / 1024).toFixed(1)} KB · {tlogReport.durationS}s
+                          <span className="font-semibold text-ink-900 dark:text-ink-100">
+                            {tlogReport.totalFrames} {i18nT('frames ·')} {(tlogReport.totalBytes / 1024).toFixed(1)} KB · {tlogReport.durationS}s
                           </span>
                           <span className={tlogReport.crcCorruptedFrames === 0 ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-rose-600 dark:text-rose-400 font-semibold'}>
-                            CRC %{tlogReport.crcIntegrityPct.toFixed(1)}
+                            CRC {pct(tlogReport.crcIntegrityPct.toFixed(1))}
                           </span>
                         </div>
-                        <div className="font-mono tabular-nums text-[11px] text-slate-600 dark:text-slate-400">
+                        <div className="font-mono tabular-nums text-[12px] text-ink-600 dark:text-ink-400">
                           MinV: {tlogReport.telemetrySummary.minBatteryV !== null ? `${tlogReport.telemetrySummary.minBatteryV.toFixed(2)}V` : '—'}
                           {' · '}MaxRoll: {tlogReport.telemetrySummary.maxRollDeg.toFixed(1)}°
-                          {' · '}GPS Kesinti: {tlogReport.telemetrySummary.gpsOutageFrames}
+                          {' · '}{i18nT('GPS outage:')} {tlogReport.telemetrySummary.gpsOutageFrames}
                           {' · '}EKF Var: {tlogReport.telemetrySummary.maxEkfPosVar.toFixed(2)}
                         </div>
-                        <ul className="space-y-1 text-[11px] text-slate-700 dark:text-slate-300">
+                        <ul className="space-y-1 text-[12px] text-ink-700 dark:text-ink-300">
                           {tlogReport.detectedAnomalies.map((an, idx) => (
                             <li key={idx}>• {an}</li>
                           ))}
                         </ul>
-                        <div className="pt-1 flex items-center justify-between gap-2 border-t border-slate-200 dark:border-slate-800">
-                          <span className="font-mono text-[11px] text-slate-500">
-                            Önerilen SITL: <strong className="text-cyan-700 dark:text-cyan-400">{tlogReport.recommendedScenarioId}</strong>
+                        <div className="pt-1 flex items-center justify-between gap-2 border-t border-ink-200 dark:border-ink-800">
+                          <span className="font-mono text-[12px] text-ink-500">
+                            {i18nT('Suggested SITL:')} <strong className="text-brand-700 dark:text-brand-400">{tlogReport.recommendedScenarioId}</strong>
                           </span>
                           <button
                             type="button"
                             data-testid="aeroverify-tlog-replay-btn"
                             onClick={handleReplayTlogInSitl}
-                            className="px-2.5 py-1 rounded text-[11px] font-semibold bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:opacity-90 cursor-pointer"
+                            className="px-2.5 py-1 rounded text-[12px] font-semibold bg-ink-900 dark:bg-ink-100 text-white dark:text-ink-900 hover:opacity-90 cursor-pointer"
                           >
-                            SITL&apos;de Yeniden Canlandır →
+                            {i18nT('Replay in SITL →')}
                           </button>
                         </div>
                       </div>
@@ -1888,23 +2086,23 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                   </div>
 
                   {/* Card 2: Bidirectional MAVLink v2 Command + Safe Loopback UDP Bridge */}
-                  <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 space-y-3">
+                  <div className="p-4 rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900/70 space-y-3">
                     <div>
-                      <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                        Çift Yönlü MAVLink v2 Komut & Loopback UDP Köprüsü
+                      <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-100">
+                        {i18nT('Two-way MAVLink v2 command & loopback UDP bridge')}
                       </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        GCS → Araç (PARAM_SET / COMMAND_LONG / MISSION_ITEM_INT) gerçek 0xFD paket gönderimi ve yerel <code className="font-mono">127.0.0.1</code> UDP yayını.
+                      <p className="text-xs text-ink-500 dark:text-ink-400">
+                        {i18nT('GCS → vehicle (PARAM_SET / COMMAND_LONG / MISSION_ITEM_INT) real 0xFD packet sending and local')} <code className="font-mono">127.0.0.1</code> {i18nT('UDP broadcast.')}
                       </p>
                     </div>
 
                     <div className="space-y-2 text-xs">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <select
-                          aria-label="MAVLink komut türü"
+                          aria-label={i18nT('MAVLink command type')}
                           value={mavCmdAction}
                           onChange={(e) => setMavCmdAction(e.target.value as 'PARAM_SET' | 'COMMAND_LONG' | 'MISSION_ITEM_INT')}
-                          className="px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-xs"
+                          className="px-2.5 py-1.5 rounded-md border border-ink-200 dark:border-ink-700 bg-ink-50 dark:bg-ink-950 font-mono text-xs"
                         >
                           <option value="PARAM_SET">PARAM_SET (#23)</option>
                           <option value="COMMAND_LONG">COMMAND_LONG (#76)</option>
@@ -1914,20 +2112,20 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                         {mavCmdAction === 'PARAM_SET' && (
                           <input
                             type="text"
-                            aria-label="Parametre adı"
+                            aria-label={i18nT('Parameter name')}
                             value={mavParamId}
                             onChange={(e) => setMavParamId(e.target.value)}
-                            className="px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-xs"
+                            className="px-2.5 py-1.5 rounded-md border border-ink-200 dark:border-ink-700 bg-ink-50 dark:bg-ink-950 font-mono text-xs"
                           />
                         )}
 
                         {mavCmdAction === 'COMMAND_LONG' && (
                           <div className="flex gap-1.5">
                             <select
-                              aria-label="MAVLink uzun komut"
+                              aria-label={i18nT('MAVLink long command')}
                               value={mavLongCmd}
                               onChange={(e) => setMavLongCmd(e.target.value)}
-                              className="flex-1 min-w-0 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-xs"
+                              className="flex-1 min-w-0 px-2.5 py-1.5 rounded-md border border-ink-200 dark:border-ink-700 bg-ink-50 dark:bg-ink-950 font-mono text-xs"
                             >
                               <option value="MAV_CMD_NAV_RETURN_TO_LAUNCH">RTL (#20)</option>
                               <option value="MAV_CMD_NAV_LAND">LAND (#21)</option>
@@ -1940,9 +2138,9 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                               data-testid="aeroverify-mavcmd-send-btn"
                               disabled={mavCmdBusy}
                               onClick={() => void handleSendMavlinkCommand()}
-                              className="px-3 py-1.5 rounded-md text-xs font-semibold bg-cyan-600 hover:bg-cyan-700 text-white disabled:opacity-50 shrink-0 cursor-pointer"
+                              className="px-3 py-1.5 rounded-md text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white disabled:opacity-50 shrink-0 cursor-pointer"
                             >
-                              Gönder
+                              {i18nT('Send')}
                             </button>
                           </div>
                         )}
@@ -1951,20 +2149,20 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                           <div className="flex gap-1.5">
                             <input
                               type="number"
-                              aria-label="Waypoint irtifa (m)"
+                              aria-label={i18nT('Waypoint altitude (m)')}
                               value={mavWpAlt}
                               onChange={(e) => setMavWpAlt(e.target.value)}
-                              placeholder="İrtifa (m)"
-                              className="flex-1 min-w-0 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-xs"
+                              placeholder={i18nT('Altitude (m)')}
+                              className="flex-1 min-w-0 px-2.5 py-1.5 rounded-md border border-ink-200 dark:border-ink-700 bg-ink-50 dark:bg-ink-950 font-mono text-xs"
                             />
                             <button
                               type="button"
                               data-testid="aeroverify-mavcmd-send-btn"
                               disabled={mavCmdBusy}
                               onClick={() => void handleSendMavlinkCommand()}
-                              className="px-3 py-1.5 rounded-md text-xs font-semibold bg-cyan-600 hover:bg-cyan-700 text-white disabled:opacity-50 shrink-0 cursor-pointer"
+                              className="px-3 py-1.5 rounded-md text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white disabled:opacity-50 shrink-0 cursor-pointer"
                             >
-                              Yükle
+                              {i18nT('Load')}
                             </button>
                           </div>
                         )}
@@ -1975,19 +2173,19 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                           <input
                             type="number"
                             step="0.001"
-                            aria-label="Parametre değeri"
+                            aria-label={i18nT('Parameter value')}
                             value={mavParamVal}
                             onChange={(e) => setMavParamVal(e.target.value)}
-                            className="flex-1 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-xs"
+                            className="flex-1 px-2.5 py-1.5 rounded-md border border-ink-200 dark:border-ink-700 bg-ink-50 dark:bg-ink-950 font-mono text-xs"
                           />
                           <button
                             type="button"
                             data-testid="aeroverify-mavcmd-send-btn"
                             disabled={mavCmdBusy}
                             onClick={() => void handleSendMavlinkCommand()}
-                            className="px-4 py-1.5 rounded-md text-xs font-semibold bg-cyan-600 hover:bg-cyan-700 text-white disabled:opacity-50 shrink-0 cursor-pointer"
+                            className="px-4 py-1.5 rounded-md text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white disabled:opacity-50 shrink-0 cursor-pointer"
                           >
-                            PARAM_SET Gönder
+                            {i18nT('Send PARAM_SET')}
                           </button>
                         </div>
                       )}
@@ -1998,32 +2196,32 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                     )}
 
                     {mavCmdResult && (
-                      <div data-testid="aeroverify-mavcmd-result" className="p-2.5 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 font-mono text-[11px] space-y-1">
+                      <div data-testid="aeroverify-mavcmd-result" className="p-2.5 rounded-md border border-ink-200 dark:border-ink-800 bg-ink-50 dark:bg-ink-950 font-mono text-[12px] space-y-1">
                         <div className="text-emerald-600 dark:text-emerald-400 font-semibold">
                           ● {mavCmdResult.statusText}
                         </div>
-                        <div className="text-slate-600 dark:text-slate-400 truncate">
+                        <div className="text-ink-600 dark:text-ink-400 truncate">
                           TX [{mavCmdResult.txFrame.msgName} #{mavCmdResult.txFrame.msgid} · CRC {mavCmdResult.txFrame.crcHex}]: {mavCmdResult.txFrame.hex}
                         </div>
-                        <div className="text-slate-600 dark:text-slate-400 truncate">
+                        <div className="text-ink-600 dark:text-ink-400 truncate">
                           RX [{mavCmdResult.rxFrame.msgName} #{mavCmdResult.rxFrame.msgid} · CRC {mavCmdResult.rxFrame.crcHex}]: {mavCmdResult.rxFrame.hex}
                         </div>
                       </div>
                     )}
 
                     {/* Loopback UDP Bridge */}
-                    <div className="pt-2.5 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                    <div className="pt-2.5 border-t border-ink-200 dark:border-ink-800 flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2 text-xs">
-                        <Wifi className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
-                        <span className="font-mono text-slate-600 dark:text-slate-400">udp://127.0.0.1:</span>
+                        <Wifi className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
+                        <span className="font-mono text-ink-600 dark:text-ink-400">udp://127.0.0.1:</span>
                         <input
                           type="number"
-                          aria-label="Loopback UDP portu"
+                          aria-label={i18nT('Loopback UDP port')}
                           min={1024}
                           max={65535}
                           value={udpPort}
                           onChange={(e) => setUdpPort(e.target.value)}
-                          className="w-20 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-xs"
+                          className="w-20 px-2 py-1 rounded border border-ink-200 dark:border-ink-700 bg-ink-50 dark:bg-ink-950 font-mono text-xs"
                         />
                       </div>
                       <button
@@ -2031,9 +2229,9 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                         data-testid="aeroverify-udp-btn"
                         disabled={udpBusy || !report}
                         onClick={() => void handleStreamUdpLoopback()}
-                        className="px-3 py-1.5 rounded-md text-xs font-medium border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                        className="px-3 py-1.5 rounded-md text-xs font-medium border border-ink-200 dark:border-ink-700 bg-ink-50 dark:bg-ink-900 text-ink-800 dark:text-ink-200 hover:bg-ink-100 dark:hover:bg-ink-800 disabled:opacity-50 cursor-pointer"
                       >
-                        {udpBusy ? 'Gönderiliyor…' : 'UDP Yayın Testi (Loopback)'}
+                        {udpBusy ? i18nT('Sending…') : i18nT('UDP broadcast test (loopback)')}
                       </button>
                     </div>
 
@@ -2042,11 +2240,11 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                     )}
 
                     {udpResult && (
-                      <div data-testid="aeroverify-udp-result" className="px-2.5 py-2 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 font-mono tabular-nums text-[11px] flex flex-wrap items-center justify-between gap-2">
-                        <span className={udpResult.loopbackVerified ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-cyan-700 dark:text-cyan-400'}>
-                          {udpResult.loopbackVerified ? '● LOOPBACK DOĞRULANDI' : '● UDP GÖNDERİLDİ'} · {udpResult.packetsSent} paket ({udpResult.bytesSent} B)
+                      <div data-testid="aeroverify-udp-result" className="px-2.5 py-2 rounded-md border border-ink-200 dark:border-ink-800 bg-ink-50 dark:bg-ink-950 font-mono tabular-nums text-[12px] flex flex-wrap items-center justify-between gap-2">
+                        <span className={udpResult.loopbackVerified ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-brand-700 dark:text-brand-400'}>
+                          {udpResult.loopbackVerified ? i18nT('● Loopback verified') : i18nT('● UDP sent')} · {udpResult.packetsSent} {i18nT('packets (')}{udpResult.bytesSent} B)
                         </span>
-                        <span className="text-slate-500">
+                        <span className="text-ink-500">
                           {udpResult.host}:{udpResult.port} · {udpResult.durationMs}ms
                         </span>
                       </div>
@@ -2055,14 +2253,14 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                 </div>
 
                 {/* Independent Hex CRC Inspector */}
-                <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 space-y-3">
+                <div className="p-4 rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900/70 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                        Bağımsız MAVLink v2 İkili CRC-16/MCRF4XX Doğrulayıcı
+                      <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-100">
+                        {i18nT('Independent MAVLink v2 binary CRC-16/MCRF4XX checker')}
                       </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Aşağıdaki listeden bir pakete tıklayın veya 1 bayt bozarak X.25 CRC kontrolünün yakalayışını canlı test edin.
+                      <p className="text-xs text-ink-500 dark:text-ink-400">
+                        {i18nT('Click a packet in the list below, or corrupt 1 byte to watch the X.25 CRC check catch it live.')}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -2072,15 +2270,15 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                         disabled={!inspectHex}
                         className="px-3 py-1.5 rounded-md text-xs font-medium border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-100/70 dark:hover:bg-amber-950/60 disabled:opacity-50 transition-colors cursor-pointer"
                       >
-                        1 Bayt Boz & Test Et
+                        {i18nT('Corrupt 1 byte & test')}
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleInspectMavlink(inspectHex)}
                         disabled={!inspectHex}
-                        className="px-3 py-1.5 rounded-md text-xs font-semibold bg-cyan-600 hover:bg-cyan-700 text-white disabled:opacity-50 transition-colors cursor-pointer"
+                        className="px-3 py-1.5 rounded-md text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white disabled:opacity-50 transition-colors cursor-pointer"
                       >
-                        MCP ile Doğrula
+                        {i18nT('Verify via MCP')}
                       </button>
                     </div>
                   </div>
@@ -2090,16 +2288,16 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                     value={inspectHex}
                     onChange={(e) => setInspectHex(e.target.value)}
                     placeholder="FD..."
-                    aria-label="MAVLink v2 hex çerçevesi"
-                    className="w-full px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-xs text-slate-800 dark:text-slate-200"
+                    aria-label={i18nT('MAVLink v2 hex frame')}
+                    className="w-full px-3 py-2 rounded-md border border-ink-200 dark:border-ink-700 bg-ink-50 dark:bg-ink-950 font-mono text-xs text-ink-800 dark:text-ink-200"
                   />
 
                   {inspectResult && (
-                    <div className="p-3 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 font-mono text-xs space-y-1">
+                    <div className="p-3 rounded-md border border-ink-200 dark:border-ink-800 bg-ink-50 dark:bg-ink-950 font-mono text-xs space-y-1">
                       <div className={inspectResult.crcValid ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-rose-600 dark:text-rose-400 font-semibold'}>
-                        {inspectResult.crcValid ? '● CRC-16/X.25 GEÇERLİ' : '✖ CRC UYUŞMAZLIĞI / BOZUK ÇERÇEVE'}
+                        {inspectResult.crcValid ? i18nT('● CRC-16/X.25 valid') : i18nT('✖ CRC mismatch / corrupt frame')}
                       </div>
-                      <pre className="text-[11px] text-slate-600 dark:text-slate-400 overflow-x-auto">
+                      <pre className="text-[12px] text-ink-600 dark:text-ink-400 overflow-x-auto">
                         {JSON.stringify(inspectResult, null, 2)}
                       </pre>
                     </div>
@@ -2108,59 +2306,59 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
 
                 {/* Message Filter Bar */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-200/60 dark:bg-slate-900">
+                  <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-ink-200/60 dark:bg-ink-900">
                     {['ALL', 'HEARTBEAT', 'SYS_STATUS', 'ATTITUDE', 'GPS_RAW_INT', 'EKF_STATUS_REPORT', 'MISSION_ITEM_INT', 'MISSION_ACK', 'STATUSTEXT'].map((m) => (
                       <button
                         key={m}
                         type="button"
                         onClick={() => setMavFilter(m)}
-                        className={`px-2.5 py-1 rounded text-[11px] font-mono transition-colors cursor-pointer ${
+                        className={`px-2.5 py-1 rounded text-[12px] font-mono transition-colors cursor-pointer ${
                           mavFilter === m
-                            ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold'
-                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                            ? 'bg-white dark:bg-ink-800 text-ink-900 dark:text-white font-semibold'
+                            : 'text-ink-600 dark:text-ink-400 hover:text-ink-900 dark:hover:text-ink-200'
                         }`}
                       >
-                        {m === 'ALL' ? 'Tümü' : m}
+                        {m === 'ALL' ? i18nT('All') : m}
                       </button>
                     ))}
                   </div>
-                  <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                    {filteredMavFrames.length} ikili çerçeve
+                  <span className="text-xs font-mono tabular-nums text-ink-500 dark:text-ink-400">
+                    {filteredMavFrames.length} {i18nT('binary frames')}
                   </span>
                 </div>
 
                 {/* Wire Frame Table */}
-                <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 overflow-x-auto">
+                <div className="rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900/70 overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
+                      <tr className="border-b border-ink-200 dark:border-ink-800 text-[12px] text-ink-500 dark:text-ink-400">
                         <th className="py-2.5 px-3 font-medium">Seq</th>
-                        <th className="py-2.5 px-3 font-medium">Mesaj</th>
-                        <th className="py-2.5 px-3 font-medium">Zaman</th>
+                        <th className="py-2.5 px-3 font-medium">{i18nT('Message')}</th>
+                        <th className="py-2.5 px-3 font-medium">{i18nT('Time')}</th>
                         <th className="py-2.5 px-3 font-medium">CRC</th>
-                        <th className="py-2.5 px-3 font-medium">Çözümlenmiş Alanlar</th>
+                        <th className="py-2.5 px-3 font-medium">{i18nT('Decoded fields')}</th>
                         <th className="py-2.5 px-3 font-medium">Hex (0xFD)</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 font-mono tabular-nums">
+                    <tbody className="divide-y divide-ink-100 dark:divide-ink-800/80 font-mono tabular-nums">
                       {filteredMavFrames.slice(0, 45).map((f: AeroMavlinkFrame, idx: number) => (
                         <tr
                           key={`${f.seq}-${f.timestampMs}-${idx}`}
                           onClick={() => void handleInspectMavlink(f.hex)}
-                          className="hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer"
+                          className="hover:bg-ink-50 dark:hover:bg-ink-800/50 cursor-pointer"
                         >
-                          <td className="py-2 px-3 text-slate-500">#{f.seq}</td>
-                          <td className="py-2 px-3 font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                          <td className="py-2 px-3 text-ink-500">#{f.seq}</td>
+                          <td className="py-2 px-3 font-semibold text-ink-800 dark:text-ink-200 whitespace-nowrap">
                             {f.msgName} ({f.msgid})
                           </td>
-                          <td className="py-2 px-3 text-slate-500 whitespace-nowrap">{(f.timestampMs / 1000).toFixed(2)}s</td>
+                          <td className="py-2 px-3 text-ink-500 whitespace-nowrap">{(f.timestampMs / 1000).toFixed(2)}s</td>
                           <td className={`py-2 px-3 whitespace-nowrap ${f.crcValid ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600'}`}>
                             {f.crcHex}
                           </td>
-                          <td className="py-2 px-3 text-[11px] text-slate-600 dark:text-slate-400 max-w-[260px] truncate">
+                          <td className="py-2 px-3 text-[12px] text-ink-600 dark:text-ink-400 max-w-[260px] truncate">
                             {JSON.stringify(f.fields)}
                           </td>
-                          <td className="py-2 px-3 text-[11px] text-slate-500 max-w-[180px] truncate">
+                          <td className="py-2 px-3 text-[12px] text-ink-500 max-w-[180px] truncate">
                             {f.hex}
                           </td>
                         </tr>
@@ -2174,19 +2372,19 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
             {activeTab === 'mcp' && (
               <section className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                 {/* Live MCP JSON-RPC 2.0 Tool Runner */}
-                <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 space-y-3">
+                <div className="p-4 rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900/70 space-y-3">
                   <div>
-                    <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                      Canlı MCP JSON-RPC 2.0 Araç Konsolu
+                    <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-100">
+                      {i18nT('Live MCP JSON-RPC 2.0 tool console')}
                     </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Protokol {status?.protocolVersion ?? '2024-11-05'} · Stdio ve HTTP üzerinden aynı araç kayıt defteri.
+                    <p className="text-xs text-ink-500 dark:text-ink-400">
+                      {i18nT('Protocol')} {status?.protocolVersion ?? '2024-11-05'} {i18nT('· Same tool registry over stdio and HTTP.')}
                     </p>
                   </div>
 
                   <div className="space-y-2">
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                      MCP Aracı Seç
+                    <label className="block text-xs font-medium text-ink-700 dark:text-ink-300">
+                      {i18nT('Pick an MCP tool')}
                     </label>
                     <select
                       value={mcpToolName}
@@ -2211,7 +2409,7 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                         else if (next === 'export_ardupilot_params') setMcpArgsText(JSON.stringify({ scenarioId: selectedScenarioId, airframeType: selectedAirframe, pid: report?.bestRun.pid ?? {} }, null, 2));
                         else setMcpArgsText(JSON.stringify({ scenarioId: selectedScenarioId, airframeType: selectedAirframe }, null, 2));
                       }}
-                      className="w-full px-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-mono"
+                      className="w-full px-3 py-2 rounded-md border border-ink-200 dark:border-ink-700 bg-ink-50 dark:bg-ink-950 text-xs font-mono"
                     >
                       {(status?.tools ?? []).map((t) => (
                         <option key={t.name} value={t.name}>
@@ -2222,14 +2420,14 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                      JSON Argümanları
+                    <label className="block text-xs font-medium text-ink-700 dark:text-ink-300">
+                      {i18nT('JSON arguments')}
                     </label>
                     <textarea
                       rows={5}
                       value={mcpArgsText}
                       onChange={(e) => setMcpArgsText(e.target.value)}
-                      className="w-full p-2.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-xs"
+                      className="w-full p-2.5 rounded-md border border-ink-200 dark:border-ink-700 bg-ink-50 dark:bg-ink-950 font-mono text-xs"
                     />
                   </div>
 
@@ -2237,14 +2435,14 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                     type="button"
                     onClick={() => void handleRunMcpConsole()}
                     disabled={mcpRunning}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-semibold bg-cyan-600 hover:bg-cyan-700 text-white disabled:opacity-60 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white disabled:opacity-60 transition-colors cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    <span>{mcpRunning ? 'Gönderiliyor…' : 'MCP tools/call Çalıştır'}</span>
+                    <span>{mcpRunning ? i18nT('Sending…') : i18nT('Run MCP tools/call')}</span>
                   </button>
 
                   {mcpResponseText && (
-                    <pre className="p-3 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-950 text-cyan-200 font-mono text-[11px] max-h-72 overflow-auto">
+                    <pre className="p-3 rounded-md border border-ink-200 dark:border-ink-800 bg-ink-950 text-brand-200 font-mono text-[12px] max-h-72 overflow-auto">
                       {mcpResponseText}
                     </pre>
                   )}
@@ -2252,34 +2450,34 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
 
                 {/* Registered Tools & Live Audit Log */}
                 <div className="space-y-4">
-                  <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 space-y-2.5">
-                    <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                      Kayıtlı MCP Araçları ({status?.tools.length ?? 19})
+                  <div className="p-4 rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900/70 space-y-2.5">
+                    <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-100">
+                      {i18nT('Registered MCP tools (')}{status?.tools.length ?? 19})
                     </h3>
-                    <div className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
+                    <div className="divide-y divide-ink-100 dark:divide-ink-800/80 text-xs">
                       {(status?.tools ?? []).map((t) => (
                         <div key={t.name} className="py-2">
-                          <div className="font-mono font-semibold text-cyan-700 dark:text-cyan-400">{t.name}</div>
-                          <div className="text-slate-600 dark:text-slate-400 mt-0.5">{t.description}</div>
+                          <div className="font-mono font-semibold text-brand-700 dark:text-brand-400">{t.name}</div>
+                          <div className="text-ink-600 dark:text-ink-400 mt-0.5">{t.description}</div>
                         </div>
                       ))}
                     </div>
                   </div>
 
-                  <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 space-y-2">
-                    <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                      Canlı MCP Çağrı Denetim Günlüğü
+                  <div className="p-4 rounded-lg border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900/70 space-y-2">
+                    <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-100">
+                      {i18nT('Live MCP call audit log')}
                     </h3>
                     {auditLog.length === 0 ? (
-                      <p className="text-xs text-slate-500">Henüz kayıtlı çağrı yok.</p>
+                      <p className="text-xs text-ink-500">{i18nT('No calls logged yet.')}</p>
                     ) : (
-                      <div className="divide-y divide-slate-100 dark:divide-slate-800/80 font-mono tabular-nums text-[11px]">
+                      <div className="divide-y divide-ink-100 dark:divide-ink-800/80 font-mono tabular-nums text-[12px]">
                         {auditLog.slice(0, 10).map((entry) => (
                           <div key={entry.id} className="py-1.5 flex items-center justify-between gap-2">
-                            <span className="truncate text-slate-700 dark:text-slate-300">
+                            <span className="truncate text-ink-700 dark:text-ink-300">
                               {entry.ok ? '●' : '✖'} {entry.toolName ?? entry.method}
                             </span>
-                            <span className="text-slate-500 shrink-0">{entry.durationMs} ms</span>
+                            <span className="text-ink-500 shrink-0">{entry.durationMs} ms</span>
                           </div>
                         ))}
                       </div>
@@ -2309,19 +2507,19 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
             {activeTab === 'replay3d' && (
               <section className="space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="inline-flex items-center gap-1 p-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100/80 dark:bg-slate-900">
+                  <div className="inline-flex items-center gap-1 p-1 rounded-lg border border-ink-200 dark:border-ink-800 bg-ink-100/80 dark:bg-ink-900">
                     <button
                       type="button"
                       data-testid="aeroverify-3d-mode-single"
                       onClick={() => setReplay3dMode('single')}
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                         replay3dMode === 'single'
-                          ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                          ? 'bg-white dark:bg-ink-800 text-ink-900 dark:text-white shadow-xs'
+                          : 'text-ink-600 dark:text-ink-400 hover:text-ink-900 dark:hover:text-ink-200'
                       }`}
                     >
                       <Box className="w-3.5 h-3.5" />
-                      <span>Tek Araç 3B</span>
+                      <span>{i18nT('Single vehicle 3D')}</span>
                     </button>
                     <button
                       type="button"
@@ -2334,12 +2532,12 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                       }}
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                         replay3dMode === 'swarm'
-                          ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                          ? 'bg-white dark:bg-ink-800 text-ink-900 dark:text-white shadow-xs'
+                          : 'text-ink-600 dark:text-ink-400 hover:text-ink-900 dark:hover:text-ink-200'
                       }`}
                     >
                       <Users className="w-3.5 h-3.5" />
-                      <span>Çoklu İHA Sürü 3B</span>
+                      <span>{i18nT('Multi-drone swarm 3D')}</span>
                     </button>
                     <button
                       type="button"
@@ -2352,22 +2550,22 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                       }}
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                         replay3dMode === 'terrain'
-                          ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                          ? 'bg-white dark:bg-ink-800 text-ink-900 dark:text-white shadow-xs'
+                          : 'text-ink-600 dark:text-ink-400 hover:text-ink-900 dark:hover:text-ink-200'
                       }`}
                     >
                       <Mountain className="w-3.5 h-3.5" />
-                      <span>3B Arazi & Engel</span>
+                      <span>{i18nT('3D terrain & obstacles')}</span>
                     </button>
                   </div>
 
                   {replay3dMode === 'swarm' && (
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
                       {(
                         [
-                          { id: 'crossing_corridor', label: 'Çapraz 3 İHA' },
-                          { id: 'v_formation_nfz', label: 'V-Formasyon 4 İHA' },
-                          { id: 'perimeter_swarm', label: 'Devriye 5 İHA' },
+                          { id: 'crossing_corridor', label: i18nT('Crossing, 3 drones') },
+                          { id: 'v_formation_nfz', label: i18nT('V formation, 4 drones') },
+                          { id: 'perimeter_swarm', label: i18nT('Patrol, 5 drones') },
                         ] as const
                       ).map((p) => (
                         <button
@@ -2377,28 +2575,28 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                           onClick={() => void loadSwarm3dPreset(p.id)}
                           className={`px-2 py-1 rounded-md font-mono border transition-colors cursor-pointer disabled:opacity-50 ${
                             swarm3dPreset === p.id && swarm3dReport?.preset === p.id
-                              ? 'border-cyan-500 bg-cyan-50 dark:bg-cyan-950/40 text-cyan-800 dark:text-cyan-300 font-semibold'
-                              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-slate-300'
+                              ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/40 text-brand-800 dark:text-brand-300 font-semibold'
+                              : 'border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 text-ink-600 dark:text-ink-300 hover:border-ink-300'
                           }`}
                         >
                           {p.label}
                         </button>
                       ))}
                       {swarm3dLoading && (
-                        <span className="font-mono text-cyan-600 dark:text-cyan-400">
-                          C++20 sürü hesaplanıyor…
+                        <span className="font-mono text-brand-600 dark:text-brand-400">
+                          {i18nT('Computing the C++20 swarm…')}
                         </span>
                       )}
                     </div>
                   )}
 
                   {replay3dMode === 'terrain' && (
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
                       {(
                         [
-                          { id: 'urban_canyon', label: 'Kentsel Kanyon' },
-                          { id: 'mountain_ridge', label: 'Dağ Sırtı (840m)' },
-                          { id: 'coastal_industrial', label: 'Kıyı & Vinçler' },
+                          { id: 'urban_canyon', label: i18nT('Urban canyon') },
+                          { id: 'mountain_ridge', label: i18nT('Mountain ridge (840 m)') },
+                          { id: 'coastal_industrial', label: i18nT('Coast & cranes') },
                         ] as const
                       ).map((p) => (
                         <button
@@ -2409,16 +2607,16 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                           onClick={() => void loadTerrain3dPreset(p.id)}
                           className={`px-2 py-1 rounded-md font-mono border transition-colors cursor-pointer disabled:opacity-50 ${
                             terrain3dPreset === p.id && terrain3dReport?.preset === p.id
-                              ? 'border-cyan-500 bg-cyan-50 dark:bg-cyan-950/40 text-cyan-800 dark:text-cyan-300 font-semibold'
-                              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-slate-300'
+                              ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/40 text-brand-800 dark:text-brand-300 font-semibold'
+                              : 'border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 text-ink-600 dark:text-ink-300 hover:border-ink-300'
                           }`}
                         >
                           {p.label}
                         </button>
                       ))}
                       {terrain3dLoading && (
-                        <span className="font-mono text-cyan-600 dark:text-cyan-400">
-                          DEM arazi hesaplanıyor…
+                        <span className="font-mono text-brand-600 dark:text-brand-400">
+                          {i18nT('Computing the DEM terrain…')}
                         </span>
                       )}
                     </div>

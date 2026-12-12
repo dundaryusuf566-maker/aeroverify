@@ -1,5 +1,62 @@
 @import "tailwindcss";
+@import "@fontsource-variable/atkinson-hyperlegible-next";
+@import "@fontsource-variable/atkinson-hyperlegible-mono";
 @custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * AeroVerify design tokens
+ *
+ * Direction: an aeronautical-chart workbench. The canvas is chart paper (a faint green-grey), ink is a deep
+ * blue-black, the brand colour is "airspace blue", and the one loud accent is sectional-chart magenta, used
+ * only for targets/waypoints. Typeface: Atkinson Hyperlegible (Braille Institute), chosen for legibility of
+ * dense engineering numbers; its mono cut is used only for raw telemetry, hex frames and parameters.
+ *
+ * `ink` replaces Tailwind's slate and `brand` replaces cyan across the UI, so every panel follows these
+ * tokens; status colours (emerald / amber / rose) stay Tailwind's and are reserved for PASS / WARN / FAIL.
+ */
+@theme {
+  --font-sans: "Atkinson Hyperlegible Next Variable", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-mono: "Atkinson Hyperlegible Mono Variable", ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  /* Slightly larger small text: most of the console's labels are text-xs */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 0.9rem;
+  --text-sm--line-height: 1.35rem;
+
+  --color-ink-50: #f5f7f4;
+  --color-ink-100: #eceeea;
+  --color-ink-200: #dde2db;
+  --color-ink-300: #c4cbc3;
+  --color-ink-400: #96a09a;
+  --color-ink-500: #6b7670;
+  --color-ink-600: #505a56;
+  --color-ink-700: #3c4543;
+  --color-ink-800: #283030;
+  --color-ink-900: #182022;
+  --color-ink-950: #0f1517;
+
+  --color-brand-50: #eff4fd;
+  --color-brand-100: #dde7fa;
+  --color-brand-200: #bacff4;
+  --color-brand-300: #8eb0ec;
+  --color-brand-400: #5b8fe8;
+  --color-brand-500: #3474d9;
+  --color-brand-600: #1f5fbf;
+  --color-brand-700: #194d9c;
+  --color-brand-800: #163f7d;
+  --color-brand-900: #143563;
+  --color-brand-950: #0d2241;
+
+  /* Sectional-chart magenta: targets, waypoints, the active step */
+  --color-target-400: #d76aaf;
+  --color-target-500: #bd3f8f;
+  --color-target-600: #a8327e;
+
+  /* Chart series (validated with the dataviz palette checker, light + dark surfaces) */
+  --color-series-after: #1f5fbf;
+  --color-series-before: #d9622b;
+}
 
 @layer base {
   html,
@@ -7,5 +64,31 @@
   #root {
     height: 100%;
     margin: 0;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    font-feature-settings: "tnum" 1;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  .dark {
+    --color-series-after: #5b8fe8;
+    --color-series-before: #e07a45;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
   }
 }

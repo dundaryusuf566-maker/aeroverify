@@ -33,6 +33,7 @@ import {
   nedToScene3D,
   type Camera3DMode,
 } from './flight3dMath';
+import { t } from './i18n';
 
 interface FlightReplay3DPanelProps {
   report: AeroClosedLoopReport | null;
@@ -850,42 +851,42 @@ export const FlightReplay3DPanel: React.FC<FlightReplay3DPanelProps> = ({
       data-camera-mode={cameraMode}
       data-airframe={airframeType}
       data-playing={playing ? 'true' : 'false'}
-      className="relative w-full h-[580px] rounded-lg border border-slate-200 dark:border-slate-800 bg-[#0b1221] overflow-hidden select-none"
+      className="relative w-full h-[580px] rounded-lg border border-ink-200 dark:border-ink-800 bg-ink-950 overflow-hidden select-none"
     >
       {/* Dedicated isolated WebGL canvas container (never shares DOM children with React HUD) */}
       <div ref={canvasMountRef} className="absolute inset-0" />
 
       {/* Minimal Top-Left Aerospace Telemetry Spec Badge (solid rgba, zero backdrop-blur) */}
-      <div className="pointer-events-none absolute top-3 left-3 z-10 max-w-[330px] rounded-md border border-slate-700/80 bg-[#0f172a]/90 px-3 py-2 text-slate-100">
-        <div className="flex items-center justify-between gap-2 text-[11px]">
-          <span className="font-semibold text-cyan-300 truncate">
-            {airframeMeta.shortLabel} · 3B Hava Sahası
+      <div className="pointer-events-none absolute top-3 left-3 z-10 max-w-[330px] rounded-md border border-ink-700/80 bg-[#182022]/90 px-3 py-2 text-ink-100">
+        <div className="flex items-center justify-between gap-2 text-[12px]">
+          <span className="font-semibold text-brand-300 truncate">
+            {airframeMeta.shortLabel} {t('· 3D airspace')}
           </span>
-          <span className="font-mono text-[10px] text-emerald-400 whitespace-nowrap">
-            {report ? `${report.finalVerdict} ${report.finalScore}/100` : 'BEKLEMEDE'}
+          <span className="font-mono text-[12px] text-emerald-400 whitespace-nowrap">
+            {report ? `${report.finalVerdict} ${report.finalScore}/100` : t('Idle')}
           </span>
         </div>
-        <div className="mt-1 grid grid-cols-3 gap-x-3 gap-y-0.5 font-mono text-[10.5px] tabular-nums text-slate-300">
+        <div className="mt-1 grid grid-cols-3 gap-x-3 gap-y-0.5 font-mono text-[11.5px] tabular-nums text-ink-300">
           <span>
-            <span className="text-slate-500">T </span>
+            <span className="text-ink-500">T </span>
             {hud.timeText}
           </span>
           <span>
-            <span className="text-slate-500">ALT </span>
+            <span className="text-ink-500">ALT </span>
             {hud.altText}
           </span>
           <span>
-            <span className="text-slate-500">SPD </span>
+            <span className="text-ink-500">SPD </span>
             {hud.spdText}
           </span>
         </div>
-        <div className="mt-0.5 flex items-center justify-between gap-2 font-mono text-[10px] text-slate-400">
+        <div className="mt-0.5 flex items-center justify-between gap-2 font-mono text-[12px] text-ink-400">
           <span className="truncate">{hud.attText}</span>
           <span className="text-amber-300 shrink-0">{hud.battText}</span>
         </div>
-        <div className="mt-1 flex items-center gap-3 text-[10px] font-mono text-slate-400 border-t border-slate-800 pt-1">
-          <span className="text-cyan-400">━ Doğrulanmış</span>
-          {showBaseline && <span className="text-rose-400">━ Taban</span>}
+        <div className="mt-1 flex items-center gap-3 text-[12px] font-mono text-ink-400 border-t border-ink-800 pt-1">
+          <span className="text-brand-400">{t('━ Verified')}</span>
+          {showBaseline && <span className="text-rose-400">{t('━ Baseline')}</span>}
           {activeMission && showAirspace && (
             <>
               <span className="text-amber-400">◯ Geofence</span>
@@ -902,40 +903,40 @@ export const FlightReplay3DPanel: React.FC<FlightReplay3DPanelProps> = ({
           data-testid="aeroverify-3d-dock-toggle"
           onClick={() => setDockCollapsed((prev) => !prev)}
           aria-expanded={!dockCollapsed}
-          className="inline-flex items-center gap-1 px-3 py-1 rounded-t-md border border-b-0 border-slate-700/80 bg-[#0f172a]/95 text-[10.5px] font-mono text-slate-300 hover:text-cyan-300 cursor-pointer transition-colors"
+          className="inline-flex items-center gap-1 px-3 py-1 rounded-t-md border border-b-0 border-ink-700/80 bg-[#182022]/95 text-[11.5px] font-mono text-ink-300 hover:text-brand-300 cursor-pointer transition-colors"
         >
           {dockCollapsed ? (
             <>
               <ChevronUp className="w-3 h-3" />
-              <span>Kontrolleri Göster (H)</span>
+              <span>{t('Show controls (H)')}</span>
             </>
           ) : (
             <>
               <ChevronDown className="w-3 h-3" />
-              <span>Kontrolleri Gizle (H)</span>
+              <span>{t('Hide controls (H)')}</span>
             </>
           )}
         </button>
 
         {!dockCollapsed && (
-          <div className="w-full rounded-lg border border-slate-700/80 bg-[#0f172a]/95 px-3 py-2.5 text-slate-100 space-y-2">
+          <div className="w-full rounded-lg border border-ink-700/80 bg-[#182022]/95 px-3 py-2.5 text-ink-100 space-y-2">
             {/* Row 1: Playback + Timeline Scrubber + Speed */}
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 data-testid="aeroverify-3d-play-btn"
                 onClick={() => setPlaying((p) => !p)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-cyan-600 hover:bg-cyan-500 text-white text-[11px] font-semibold cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-brand-600 hover:bg-brand-500 text-white text-[12px] font-semibold cursor-pointer shrink-0"
               >
                 {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                <span>{playing ? 'Duraklat' : 'Oynat'}</span>
+                <span>{playing ? t('Pause') : t('Play')}</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleReset}
-                aria-label="Başa sar ve kamerayı sıfırla"
-                className="p-1.5 rounded border border-slate-700 bg-slate-900 text-slate-300 hover:text-white hover:border-slate-500 cursor-pointer shrink-0"
+                aria-label={t('Rewind and reset the camera')}
+                className="p-1.5 rounded border border-ink-700 bg-ink-900 text-ink-300 hover:text-white hover:border-ink-500 cursor-pointer shrink-0"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
               </button>
@@ -943,29 +944,29 @@ export const FlightReplay3DPanel: React.FC<FlightReplay3DPanelProps> = ({
               <input
                 type="range"
                 data-testid="aeroverify-3d-scrubber"
-                aria-label="3B uçuş zaman çizelgesi"
+                aria-label={t('3D flight timeline')}
                 min={0}
                 max={durationS}
                 step={0.05}
                 value={Math.min(durationS, currentTimeS)}
                 onChange={(e) => handleScrub(Number(e.target.value))}
-                className="flex-1 accent-cyan-400 cursor-pointer"
+                className="flex-1 accent-brand-400 cursor-pointer"
               />
 
-              <span className="font-mono text-[11px] tabular-nums text-slate-300 whitespace-nowrap shrink-0">
+              <span className="font-mono text-[12px] tabular-nums text-ink-300 whitespace-nowrap shrink-0">
                 {currentTimeS.toFixed(1)}s / {durationS.toFixed(1)}s
               </span>
 
-              <div className="inline-flex items-center rounded border border-slate-700 bg-slate-900 p-0.5 shrink-0">
+              <div className="inline-flex items-center rounded border border-ink-700 bg-ink-900 p-0.5 shrink-0">
                 {[0.5, 1, 2].map((sp) => (
                   <button
                     key={sp}
                     type="button"
                     onClick={() => setSpeed(sp)}
-                    className={`px-1.5 py-0.5 rounded font-mono text-[10px] cursor-pointer ${
+                    className={`px-1.5 py-0.5 rounded font-mono text-[12px] cursor-pointer ${
                       speed === sp
-                        ? 'bg-cyan-600 text-white font-semibold'
-                        : 'text-slate-400 hover:text-slate-200'
+                        ? 'bg-brand-600 text-white font-semibold'
+                        : 'text-ink-400 hover:text-ink-200'
                     }`}
                   >
                     {sp}×
@@ -975,14 +976,14 @@ export const FlightReplay3DPanel: React.FC<FlightReplay3DPanelProps> = ({
             </div>
 
             {/* Row 2: Camera Mode Presets + Layer Visibility Toggles */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800 text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-ink-800 text-[12px]">
               <div className="flex items-center gap-1">
-                <Camera className="w-3.5 h-3.5 text-slate-400 mr-1" />
+                <Camera className="w-3.5 h-3.5 text-ink-400 mr-1" />
                 {(
                   [
-                    { id: 'orbit', label: 'Serbest Yörünge' },
-                    { id: 'chase', label: 'Takip Kamerası' },
-                    { id: 'top', label: 'Üstten Bakış' },
+                    { id: 'orbit', label: t('Free orbit') },
+                    { id: 'chase', label: t('Chase camera') },
+                    { id: 'top', label: t('Top-down view') },
                   ] as const
                 ).map((cam) => (
                   <button
@@ -992,8 +993,8 @@ export const FlightReplay3DPanel: React.FC<FlightReplay3DPanelProps> = ({
                     onClick={() => handleSelectCamera(cam.id)}
                     className={`px-2.5 py-1 rounded font-medium cursor-pointer transition-colors ${
                       cameraMode === cam.id
-                        ? 'bg-cyan-600/90 text-white'
-                        : 'bg-slate-900 text-slate-300 border border-slate-700 hover:border-slate-500'
+                        ? 'bg-brand-600/90 text-white'
+                        : 'bg-ink-900 text-ink-300 border border-ink-700 hover:border-ink-500'
                     }`}
                   >
                     {cam.label}
@@ -1009,11 +1010,11 @@ export const FlightReplay3DPanel: React.FC<FlightReplay3DPanelProps> = ({
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border cursor-pointer ${
                     showBaseline
                       ? 'border-rose-500/70 bg-rose-950/50 text-rose-200'
-                      : 'border-slate-700 bg-slate-900 text-slate-400'
+                      : 'border-ink-700 bg-ink-900 text-ink-400'
                   }`}
                 >
                   <Eye className="w-3 h-3" />
-                  <span>Taban Rota</span>
+                  <span>{t('Baseline route')}</span>
                 </button>
                 <button
                   type="button"
@@ -1022,7 +1023,7 @@ export const FlightReplay3DPanel: React.FC<FlightReplay3DPanelProps> = ({
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border cursor-pointer ${
                     showAirspace
                       ? 'border-amber-500/70 bg-amber-950/50 text-amber-200'
-                      : 'border-slate-700 bg-slate-900 text-slate-400'
+                      : 'border-ink-700 bg-ink-900 text-ink-400'
                   }`}
                 >
                   <Shield className="w-3 h-3" />

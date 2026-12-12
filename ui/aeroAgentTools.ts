@@ -2,6 +2,7 @@ import type {
   AeroClosedLoopReport,
   FaultOverrides,
 } from './aeroVerify';
+import { t, pct } from './i18n';
 
 export interface AeroSlashCommand {
   command: string;
@@ -13,98 +14,98 @@ export interface AeroSlashCommand {
 export const AERO_SLASH_COMMANDS: AeroSlashCommand[] = [
   {
     command: '/verify',
-    label: 'Kapalı Döngü Doğrula',
-    description: 'Aktif veya belirtilen senaryoda C++20 + Python kapalı döngü doğrulamasını çalıştırır.',
+    label: 'Closed-loop verify',
+    description: 'Runs the C++20 + Python closed-loop verification on the current or given scenario.',
     template: '/verify wind_energy_crisis',
   },
   {
     command: '/fault',
-    label: 'Özel Arıza Enjekte Et',
-    description: 'Rüzgar (m/s), batarya SoC (%) veya GPS kesintisi (s) ile doğrulama başlatır.',
-    template: '/fault rüzgar=-13 soc=48 gps=10',
+    label: 'Inject a custom fault',
+    description: 'Starts a verification with wind (m/s), battery SoC (%) or a GPS outage (s).',
+    template: '/fault wind=-13 soc=48 gps=10',
   },
   {
     command: '/pid',
-    label: 'PID Kazancı Dene',
-    description: 'Verilen rollP / rateD kazançlarını taban uçuşla MCP tune_pid_gains üzerinden karşılaştırır.',
+    label: 'Try PID gains',
+    description: 'Compares the given rollP / rateD gains with the baseline flight via MCP tune_pid_gains.',
     template: '/pid rollP=5.2 rateD=0.018',
   },
   {
     command: '/montecarlo',
-    label: 'Monte Carlo Stres & P95',
-    description: 'Rüzgar, batarya, yük ve motor verimini rastgeleleştirerek istatistiksel P05/P95 güvenlik zarfı üretir.',
+    label: 'Monte Carlo stress & P95',
+    description: 'Randomizes wind, battery, payload and motor efficiency to produce a statistical P05/P95 safety envelope.',
     template: '/montecarlo 16',
   },
   {
     command: '/mission',
-    label: 'Çoklu Waypoint & Geofence',
-    description: '4 noktalı tarama rotası, 46m silindirik geofence ve Yasak Bölge (NFZ) kaçınma doğrulaması çalıştırır.',
+    label: 'Multi-waypoint & geofence',
+    description: 'Runs a 4-point survey route with a 46 m cylindrical geofence and a no-fly zone (NFZ) avoidance check.',
     template: '/mission geofence nfz',
   },
   {
     command: '/benchmark',
-    label: '6-Senaryo Regresyon Matrisi',
-    description: 'Tüm 6 SITL senaryosunu art arda doğrular ve karşılaştırmalı regresyon tablosu üretir.',
+    label: '6-scenario regression matrix',
+    description: 'Verifies all 6 SITL scenarios one after another and produces a comparative regression table.',
     template: '/benchmark',
   },
   {
     command: '/council',
-    label: '3-Uzmanlı GNC Konseyi',
-    description: 'Kontrol, Enerji ve Navigasyon uzmanlarıyla mevcut uçuş raporunu değerlendirir.',
+    label: '3-expert GNC council',
+    description: 'Reviews the current flight report with control, energy and navigation experts.',
     template: '/council',
   },
   {
     command: '/crc',
-    label: 'MAVLink CRC Denetimi',
-    description: 'Son uçuşun gerçek 0xFD MAVLink v2 paketini bağımsız X.25 CRC-16/MCRF4XX ile doğrular.',
+    label: 'MAVLink CRC check',
+    description: 'Checks the last flight\'s real 0xFD MAVLink v2 packet with an independent X.25 CRC-16/MCRF4XX.',
     template: '/crc',
   },
   {
     command: '/chain',
-    label: 'Çok Adımlı Otonom Zincir',
-    description: 'Uçuş kaydı analizi → Kapalı Döngü SITL → Monte Carlo P95 → GNC Konseyi → CI/CD Kapısı zincirini tek komutta yürütür.',
+    label: 'Multi-step autonomous chain',
+    description: 'Runs the flight-log analysis → closed-loop SITL → Monte Carlo P95 → GNC council → CI/CD gate chain in one command.',
     template: '/chain log-to-release',
   },
   {
     command: '/swarm',
-    label: 'Çoklu İHA Sürü & Çarpışma Önleme',
-    description: '2-5 adet İHA için C++20 SITL 3B ayrıştırma (Hibrit 3B / İrtifa Katmanlama / Yanal Koridor) doğrulaması çalıştırır.',
+    label: 'Multi-drone swarm & collision avoidance',
+    description: 'Runs a C++20 SITL 3D separation check (hybrid 3D / altitude layering / lateral corridor) for 2–5 drones.',
     template: '/swarm crossing',
   },
   {
     command: '/px4',
-    label: 'PX4 .params Dışa Aktar',
-    description: 'Doğrulanmış PID, failsafe, EKF2 ve Geofence parametrelerini QGroundControl 5-sütunlu PX4 .params formatında üretir.',
+    label: 'Export PX4 .params',
+    description: 'Produces the verified PID, failsafe, EKF2 and geofence parameters in QGroundControl\'s 5-column PX4 .params format.',
     template: '/px4',
   },
   {
     command: '/diff',
-    label: 'Sürüm / Uçuş Farkı (Diff)',
-    description: 'İki gövdeyi veya Taban vs Doğrulanmış uçuşu C++20 SITL üzerinde karşılaştırıp KPI + ArduPilot/PX4 fark raporu üretir.',
+    label: 'Version / flight diff',
+    description: 'Compares two airframes, or the baseline vs the verified flight, on the C++20 SITL and produces a KPI + ArduPilot/PX4 diff report.',
     template: '/diff quad vtol',
   },
   {
     command: '/bode',
-    label: 'Bode Marjı & FFT Çentik Filtre',
-    description: 'Açık çevrim faz/kazanç marjı (PM/GM) ve 400 Hz FFT jiroskop titreşim spektrumu ile INS_HNTCH / IMU_GYRO_NF tasarlar.',
+    label: 'Bode margin & FFT notch filter',
+    description: 'Designs INS_HNTCH / IMU_GYRO_NF from the open-loop phase/gain margin (PM/GM) and the 400 Hz FFT gyro vibration spectrum.',
     template: '/bode',
   },
   {
     command: '/terrain',
-    label: '3B Arazi & Engel Haritası (AGL/MSL)',
-    description: '3B DEM yükselti profili, lazer altimetre AGL arazi takibi ve bina/kule/silo 3B engel kaçınma doğrulaması çalıştırır.',
+    label: '3D terrain & obstacle map (AGL/MSL)',
+    description: 'Runs a 3D DEM elevation profile, laser-altimeter AGL terrain following and a 3D building/tower/silo obstacle-avoidance check.',
     template: '/terrain mountain',
   },
   {
     command: '/archive',
-    label: 'Kalıcı Sürüm & Regresyon Arşivi',
-    description: 'Disk tabanlı sürüm geçmişini, trend grafiklerini ve iki geçmiş sürüm arası (A vs B) regresyon farkını getirir.',
+    label: 'Version & regression archive',
+    description: 'Fetches the on-disk version history, trend charts and the regression diff between two past versions (A vs B).',
     template: '/archive diff v1.4.0-rc1 v1.6.0',
   },
   {
     command: '/memory',
-    label: 'Uçuş Hafızasına Kaydet',
-    description: 'Doğrulanmış son parametre setini kalıcı uçuş hafızasına altın referans olarak kaydeder.',
+    label: 'Save to flight memory',
+    description: 'Saves the last verified parameter set to flight memory as a golden reference.',
     template: '/memory',
   },
 ];
@@ -223,17 +224,17 @@ export function parseAgentIntent(
     const minSeparationM = Math.max(4, Math.min(20, Number((rawSep ?? 8).toFixed(1))));
 
     return {
-      intentSummary: `${vehicleCount} İHA sürü çarpışma önleme doğrulaması (${preset} · ${strategy}, min ${minSeparationM}m)`,
+      intentSummary: t('{0}-drone swarm collision-avoidance check ({1} · {2}, min {3} m)', { 0: vehicleCount, 1: preset, 2: strategy, 3: minSeparationM }),
       thinkingSteps: [
-        `Sürü senaryosu seçildi: ${preset} (${vehicleCount} adet bağımsız C++20 400 Hz İHA, sysid 1..${vehicleCount}).`,
-        `Önce eşzamanlı taban (ayrıştırmasız) uçuş çalıştırılarak gerçek 3B çarpışma ihlalleri ölçülecek.`,
-        `Ardından ${strategy} stratejisiyle 3B ayrıştırma uygulanıp minimum ≥ ${minSeparationM}m mesafe ve %100 MAVLink CRC doğrulanacak.`,
+        t('Swarm scenario selected: {0} ({1} independent C++20 400 Hz drones, sysid 1..{2}).', { 0: preset, 1: vehicleCount, 2: vehicleCount }),
+        t('First a simultaneous baseline flight (no separation) measures the real 3D collision violations.'),
+        t('Then {0} 3D separation is applied and a minimum distance of ≥ {1} m and 100% MAVLink CRC are verified.', { 0: strategy, 1: minSeparationM }),
       ],
       actions: [
         {
           kind: 'verify_swarm_coordination',
           toolName: 'verify_swarm_coordination',
-          rationale: `${vehicleCount} araçlık sürü için C++20 SITL 3B ayrıştırma ve çiftler arası mesafe doğrulaması yürüt`,
+          rationale: t('Run the C++20 SITL 3D separation and pairwise distance check for a {0}-vehicle swarm', { 0: vehicleCount }),
           scenarioId: 'mission_geofence_rtl',
           args: {
             preset,
@@ -291,17 +292,17 @@ export function parseAgentIntent(
     }
 
     return {
-      intentSummary: `Bode Faz/Kazanç Marjı & 400 Hz FFT Çentik Filtre Analizi (${airframeType} · ${axis.toUpperCase()})`,
+      intentSummary: t('Bode phase/gain margin & 400 Hz FFT notch filter analysis ({0} · {1})', { 0: airframeType, 1: axis.toUpperCase() }),
       thinkingSteps: [
-        `${airframeType} gövdesi için açık çevrim Bode frekans yanıtı (0.5–180 Hz) ve PM/GM kararlılık marjları hesaplanacak.`,
-        `400 Hz jiroskop akışı üzerinde Radix-2 FFT uygulanarak baskın motor/pervane harmonikleri tespit edilecek.`,
-        `Kademeli biquad çentik filtresi doğrulanıp ArduPilot (INS_HNTCH_*) ve PX4 (IMU_GYRO_NF*) parametreleri üretilecek.`,
+        t('The open-loop Bode frequency response (0.5–180 Hz) and PM/GM stability margins will be computed for the {0} airframe.', { 0: airframeType }),
+        t('A Radix-2 FFT on the 400 Hz gyro stream will find the dominant motor/propeller harmonics.'),
+        t('The cascaded biquad notch filter will be verified and ArduPilot (INS_HNTCH_*) and PX4 (IMU_GYRO_NF*) parameters generated.'),
       ],
       actions: [
         {
           kind: 'analyze_frequency_and_notch',
           toolName: 'analyze_frequency_and_notch',
-          rationale: 'Bode faz/kazanç marjı ve 400 Hz FFT harmonik çentik filtre analizini yürüt',
+          rationale: t('Run the Bode phase/gain margin and 400 Hz FFT harmonic notch filter analysis'),
           scenarioId,
           args,
         },
@@ -351,17 +352,17 @@ export function parseAgentIntent(
     };
 
     return {
-      intentSummary: `3B Arazi DEM & Engel Kaçınma Doğrulaması (${preset} · ${airframeType})`,
+      intentSummary: t('3D terrain DEM & obstacle-avoidance check ({0} · {1})', { 0: preset, 1: airframeType }),
       thinkingSteps: [
-        `${preset} DEM yükselti haritası (MSL) ve 3B bina/kule/silo engelleri modellenecek.`,
-        'Ham sabit barometrik MSL uçuşu ile LiDAR AGL arazi takibi + 3B engel kaçınma koridoru karşılaştırılacak.',
-        '0 CFIT / 0 çarpışma koşulu doğrulanıp ArduPilot (TERRAIN_* / OA_*) ve PX4 (MPC_ALT_MODE / CP_DIST) parametreleri üretilecek.',
+        t('The {0} DEM elevation map (MSL) and 3D building/tower/silo obstacles will be modelled.', { 0: preset }),
+        t('A raw fixed barometric MSL flight will be compared with LiDAR AGL terrain following + a 3D obstacle-avoidance corridor.'),
+        t('The 0 CFIT / 0 collision condition will be verified and ArduPilot (TERRAIN_* / OA_*) and PX4 (MPC_ALT_MODE / CP_DIST) parameters generated.'),
       ],
       actions: [
         {
           kind: 'verify_terrain_obstacles',
           toolName: 'verify_terrain_obstacles',
-          rationale: '3B Arazi & Engel Haritası (AGL/MSL) doğrulamasını yürüt',
+          rationale: t('Run the 3D terrain & obstacle map (AGL/MSL) check'),
           scenarioId,
           args,
         },
@@ -382,16 +383,16 @@ export function parseAgentIntent(
       const entryAId = versionTags[0];
       const entryBId = versionTags[1];
       return {
-        intentSummary: `Geçmiş Sürüm Regresyon Diff: ${entryAId} → ${entryBId}`,
+        intentSummary: t('Past-version regression diff: {0} → {1}', { 0: entryAId, 1: entryBId }),
         thinkingSteps: [
-          `Kalıcı disk arşivinden ${entryAId} ve ${entryBId} sürümleri çekilecek.`,
-          '10 telemetri metriği + ArduPilot (.param) ve PX4 (.params) parametre farkları hesaplanacak.',
+          t('Versions {0} and {1} will be pulled from the on-disk archive.', { 0: entryAId, 1: entryBId }),
+          t('10 telemetry metrics + ArduPilot (.param) and PX4 (.params) parameter differences will be computed.'),
         ],
         actions: [
           {
             kind: 'diff_archived_releases',
             toolName: 'diff_archived_releases',
-            rationale: `${entryAId} ve ${entryBId} sürümlerini arşiv üzerinden karşılaştır`,
+            rationale: t('Compare versions {0} and {1} from the archive', { 0: entryAId, 1: entryBId }),
             scenarioId,
             args: { entryAId, entryBId },
           },
@@ -411,16 +412,16 @@ export function parseAgentIntent(
               : 'all';
 
     return {
-      intentSummary: `Kalıcı Sürüm & Regresyon Arşivi Sorgulanıyor (${airframeFilter})`,
+      intentSummary: t('Querying the version & regression archive ({0})', { 0: airframeFilter }),
       thinkingSteps: [
-        'Disk tabanlı sürüm arşivi (regression_archive.json) sorgulanacak.',
-        'Kronolojik skor, roll aşımı, batarya ve EKF trend serileri ile otomatik regresyon alarmı değerlendirilecek.',
+        t('The on-disk version archive (regression_archive.json) will be queried.'),
+        t('Score, roll overshoot, battery and EKF trend series over time will be checked for automatic regression alerts.'),
       ],
       actions: [
         {
           kind: 'query_regression_archive',
           toolName: 'query_regression_archive',
-          rationale: 'Kalıcı sürüm arşivini ve regresyon trend özetini getir',
+          rationale: t('Fetch the version archive and the regression trend summary'),
           scenarioId,
           args: { airframeType: airframeFilter },
         },
@@ -431,15 +432,15 @@ export function parseAgentIntent(
   // Detect PX4 .params export (/px4)
   if (lower.startsWith('/px4') || /px4\s*\.?params|px4\s*parametre|qgc\s*px4/.test(lower)) {
     return {
-      intentSummary: `Doğrulanmış parametreler PX4 QGroundControl (.params TSV) formatına aktarılıyor`,
+      intentSummary: t('Exporting the verified parameters to PX4 QGroundControl format (.params TSV)'),
       thinkingSteps: [
-        `Aktif senaryo (${scenarioId}) ve gövde profili için PX4 SYS_AUTOSTART, MC_*, MPC_*, BAT1_*, EKF2_* ve GF_* eşlemeleri oluşturulacak.`,
+        t('PX4 SYS_AUTOSTART, MC_*, MPC_*, BAT1_*, EKF2_* and GF_* mappings will be built for the current scenario ({0}) and airframe profile.', { 0: scenarioId }),
       ],
       actions: [
         {
           kind: 'export_px4_params',
           toolName: 'export_px4_params',
-          rationale: 'Doğrulanmış PID ve failsafe kazançlarını QGroundControl 5-sütunlu PX4 .params formatına dönüştür',
+          rationale: t('Convert the verified PID and failsafe gains to QGroundControl\'s 5-column PX4 .params format'),
           scenarioId,
           args: { scenarioId },
         },
@@ -465,16 +466,16 @@ export function parseAgentIntent(
     const modeB: 'baseline' | 'verified' = 'verified';
 
     return {
-      intentSummary: `C++20 SITL A/B Sürüm Farkı Karşılaştırması (${airframeA} vs ${airframeB}, ${scenarioId})`,
+      intentSummary: t('C++20 SITL A/B version diff ({0} vs {1}, {2})', { 0: airframeA, 1: airframeB, 2: scenarioId }),
       thinkingSteps: [
-        `Baz (Sürüm A: ${airframeA}, ${modeA}) ve Aday (Sürüm B: ${airframeB}, ${modeB}) ${scenarioId} senaryosunda doğrulanacak.`,
-        '9 fiziksel KPI farkı, ArduPilot .param ve PX4 .params satır farkları (Diff) hesaplanacak.',
+        t('Base (version A: {0}, {1}) and candidate (version B: {2}, {3}) will be verified in the {4} scenario.', { 0: airframeA, 1: modeA, 2: airframeB, 3: modeB, 4: scenarioId }),
+        t('9 physical KPI differences and ArduPilot .param / PX4 .params line diffs will be computed.'),
       ],
       actions: [
         {
           kind: 'compare_flight_versions',
           toolName: 'compare_flight_versions',
-          rationale: `${airframeA} ile ${airframeB} sürümlerini C++20 SITL üzerinde A/B karşılaştır`,
+          rationale: t('A/B-compare {0} and {1} on the C++20 SITL', { 0: airframeA, 1: airframeB }),
           scenarioId,
           args: {
             scenarioId,
@@ -522,33 +523,33 @@ export function parseAgentIntent(
     const stepLabels =
       preset === 'log_to_release_chain'
         ? [
-            `1. İkili uçuş kaydı (${logFormat.toUpperCase()}) ayrıştırılıp kök anomali teşhis edilecek.`,
-            `2. Teşhis edilen senaryo (${scenarioId}) C++20 + Python kapalı döngü doğrulayıcısına aktarılacak.`,
-            `3. Doğrulanmış PID kazançlarıyla ${monteCarloRuns} koşuluk Monte Carlo P05/P95 zarfı çıkarılacak.`,
-            '4. 3-Uzmanlı GNC Konseyi ve 5 fiziksel kanıt kuralı denetlenecek.',
-            '5. Otomatik CI/CD Sürüm Kapısı (Exit Code + JUnit XML + .md Sertifika) tamamlanacak.',
+            t('1. The binary flight log ({0}) will be parsed and the root anomaly diagnosed.', { 0: logFormat.toUpperCase() }),
+            t('2. The diagnosed scenario ({0}) will be handed to the C++20 + Python closed-loop verifier.', { 0: scenarioId }),
+            t('3. A {0}-run Monte Carlo P05/P95 envelope will be computed with the verified PID gains.', { 0: monteCarloRuns }),
+            t('4. The 3-expert GNC council and 5 physical evidence rules will be checked.'),
+            t('5. The automatic CI/CD release gate (exit code + JUnit XML + .md certificate) will be completed.'),
           ]
         : preset === 'rapid_tune_chain'
           ? [
-              `1. ${scenarioId} senaryosunda kapalı döngü SITL doğrulaması çalıştırılacak.`,
-              `2. Doğrulanmış kazançlarla ${monteCarloRuns} koşuluk Monte Carlo P05/P95 testi yürütülecek.`,
-              '3. 3-Uzmanlı GNC Konseyi onayı ve sertifika oluşturulacak.',
+              t('1. A closed-loop SITL verification will run in the {0} scenario.', { 0: scenarioId }),
+              t('2. A {0}-run Monte Carlo P05/P95 test will run with the verified gains.', { 0: monteCarloRuns }),
+              t('3. The 3-expert GNC council sign-off and certificate will be generated.'),
             ]
           : [
-              `1. ${scenarioId} senaryosunda kapalı döngü SITL doğrulaması çalıştırılacak.`,
-              `2. Doğrulanmış PID ile ${monteCarloRuns} koşuluk Monte Carlo P05/P95 zarfı hesaplanacak.`,
-              '3. 3-Uzmanlı GNC Konseyi & fiziksel kanıt denetimi yapılacak.',
-              '4. Otomatik CI/CD Sürüm Kapısı ve birleşik doğrulama sertifikası (.md) üretilecek.',
+              t('1. A closed-loop SITL verification will run in the {0} scenario.', { 0: scenarioId }),
+              t('2. A {0}-run Monte Carlo P05/P95 envelope will be computed with the verified PID.', { 0: monteCarloRuns }),
+              t('3. The 3-expert GNC council & physical evidence check will run.'),
+              t('4. The automatic CI/CD release gate and a combined verification certificate (.md) will be generated.'),
             ];
 
     return {
-      intentSummary: `Çok adımlı otonom ajan zinciri başlatılıyor (${preset}, ${stepLabels.length} adım)`,
+      intentSummary: t('Starting the multi-step autonomous agent chain ({0}, {1} steps)', { 0: preset, 1: stepLabels.length }),
       thinkingSteps: stepLabels,
       actions: [
         {
           kind: 'run_autonomous_pipeline',
           toolName: 'run_autonomous_pipeline',
-          rationale: `${stepLabels.length} adımlı MCP doğrulama zincirini otomatik veri aktarımıyla yürüt`,
+          rationale: t('Run the {0}-step MCP verification chain with automatic data hand-off', { 0: stepLabels.length }),
           scenarioId,
           args: {
             preset,
@@ -573,16 +574,16 @@ export function parseAgentIntent(
     ]);
     const runs = Math.max(6, Math.min(40, Math.round(rawRuns ?? 16)));
     return {
-      intentSummary: `${scenarioId} için ${runs} koşuluk Monte Carlo Stres & Domain Randomization analizi başlatılıyor`,
+      intentSummary: t('Starting a {1}-run Monte Carlo stress & domain randomization analysis for {0}', { 0: scenarioId, 1: runs }),
       thinkingSteps: [
-        `Senaryo seçildi: ${scenarioId} (${runs} rastgeleleştirilmiş C++20 SITL koşusu).`,
-        'Rüzgar, batarya SoC, faydalı yük ve motor verimi dağılımları taranarak P05/P50/P95 istatistiksel güvenlik zarfı hesaplanacak.',
+        t('Scenario selected: {0} ({1} randomized C++20 SITL runs).', { 0: scenarioId, 1: runs }),
+        t('Wind, battery SoC, payload and motor efficiency distributions will be swept to compute a P05/P50/P95 statistical safety envelope.'),
       ],
       actions: [
         {
           kind: 'run_monte_carlo_stress',
           toolName: 'run_monte_carlo_stress',
-          rationale: `${runs} paralel SITL koşusuyla P05/P95 istatistiksel güvenlik zarfını çıkar`,
+          rationale: t('Build the P05/P95 statistical safety envelope with {0} parallel SITL runs', { 0: runs }),
           scenarioId,
           args: { scenarioId, runs },
         },
@@ -595,16 +596,16 @@ export function parseAgentIntent(
     /regresyon|tüm senaryo|tum senaryo|benchmark|4 senaryo|5 senaryo|6 senaryo|hepsini test|hepsini doğrula/.test(lower)
   ) {
     return {
-      intentSummary: '6-Senaryo Otomatik Regresyon Benchmark Matrisi yürütülüyor',
+      intentSummary: t('Running the automatic 6-scenario regression benchmark matrix'),
       thinkingSteps: [
-        'İstek tüm SITL doğrulama senaryolarının toplu regresyon testi olarak sınıflandırıldı.',
-        'MCP `run_regression_suite` aracı ile 6 senaryo (PID, Rüzgar/Batarya, GPS/EKF, Aktüatör/Sensör, Çoklu Waypoint/Geofence, Nominal) ardışık çalıştırılacak.',
+        t('The request was classified as a batch regression test of all SITL verification scenarios.'),
+        t('The MCP `run_regression_suite` tool will run the 6 scenarios (PID, wind/battery, GPS/EKF, actuator/sensor, multi-waypoint/geofence, nominal) one after another.'),
       ],
       actions: [
         {
           kind: 'run_regression_suite',
           toolName: 'run_regression_suite',
-          rationale: 'Tüm 6 senaryoyu C++20 + Python kapalı döngü doğrulamasından geçir',
+          rationale: t('Run all 6 scenarios through the C++20 + Python closed-loop verification'),
           scenarioId,
           args: { maxIterations: currentOverrides.maxIterations },
         },
@@ -614,16 +615,16 @@ export function parseAgentIntent(
 
   if (lower.startsWith('/memory') || /hafızaya kaydet|hafizaya kaydet|altın referans|pinle/.test(lower)) {
     return {
-      intentSummary: 'Doğrulanmış uçuş sonucu kalıcı uçuş hafızasına kaydediliyor',
+      intentSummary: t('Saving the verified flight result to flight memory'),
       thinkingSteps: [
-        'Mevcut doğrulanmış raporun metrikleri ve nihai ArduCopter parametreleri özetlenecek.',
-        'Kalıcı uçuş hafızası deposuna (localStorage) altın referans olarak eklenecek.',
+        t('The current verified report\'s metrics and final ArduCopter parameters will be summarized.'),
+        t('It will be added to flight memory (localStorage) as a golden reference.'),
       ],
       actions: [
         {
           kind: 'save_memory',
           toolName: 'flight_memory_save',
-          rationale: 'Mevcut doğrulama raporunu kalıcı uçuş hafızasına kaydet',
+          rationale: t('Save the current verification report to flight memory'),
           scenarioId,
           args: { scenario: scenarioId },
         },
@@ -633,16 +634,16 @@ export function parseAgentIntent(
 
   if (lower.startsWith('/crc') || /mavlink.*crc|crc.*test|paket.*doğrula|hex.*doğrula/.test(lower)) {
     return {
-      intentSummary: 'MAVLink v2 X.25 CRC-16/MCRF4XX bağımsız çerçeve denetimi',
+      intentSummary: t('Independent MAVLink v2 X.25 CRC-16/MCRF4XX frame check'),
       thinkingSteps: [
-        'Son SITL koşusundan alınan ham 0xFD ikili hex çerçevesi seçilecek.',
-        'MCP `inspect_mavlink_frame` aracı ile TypeScript CRC-16/MCRF4XX doğrulaması çalıştırılacak.',
+        t('The raw 0xFD binary hex frame from the last SITL run will be selected.'),
+        t('The MCP `inspect_mavlink_frame` tool will run a TypeScript CRC-16/MCRF4XX check.'),
       ],
       actions: [
         {
           kind: 'inspect_mavlink_frame',
           toolName: 'inspect_mavlink_frame',
-          rationale: 'Ham MAVLink v2 hex paketini bağımsız X.25 CRC ile doğrula',
+          rationale: t('Check the raw MAVLink v2 hex packet with an independent X.25 CRC'),
           scenarioId,
           args: {},
         },
@@ -652,16 +653,16 @@ export function parseAgentIntent(
 
   if (lower.startsWith('/council') || /konsey|uzman.*incele|kanıt|kanit|sertifika|go\/no-go/.test(lower)) {
     return {
-      intentSummary: '3-Uzmanlı GNC Konseyi & Fiziksel Kanıt Doğrulaması',
+      intentSummary: t('3-expert GNC council & physical evidence check'),
       thinkingSteps: [
-        'Kontrol Teorisi, Enerji & İtki ve Navigasyon & MAVLink CRC uzmanları mevcut raporu inceleyecek.',
-        'MCP `verify_engineering_claims` aracı ile fiziksel eşiklere karşı kanıt tablosu oluşturulacak.',
+        t('Control theory, energy & propulsion, and navigation & MAVLink CRC experts will review the current report.'),
+        t('The MCP `verify_engineering_claims` tool will build an evidence table against physical thresholds.'),
       ],
       actions: [
         {
           kind: 'verify_engineering_claims',
           toolName: 'verify_engineering_claims',
-          rationale: '3-uzmanlı GNC konsey değerlendirmesi ve fiziksel kanıt doğrulaması çalıştır',
+          rationale: t('Run the 3-expert GNC council review and the physical evidence check'),
           scenarioId,
           args: { scenario: scenarioId },
         },
@@ -691,16 +692,16 @@ export function parseAgentIntent(
       pidArgs.rateD = 0.018;
     }
     return {
-      intentSummary: `Aday PID kazançları MCP tune_pid_gains ile taban uçuşa karşı test ediliyor`,
+      intentSummary: t('Testing candidate PID gains against the baseline flight with MCP tune_pid_gains'),
       thinkingSteps: [
-        `Hedef senaryo: ${String(pidArgs.scenario)}.`,
-        'Aday PID kazançları C++20 400 Hz SITL çekirdeğinde taban uçuşla yan yana karşılaştırılacak.',
+        t('Target scenario: {0}.', { 0: String(pidArgs.scenario) }),
+        t('The candidate PID gains will be compared side by side with the baseline flight in the C++20 400 Hz SITL kernel.'),
       ],
       actions: [
         {
           kind: 'tune_pid_gains',
           toolName: 'tune_pid_gains',
-          rationale: 'Belirtilen PID kazançlarını taban koşuya karşı test et ve delta hesapla',
+          rationale: t('Test the given PID gains against the baseline run and compute the delta'),
           scenarioId: String(pidArgs.scenario),
           args: pidArgs,
         },
@@ -764,20 +765,20 @@ export function parseAgentIntent(
   const hasCustomFault = Object.keys(extractedOverrides).length > 0;
   return {
     intentSummary: hasCustomFault
-      ? `${scenarioId} üzerinde özel arıza parametreleriyle kapalı döngü doğrulama başlatılıyor`
-      : `${scenarioId} senaryosunda kapalı döngü doğrulama ve GNC konsey değerlendirmesi başlatılıyor`,
+      ? t('Starting closed-loop verification on {0} with custom fault parameters', { 0: scenarioId })
+      : t('Starting closed-loop verification and the GNC council review in the {0} scenario', { 0: scenarioId }),
     thinkingSteps: [
-      `Senaryo seçildi: ${scenarioId}.`,
+      t('Scenario selected: {0}.', { 0: scenarioId }),
       hasCustomFault
-        ? `Çıkarılan fiziksel enjeksiyonlar: ${JSON.stringify(extractedOverrides)}.`
-        : 'Mevcut arıza profili korunarak Python 3.11 + C++20 kapalı döngü doğrulayıcısı çağrılacak.',
-      'Doğrulama sonrası 3-Uzmanlı GNC Konseyi ve fiziksel kanıt doğrulayıcı otomatik güncellenecek.',
+        ? t('Extracted physical injections: {0}.', { 0: JSON.stringify(extractedOverrides) })
+        : t('The Python 3.11 + C++20 closed-loop verifier will be called, keeping the current fault profile.'),
+      t('After verification, the 3-expert GNC council and the physical evidence check update automatically.'),
     ],
     actions: [
       {
         kind: 'run_closed_loop_verify',
         toolName: 'run_closed_loop_verify',
-        rationale: 'C++20 SITL + Python 3.11 kapalı döngü ajanını çalıştır ve güvenlik zarfına yakınsa',
+        rationale: t('Run the C++20 SITL + Python 3.11 closed-loop agent and converge into the safety envelope'),
         scenarioId,
         args: verifyArgs,
         extractedOverrides: hasCustomFault ? extractedOverrides : undefined,
@@ -803,54 +804,54 @@ export function verifyTelemetryClaims(report: AeroClosedLoopReport): TelemetryCl
   return [
     {
       id: 'claim-safety-envelope',
-      claim: 'Nihai uçuş tüm güvenlik zarfı ve geofence sınırları içinde tamamlandı (çarpışma, brownout ve NFZ ihlali yok).',
+      claim: t('The final flight stayed within the whole safety envelope and geofence limits (no crash, brownout or NFZ violation).'),
       status: !m.crashed && !m.brownout && !m.geofenceBreached && !m.noFlyZoneBreached && report.finalVerdict === 'PASS'
         ? 'VERIFIED'
         : !m.crashed && !m.brownout
           ? 'PARTIAL'
           : 'REFUTED',
-      evidence: `Sonuç ${report.finalVerdict} (${report.finalScore}/100), crashed=${String(m.crashed)}, fenceBreach=${String(Boolean(m.geofenceBreached || m.noFlyZoneBreached))}`,
-      threshold: 'PASS, 100/100, 0 ihlal',
+      evidence: t('Result {0} ({1}/100), crashed={2}, fenceBreach={3}', { 0: report.finalVerdict, 1: report.finalScore, 2: String(m.crashed), 3: String(Boolean(m.geofenceBreached || m.noFlyZoneBreached)) }),
+      threshold: t('PASS, 100/100, 0 violations'),
     },
     {
       id: 'claim-attitude-stability',
-      claim: 'Roll/Pitch tutum tepkisi sönümlü ve salınım indeksi güvenli sınırın altında.',
+      claim: t('Roll/pitch attitude response is damped and the oscillation index is below the safe limit.'),
       status: m.rollOvershootPct <= 18 && m.oscillationIndex <= 2.6
         ? 'VERIFIED'
         : m.rollOvershootPct <= 28
           ? 'PARTIAL'
           : 'REFUTED',
-      evidence: `Roll aşımı %${m.rollOvershootPct.toFixed(1)} (taban %${base.rollOvershootPct.toFixed(1)}), salınım ${m.oscillationIndex.toFixed(2)}`,
-      threshold: 'Aşım ≤ %18, Salınım ≤ 2.6',
+      evidence: t('Roll overshoot {0}% (baseline {1}%), oscillation {2}', { 0: m.rollOvershootPct.toFixed(1), 1: base.rollOvershootPct.toFixed(1), 2: m.oscillationIndex.toFixed(2) }),
+      threshold: t('Overshoot ≤ 18%, oscillation ≤ 2.6'),
     },
     {
       id: 'claim-energy-headroom',
-      claim: 'LiPo batarya gerilimi kritik 12.80V tabanının üstünde ve motor doyumu kontrol altında.',
+      claim: t('LiPo battery voltage stays above the critical 12.80 V floor and motor saturation is under control.'),
       status: m.minBatteryV >= 12.8 && m.maxMotorSaturationPct <= 92
         ? 'VERIFIED'
         : m.minBatteryV >= 12.4
           ? 'PARTIAL'
           : 'REFUTED',
-      evidence: `Min voltaj ${m.minBatteryV.toFixed(2)}V (taban ${base.minBatteryV.toFixed(2)}V), maks motor doyumu %${m.maxMotorSaturationPct.toFixed(1)}`,
-      threshold: 'Min ≥ 12.80V, Doyum ≤ %92',
+      evidence: t('Min voltage {0} V (baseline {1} V), max motor saturation {2}%', { 0: m.minBatteryV.toFixed(2), 1: base.minBatteryV.toFixed(2), 2: m.maxMotorSaturationPct.toFixed(1) }),
+      threshold: t('Min ≥ 12.80 V, saturation ≤ 92%'),
     },
     {
       id: 'claim-ekf-corridor',
-      claim: 'EKF2 yatay konum sapması GPS kesintisi dahil 3.80m güvenlik koridoru içinde kaldı.',
+      claim: t('EKF2 horizontal position drift stayed within the 3.80 m safety corridor, GPS outage included.'),
       status: m.maxEkfDriftM <= 3.8
         ? 'VERIFIED'
         : m.maxEkfDriftM <= 5.5
           ? 'PARTIAL'
           : 'REFUTED',
-      evidence: `Maks EKF sapması ${m.maxEkfDriftM.toFixed(2)}m (taban ${base.maxEkfDriftM.toFixed(2)}m), maks EKF var ${m.maxEkfPosVariance.toFixed(2)}`,
-      threshold: 'EKF sapması ≤ 3.80m',
+      evidence: t('Max EKF drift {0} m (baseline {1} m), max EKF var {2}', { 0: m.maxEkfDriftM.toFixed(2), 1: base.maxEkfDriftM.toFixed(2), 2: m.maxEkfPosVariance.toFixed(2) }),
+      threshold: t('EKF drift ≤ 3.80 m'),
     },
     {
       id: 'claim-mavlink-crc',
-      claim: 'Üretilen tüm MAVLink v2 (0xFD) ikili çerçeveleri bağımsız X.25 CRC-16/MCRF4XX testini geçti.',
+      claim: t('Every MAVLink v2 (0xFD) binary frame produced passed the independent X.25 CRC-16/MCRF4XX test.'),
       status: crcOk ? 'VERIFIED' : 'REFUTED',
-      evidence: `${report.mavlinkAudit.crcVerifiedCount}/${report.mavlinkAudit.totalSampledFrames} geçerli paket (CRC %${report.mavlinkAudit.integrityPct.toFixed(1)})`,
-      threshold: '0 bozuk paket, %100 CRC',
+      evidence: t('{0}/{1} valid packets (CRC {2}%)', { 0: report.mavlinkAudit.crcVerifiedCount, 1: report.mavlinkAudit.totalSampledFrames, 2: report.mavlinkAudit.integrityPct.toFixed(1) }),
+      threshold: t('0 corrupt packets, 100% CRC'),
     },
   ];
 }
@@ -920,34 +921,34 @@ export function evaluateGncCouncil(report: AeroClosedLoopReport): GncCouncilRevi
 
   const experts: GncExpertOpinion[] = [
     {
-      role: 'Kontrol Teorisi Uzmanı',
-      domain: 'Kaskad PID & Faz Marjı',
+      role: t('Control theory expert'),
+      domain: t('Cascaded PID & phase margin'),
       verdict: ctrlVerdict,
       score: ctrlScore,
       summary:
         ctrlVerdict === 'GO'
-          ? `Roll aşımı %${base.rollOvershootPct.toFixed(1)} → %${m.rollOvershootPct.toFixed(1)} düzeyine indirildi; salınım indeksi (${m.oscillationIndex.toFixed(2)}) kritik sönüm zarfında.`
-          : `Tutum tepkisinde %${m.rollOvershootPct.toFixed(1)} aşım veya ${m.oscillationIndex.toFixed(2)} salınım tespit edildi; rateD artırımı önerilir.`,
+          ? t('Roll overshoot reduced from {0}% to {1}%; the oscillation index ({2}) is within the critical-damping envelope.', { 0: base.rollOvershootPct.toFixed(1), 1: m.rollOvershootPct.toFixed(1), 2: m.oscillationIndex.toFixed(2) })
+          : t('Attitude response shows {0}% overshoot or {1} oscillation; increase rateD.', { 0: m.rollOvershootPct.toFixed(1), 1: m.oscillationIndex.toFixed(2) }),
     },
     {
-      role: 'Enerji & İtki Mühendisi',
-      domain: 'LiPo Sag & Motor Satürasyonu',
+      role: t('Energy & propulsion engineer'),
+      domain: t('LiPo sag & motor saturation'),
       verdict: energyVerdict,
       score: energyScore,
       summary:
         energyVerdict === 'GO'
-          ? `Min batarya ${base.minBatteryV.toFixed(2)}V → ${m.minBatteryV.toFixed(2)}V seviyesine yükseldi; motor doyumu %${m.maxMotorSaturationPct.toFixed(1)} ile güvenli itki marjında.`
-          : `Batarya ${m.minBatteryV.toFixed(2)}V tabanına veya %${m.maxMotorSaturationPct.toFixed(1)} itki doyumuna yaklaştı; seyir hızı düşürülmeli.`,
+          ? t('Min battery rose from {0} V to {1} V; motor saturation of {2}% leaves a safe thrust margin.', { 0: base.minBatteryV.toFixed(2), 1: m.minBatteryV.toFixed(2), 2: m.maxMotorSaturationPct.toFixed(1) })
+          : t('Battery came close to the {0} V floor or {1}% thrust saturation; reduce cruise speed.', { 0: m.minBatteryV.toFixed(2), 1: m.maxMotorSaturationPct.toFixed(1) }),
     },
     {
-      role: 'Navigasyon & Güvenlik Denetçisi',
-      domain: 'EKF2 Koridor & MAVLink v2 CRC',
+      role: t('Navigation & safety auditor'),
+      domain: t('EKF2 corridor & MAVLink v2 CRC'),
       verdict: navVerdict,
       score: navScore,
       summary:
         navVerdict === 'GO'
-          ? `EKF yatay sapma ${base.maxEkfDriftM.toFixed(2)}m → ${m.maxEkfDriftM.toFixed(2)}m ile 3.8m koridoru içinde; ${report.mavlinkAudit.totalSampledFrames} MAVLink paketinde %${report.mavlinkAudit.integrityPct.toFixed(0)} CRC bütünlüğü.`
-          : `EKF sapması ${m.maxEkfDriftM.toFixed(2)}m veya CRC hatası saptandı; optik akış yedeklemesi doğrulanmalı.`,
+          ? t('EKF horizontal drift {0} m → {1} m stays inside the 3.8 m corridor; {3}% CRC integrity across {2} MAVLink packets.', { 0: base.maxEkfDriftM.toFixed(2), 1: m.maxEkfDriftM.toFixed(2), 2: report.mavlinkAudit.totalSampledFrames, 3: report.mavlinkAudit.integrityPct.toFixed(0) })
+          : t('EKF drift of {0} m or a CRC error detected; verify the optical-flow fallback.', { 0: m.maxEkfDriftM.toFixed(2) }),
     },
   ];
 
@@ -1029,7 +1030,7 @@ export function createMemoryFromReport(report: AeroClosedLoopReport): FlightMemo
           .slice(0, 4)
           .map((d) => `${d.param}: ${String(d.before)} → ${String(d.after)}`)
           .join(' · ')
-      : 'Parametre değişikliği gerekmedi (nominal zarf)';
+      : t('No parameter changes needed (nominal envelope)');
 
   const lastIter = report.iterations[report.iterations.length - 1];
   const lesson =
@@ -1059,24 +1060,24 @@ export function buildVerificationCertificateMarkdown(
   benchmarkRows: RegressionBenchmarkRow[] = []
 ): string {
   const lines: string[] = [
-    `# AeroVerify Uçuşa Elverişlilik Doğrulama Sertifikası`,
+    t('# AeroVerify airworthiness verification certificate'),
     ``,
-    `- **Senaryo:** ${report.scenarioName} (\`${report.scenarioId}\`)`,
-    `- **GNC Konsey Onayı:** **${council.overallSignoff}** (${council.consensusScore}/100)`,
-    `- **Kapalı Döngü Sonucu:** ${report.initialVerdict} (${report.initialScore}/100) → **${report.finalVerdict} (${report.finalScore}/100)** (${report.totalIterations} iterasyon)`,
-    `- **MAVLink v2 CRC-16/MCRF4XX Bütünlüğü:** %${report.mavlinkAudit.integrityPct.toFixed(1)} (${report.mavlinkAudit.crcVerifiedCount}/${report.mavlinkAudit.totalSampledFrames} çerçeve)`,
+    t('- **Scenario:** {0} (`{1}`)', { 0: report.scenarioName, 1: report.scenarioId }),
+    t('- **GNC council sign-off:** **{0}** ({1}/100)', { 0: council.overallSignoff, 1: council.consensusScore }),
+    t('- **Closed-loop result:** {0} ({1}/100) → **{2} ({3}/100)** ({4} iterations)', { 0: report.initialVerdict, 1: report.initialScore, 2: report.finalVerdict, 3: report.finalScore, 4: report.totalIterations }),
+    t('- **MAVLink v2 CRC-16/MCRF4XX integrity:** {0}% ({1}/{2} frames)', { 0: report.mavlinkAudit.integrityPct.toFixed(1), 1: report.mavlinkAudit.crcVerifiedCount, 2: report.mavlinkAudit.totalSampledFrames }),
     ``,
-    `## 1. 3-Uzmanlı GNC Konsey Değerlendirmesi`,
+    t('## 1. 3-expert GNC council review'),
     ``,
-    `| Uzman | Alan | Karar | Skor | Özet |`,
+    t('| Expert | Area | Verdict | Score | Summary |'),
     `| :--- | :--- | :---: | :---: | :--- |`,
     ...council.experts.map(
       (e) => `| ${e.role} | ${e.domain} | **${e.verdict}** | ${e.score}/100 | ${e.summary} |`
     ),
     ``,
-    `## 2. Fiziksel İddia & Telemetri Kanıt Doğrulayıcı`,
+    t('## 2. Physical claim & telemetry evidence check'),
     ``,
-    `| Durum | Mühendislik İddiası | Gözlenen Kanıt | Eşik |`,
+    t('| Status | Engineering claim | Observed evidence | Threshold |'),
     `| :---: | :--- | :--- | :--- |`,
     ...claims.map(
       (c) => `| ${c.status} | ${c.claim} | ${c.evidence} | ${c.threshold} |`
@@ -1086,20 +1087,20 @@ export function buildVerificationCertificateMarkdown(
 
   if (benchmarkRows.length > 0) {
     lines.push(
-      `## 3. 6-Senaryo Regresyon Benchmark Matrisi`,
+      t('## 3. 6-scenario regression benchmark matrix'),
       ``,
-      `| Senaryo | Başlangıç | Final | İter | Min V | Aşım | EKF Sapma | CRC |`,
+      t('| Scenario | Start | Final | Iter | Min V | Overshoot | EKF drift | CRC |'),
       `| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |`,
       ...benchmarkRows.map(
         (r) =>
-          `| \`${r.scenarioId}\` | ${r.initialVerdict} (${r.initialScore}) | **${r.finalVerdict} (${r.finalScore})** | ${r.iterations} | ${r.minBatteryV.toFixed(2)}V | %${r.rollOvershootPct.toFixed(1)} | ${r.maxEkfDriftM.toFixed(2)}m | %${r.crcIntegrityPct.toFixed(0)} |`
+          `| \`${r.scenarioId}\` | ${r.initialVerdict} (${r.initialScore}) | **${r.finalVerdict} (${r.finalScore})** | ${r.iterations} | ${r.minBatteryV.toFixed(2)}V | ${pct(r.rollOvershootPct.toFixed(1))} | ${r.maxEkfDriftM.toFixed(2)}m | ${pct(r.crcIntegrityPct.toFixed(0))} |`
       ),
       ``
     );
   }
 
   lines.push(
-    `## ArduCopter Doğrulanmış Parametreler (\`.param\`)`,
+    t('## ArduCopter verified parameters (`.param`)'),
     ``,
     '```text',
     report.ardupilotParams.trim(),
