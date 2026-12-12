@@ -29,6 +29,7 @@ import {
   type TelemetryExportSample,
 } from './mcp/control_plane.ts';
 import { AEROVERIFY_ROOT } from './mcp/runtime.ts';
+import { L, localizeDeep, normalizeLang, withLang } from './mcp/i18n.ts';
 
 // ---------------------------------------------------------------------------
 // Configuration (all optional – see .env.example)
@@ -93,7 +94,7 @@ class JobLimiter {
   async run<T>(job: () => Promise<T>): Promise<T> {
     if (this.active >= this.limit) {
       if (this.waiting.length >= this.maxQueue) {
-        throw Object.assign(new Error('Sunucu meşgul: çok fazla eşzamanlı SITL işi var, lütfen birkaç saniye sonra tekrar deneyin.'), {
+        throw Object.assign(new Error(L('Server busy: too many SITL jobs at once, please try again in a few seconds.', 'Sunucu meşgul: çok fazla eşzamanlı SITL işi var, lütfen birkaç saniye sonra tekrar deneyin.')), {
           status: 429,
         });
       }
@@ -179,12 +180,29 @@ function allowedHostnames(): Set<string> {
  * Guards the API against DNS-rebinding and cross-site requests from other
  * browser tabs (a web page can otherwise POST to http://localhost:3001).
  */
+/**
+ * Runs the rest of the request in the language the console asked for (X-AeroVerify-Lang header or ?lang=,
+ * English by default) and swaps fixed English texts for Turkish in JSON responses when needed.
+ */
+function requestLanguage(req: Request, res: Response, next: NextFunction) {
+  const lang = normalizeLang(req.get('x-aeroverify-lang') ?? req.query.lang);
+  res.locals.lang = lang;
+  const json = res.json.bind(res);
+  res.json = (body: unknown) => json(localizeDeep(body, lang));
+  withLang(lang, () => next());
+}
+
+/** Body parsing runs on stream events, so re-enter the request language after it. */
+function reenterLanguage(_req: Request, res: Response, next: NextFunction) {
+  withLang(normalizeLang(res.locals.lang), () => next());
+}
+
 function apiGuard(req: Request, res: Response, next: NextFunction) {
   const hostHeader = String(req.headers.host || '').toLowerCase();
   const hostname = hostHeader.startsWith('[') ? hostHeader.slice(0, hostHeader.indexOf(']') + 1) : hostHeader.split(':')[0];
   const allowed = allowedHostnames();
   if (allowed.size > 0 && !allowed.has(hostname)) {
-    res.status(403).json({ ok: false, error: `Host başlığı reddedildi (${hostname}). AEROVERIFY_ALLOWED_HOSTS ile izin verebilirsiniz.` });
+    res.status(403).json({ ok: false, error: L(`Host header rejected (${hostname}). You can allow it with AEROVERIFY_ALLOWED_HOSTS.`, `Host başlığı reddedildi (${hostname}). AEROVERIFY_ALLOWED_HOSTS ile izin verebilirsiniz.`) });
     return;
   }
 
@@ -197,7 +215,7 @@ function apiGuard(req: Request, res: Response, next: NextFunction) {
       originHost = '';
     }
     if (originHost !== hostHeader) {
-      res.status(403).json({ ok: false, error: 'Çapraz kaynaklı (cross-origin) istek reddedildi.' });
+      res.status(403).json({ ok: false, error: L('Cross-origin request rejected.', 'Çapraz kaynaklı (cross-origin) istek reddedildi.') });
       return;
     }
   }
@@ -206,7 +224,7 @@ function apiGuard(req: Request, res: Response, next: NextFunction) {
     const header = String(req.headers.authorization || '');
     const supplied = header.startsWith('Bearer ') ? header.slice(7).trim() : String(req.headers['x-aeroverify-token'] || '');
     if (!supplied || !timingSafeEqual(supplied, API_TOKEN)) {
-      res.status(401).json({ ok: false, error: 'Yetkisiz: geçerli bir AEROVERIFY_API_TOKEN gerekli.' });
+      res.status(401).json({ ok: false, error: L('Unauthorized: a valid AEROVERIFY_API_TOKEN is required.', 'Yetkisiz: geçerli bir AEROVERIFY_API_TOKEN gerekli.') });
       return;
     }
   }
@@ -218,7 +236,7 @@ function apiGuard(req: Request, res: Response, next: NextFunction) {
 // ---------------------------------------------------------------------------
 async function generateWithGemini(prompt: string): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) throw Object.assign(new Error('GEMINI_API_KEY tanımlı değil.'), { status: 503 });
+  if (!apiKey) throw Object.assign(new Error(L('GEMINI_API_KEY is not set.', 'GEMINI_API_KEY tanımlı değil.')), { status: 503 });
   // Lazy import keeps startup fast and lets the app run without the SDK being reachable.
   const { GoogleGenAI } = await import('@google/genai');
   const ai = new GoogleGenAI({ apiKey, httpOptions: { headers: { 'User-Agent': 'aeroverify-standalone' } } });
@@ -231,8 +249,10 @@ async function generateWithGemini(prompt: string): Promise<string> {
 // ---------------------------------------------------------------------------
 export function createApiRouter(): express.Router {
   const api = express.Router();
+  api.use(requestLanguage);
   api.use(apiGuard);
   api.use(express.json({ limit: '8mb' }));
+  api.use(reenterLanguage);
 
   api.get('/health', (_req, res) => {
     res.json({ ok: true, service: MCP_SERVER_INFO.name, version: MCP_SERVER_INFO.version, jobs: heavyJobs.stats });
@@ -355,7 +375,7 @@ export function createApiRouter(): express.Router {
       const result = deleteArchivedRelease(String(req.params.id ?? ''));
       res.json({ ok: true, data: result, audit: auditTail() });
     } catch (err) {
-      res.status(400).json({ ok: false, error: errorMessage(err, 'Arşiv kaydı silinemedi.') });
+      res.status(400).json({ ok: false, error: errorMessage(err, L('Could not delete the archive record.', 'Arşiv kaydı silinemedi.')) });
     }
   });
 
@@ -365,7 +385,7 @@ export function createApiRouter(): express.Router {
       const body = bodyOf(req);
       const frames = Array.isArray(body.frames) ? (body.frames as Array<{ hex: string; timestampMs?: number }>) : [];
       if (frames.length === 0) {
-        res.status(400).json({ ok: false, error: 'Dışa aktarılacak MAVLink v2 çerçevesi bulunamadı.' });
+        res.status(400).json({ ok: false, error: L('No MAVLink v2 frame to export.', 'Dışa aktarılacak MAVLink v2 çerçevesi bulunamadı.') });
         return;
       }
       const tlogBuf = buildTlogBuffer(frames.slice(0, 400));
@@ -373,7 +393,7 @@ export function createApiRouter(): express.Router {
       res.setHeader('Content-Disposition', `attachment; filename="aeroverify_${safeFileStem(body.scenarioId, 'mission', 48)}.tlog"`);
       res.send(tlogBuf);
     } catch (err) {
-      res.status(400).json({ ok: false, error: errorMessage(err, '.tlog üretilemedi.') });
+      res.status(400).json({ ok: false, error: errorMessage(err, L('Could not generate the .tlog.', '.tlog üretilemedi.')) });
     }
   });
 
@@ -382,14 +402,14 @@ export function createApiRouter(): express.Router {
       const body = bodyOf(req);
       const waypoints = Array.isArray(body.waypoints) ? (body.waypoints as MissionWaypointInput[]).slice(0, 64) : [];
       if (waypoints.length === 0) {
-        res.status(400).json({ ok: false, error: 'Dışa aktarılacak waypoint listesi boş.' });
+        res.status(400).json({ ok: false, error: L('The waypoint list to export is empty.', 'Dışa aktarılacak waypoint listesi boş.') });
         return;
       }
       res.setHeader('Content-Type', 'text/plain; charset=utf-8');
       res.setHeader('Content-Disposition', 'attachment; filename="aeroverify_mission.waypoints"');
       res.send(formatQgcWaypointsWpl110(waypoints));
     } catch (err) {
-      res.status(400).json({ ok: false, error: errorMessage(err, '.waypoints üretilemedi.') });
+      res.status(400).json({ ok: false, error: errorMessage(err, L('Could not generate the .waypoints file.', '.waypoints üretilemedi.')) });
     }
   });
 
@@ -409,7 +429,7 @@ export function createApiRouter(): express.Router {
       res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
       res.send(binBuf);
     } catch (err) {
-      res.status(400).json({ ok: false, error: errorMessage(err, 'Örnek uçuş kaydı üretilemedi.') });
+      res.status(400).json({ ok: false, error: errorMessage(err, L('Could not generate the sample flight log.', 'Örnek uçuş kaydı üretilemedi.')) });
     }
   });
 
@@ -419,13 +439,13 @@ export function createApiRouter(): express.Router {
     asyncRoute(async (req, res) => {
       if (!process.env.GEMINI_API_KEY?.trim()) {
         res.status(503).json({
-          error: 'GEMINI_API_KEY tanımlı değil; .env dosyasına anahtar ekleyebilir veya yerel C++/Python özetini kullanabilirsiniz.',
+          error: L('GEMINI_API_KEY is not set; add a key to the .env file or use the local C++/Python summary.', 'GEMINI_API_KEY tanımlı değil; .env dosyasına anahtar ekleyebilir veya yerel C++/Python özetini kullanabilirsiniz.'),
         });
         return;
       }
       const report = bodyOf(req).report as Body | undefined;
       if (!report || typeof report !== 'object') {
-        res.status(400).json({ error: 'Geçerli bir doğrulama raporu (report) gerekli.' });
+        res.status(400).json({ error: L('A valid verification report is required.', 'Geçerli bir doğrulama raporu (report) gerekli.') });
         return;
       }
       const compactContext = JSON.stringify({
@@ -441,11 +461,11 @@ export function createApiRouter(): express.Router {
       }).slice(0, 20_000);
       try {
         const brief = await generateWithGemini(
-          `Sen kıdemli bir otonom uçuş kontrol (GNC / MAVLink / ArduCopter) doğrulama mühendisisin. Aşağıdaki gerçek C++20 400 Hz SITL ve Python kapalı-döngü doğrulama raporunu analiz ederek Türkçe kısa ve net bir "Uçuşa Elverişlilik Özeti (Flight Readiness Brief)" yaz. 3 kısa bölüm kullan: 1) Kök Neden ve Fiziksel Bulgu, 2) Uygulanan Revizyonun Sayısal Etkisi, 3) Saha Testi Öncesi Kontrol Önerisi. Yalnızca rapordaki gerçek sayıları kullan.\n\nRAPOR:\n${compactContext}`
+          L(`You are a senior autonomous flight control (GNC / MAVLink / ArduCopter) verification engineer. Analyze the real C++20 400 Hz SITL and Python closed-loop verification report below and write a short, clear "Flight Readiness Brief" in English. Use 3 short sections: 1) Root cause and physical finding, 2) Numerical effect of the applied revision, 3) Checks to do before a field test. Use only the real numbers in the report.\n\nREPORT:\n${compactContext}`, `Sen kıdemli bir otonom uçuş kontrol (GNC / MAVLink / ArduCopter) doğrulama mühendisisin. Aşağıdaki gerçek C++20 400 Hz SITL ve Python kapalı-döngü doğrulama raporunu analiz ederek Türkçe kısa ve net bir "Uçuşa Elverişlilik Özeti (Flight Readiness Brief)" yaz. 3 kısa bölüm kullan: 1) Kök Neden ve Fiziksel Bulgu, 2) Uygulanan Revizyonun Sayısal Etkisi, 3) Saha Testi Öncesi Kontrol Önerisi. Yalnızca rapordaki gerçek sayıları kullan.\n\nRAPOR:\n${compactContext}`)
         );
         res.json({ brief, model: GEMINI_MODEL });
       } catch (err) {
-        res.status(502).json({ error: errorMessage(err, 'Uçuş özeti üretilemedi.') });
+        res.status(502).json({ error: errorMessage(err, L('Could not generate the flight brief.', 'Uçuş özeti üretilemedi.')) });
       }
     })
   );
@@ -461,17 +481,17 @@ export function createApiRouter(): express.Router {
       const fallbackAnswer = String(body.fallbackAnswer ?? '').slice(0, 3000);
 
       if (!process.env.GEMINI_API_KEY?.trim()) {
-        res.json({ ok: true, mode: 'deterministic-local', reply: fallbackAnswer || 'MCP aracı başarıyla çalıştırıldı.' });
+        res.json({ ok: true, mode: 'deterministic-local', reply: fallbackAnswer || L('MCP tool ran successfully.', 'MCP aracı başarıyla çalıştırıldı.') });
         return;
       }
       try {
         const reply = await generateWithGemini(
           [
-            'Sen AeroVerify otonom MAVLink/SITL doğrulama ajanısın. Yalnızca aşağıdaki gerçek MCP araç çıktısındaki sayılara dayanarak Türkçe kısa mühendislik yanıtı ver.',
-            `Operatör Komutu: ${userPrompt}`,
-            `MCP Aracı: ${toolName}`,
-            `Araç Çıktısı:\n${toolSummary}`,
-            memoryContext ? `Uçuş Hafızası:\n${memoryContext}` : '',
+            L('You are the AeroVerify autonomous MAVLink/SITL verification agent. Give a short engineering answer in English, based only on the numbers in the real MCP tool output below.', 'Sen AeroVerify otonom MAVLink/SITL doğrulama ajanısın. Yalnızca aşağıdaki gerçek MCP araç çıktısındaki sayılara dayanarak Türkçe kısa mühendislik yanıtı ver.'),
+            L(`Operator command: ${userPrompt}`, `Operatör Komutu: ${userPrompt}`),
+            L(`MCP tool: ${toolName}`, `MCP Aracı: ${toolName}`),
+            L(`Tool output:\n${toolSummary}`, `Araç Çıktısı:\n${toolSummary}`),
+            memoryContext ? L(`Flight memory:\n${memoryContext}`, `Uçuş Hafızası:\n${memoryContext}`) : '',
           ]
             .filter(Boolean)
             .join('\n')
@@ -485,14 +505,14 @@ export function createApiRouter(): express.Router {
 
   // Unknown API routes must not fall through to the SPA's index.html
   api.use((req, res) => {
-    res.status(404).json({ ok: false, error: `Bilinmeyen API uç noktası: ${req.method} ${req.originalUrl}` });
+    res.status(404).json({ ok: false, error: L(`Unknown API endpoint: ${req.method} ${req.originalUrl}`, `Bilinmeyen API uç noktası: ${req.method} ${req.originalUrl}`) });
   });
 
   // Central error handler (body-parser errors, limiter 429s, unexpected exceptions)
   api.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     const status = (err as { status?: number; statusCode?: number }).status ?? (err as { statusCode?: number }).statusCode ?? 500;
     if (status >= 500) console.error('[aeroverify] API error:', err);
-    res.status(status).json({ ok: false, error: errorMessage(err, 'Sunucu hatası') });
+    res.status(status).json({ ok: false, error: errorMessage(err, L('Server error', 'Sunucu hatası')) });
   });
 
   return api;
@@ -526,7 +546,7 @@ export async function createApp(httpServer?: http.Server): Promise<express.Expre
         res.setHeader('Cache-Control', 'no-cache');
         res.sendFile(idx);
       } else {
-        res.status(404).send('Build bulunamadı. Önce `npm run build` çalıştırın.');
+        res.status(404).send(L('Build not found. Run `npm run build` first.', 'Build bulunamadı. Önce `npm run build` çalıştırın.'));
       }
     });
   }
@@ -546,14 +566,14 @@ async function startStandaloneServer() {
     for (const hint of health.hints ?? []) console.warn(`  ⚠ ${hint}`);
     if (!IS_LOOPBACK_BIND && !API_TOKEN) {
       console.warn(
-        `  ⚠ Sunucu ${HOST} adresine kimlik doğrulamasız açıldı. Ağ erişimi için AEROVERIFY_API_TOKEN ve AEROVERIFY_ALLOWED_HOSTS tanımlayın.`
+        L(`  ⚠ The server is open on ${HOST} without authentication. For network access set AEROVERIFY_API_TOKEN and AEROVERIFY_ALLOWED_HOSTS.`, `  ⚠ Sunucu ${HOST} adresine kimlik doğrulamasız açıldı. Ağ erişimi için AEROVERIFY_API_TOKEN ve AEROVERIFY_ALLOWED_HOSTS tanımlayın.`)
       );
     }
   });
 
   server.on('error', (err: NodeJS.ErrnoException) => {
     if (err.code === 'EADDRINUSE') {
-      console.error(`Port ${PORT} kullanımda. .env içinde farklı bir PORT tanımlayın (ör. PORT=3002).`);
+      console.error(L(`Port ${PORT} is in use. Set another PORT in .env (e.g. PORT=3002).`, `Port ${PORT} kullanımda. .env içinde farklı bir PORT tanımlayın (ör. PORT=3002).`));
     } else {
       console.error(err);
     }
@@ -561,7 +581,7 @@ async function startStandaloneServer() {
   });
 
   const shutdown = (signal: string) => {
-    console.log(`\n${signal} alındı, AeroVerify kapatılıyor…`);
+    console.log(L(`\n${signal} received, shutting AeroVerify down…`, `\n${signal} alındı, AeroVerify kapatılıyor…`));
     try {
       disconnectExternalSitlBridge();
     } catch {

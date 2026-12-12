@@ -106,5 +106,5 @@ test('`doctor` reports the environment without changing anything', () => {
   const r = spawnSync(process.execPath, [LAUNCHER, 'doctor'], { encoding: 'utf8', env: { ...process.env, NO_COLOR: '1' } });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /Node\.js: v\d+/);
-  assert.match(r.stdout, /C\+\+ çekirdeği/);
+  assert.match(r.stdout, /C\+\+ (kernel|çekirdeği)/);
 });

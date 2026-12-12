@@ -52,6 +52,7 @@ import {
 } from './param_exporters.ts';
 import { runClosedLoopVerification, runSingleSitlMission } from './kernel_runner.ts';
 import { runMonteCarloStress } from './monte_carlo.ts';
+import { L } from './i18n.ts';
 
 export async function executeCiVerificationGate(
   options?: CiGateRequestOptions
@@ -283,10 +284,10 @@ export async function executeMcpTool(
 
     case 'analyze_tlog_binary': {
       const b64 = String(args.base64 ?? '').trim();
-      if (!b64) throw new Error('base64 alanı gerekli.');
+      if (!b64) throw new Error(L('The base64 field is required.', 'base64 alanı gerekli.'));
       const rawBuf = Buffer.from(b64, 'base64');
       if (rawBuf.length > MAX_TLOG_BYTES) {
-        throw new Error('Dosya boyutu 2 MB sınırını aşıyor.');
+        throw new Error(L('The file is larger than the 2 MB limit.', 'Dosya boyutu 2 MB sınırını aşıyor.'));
       }
       return parseAndDiagnoseTlog(rawBuf) as unknown as Record<string, unknown>;
     }
@@ -368,10 +369,10 @@ export async function executeMcpTool(
 
     case 'analyze_flight_log_binary': {
       const b64 = String(args.base64 ?? '').trim();
-      if (!b64) throw new Error('base64 alanı gerekli.');
+      if (!b64) throw new Error(L('The base64 field is required.', 'base64 alanı gerekli.'));
       const rawBuf = Buffer.from(b64, 'base64');
       if (rawBuf.length > MAX_FLIGHT_LOG_BYTES) {
-        throw new Error('Dosya boyutu 4 MB güvenlik sınırını aşıyor.');
+        throw new Error(L('The file is larger than the 4 MB safety limit.', 'Dosya boyutu 4 MB güvenlik sınırını aşıyor.'));
       }
       const filename = typeof args.filename === 'string' ? args.filename.slice(0, 120) : undefined;
       return analyzeFlightLogBinary(rawBuf, filename) as unknown as Record<string, unknown>;
@@ -464,27 +465,27 @@ export async function executeMcpTool(
       const entryAId = String(args.entryAId ?? '').trim();
       const entryBId = String(args.entryBId ?? '').trim();
       if (!entryAId || !entryBId) {
-        throw new Error('diff_archived_releases için entryAId ve entryBId zorunludur.');
+        throw new Error(L('diff_archived_releases needs entryAId and entryBId.', 'diff_archived_releases için entryAId ve entryBId zorunludur.'));
       }
       const diff = diffArchivedReleases(entryAId, entryBId);
       return diff as unknown as Record<string, unknown>;
     }
 
     case 'run_ardupilot_sitl_flight_test': {
-      if (isFlightTestRunning()) throw new Error('Zaten çalışan bir ArduPilot uçuş testi var.');
+      if (isFlightTestRunning()) throw new Error(L('An ArduPilot flight test is already running.', 'Zaten çalışan bir ArduPilot uçuş testi var.'));
       const source = String(args.paramSource ?? 'none');
       let params: Record<string, number> = {};
-      let paramOrigin = 'Varsayılan firmware kazançları (parametre değişikliği yok)';
+      let paramOrigin = L('Firmware default gains (no parameter changes)', 'Varsayılan firmware kazançları (parametre değişikliği yok)');
       if (source === 'closed_loop') {
         const scenarioId = typeof args.scenarioId === 'string' ? args.scenarioId : 'pid_oscillation_step';
         const verify = await runClosedLoopVerification({ scenario: { scenarioId, airframeType: 'quadcopter_x' } });
         params = filterTunableParams(parseArduPilotParamText(String(verify.ardupilotParams ?? ''))).accepted;
-        paramOrigin = `AeroVerify kapalı döngü (${scenarioId}: ${verify.initialVerdict} → ${verify.finalVerdict}) kazançları`;
+        paramOrigin = L(`AeroVerify closed-loop gains (${scenarioId}: ${verify.initialVerdict} → ${verify.finalVerdict})`, `AeroVerify kapalı döngü (${scenarioId}: ${verify.initialVerdict} → ${verify.finalVerdict}) kazançları`);
       } else if (source === 'custom') {
         const fromText = typeof args.paramText === 'string' ? parseArduPilotParamText(args.paramText.slice(0, 20_000)) : {};
         const fromObj = args.params && typeof args.params === 'object' && !Array.isArray(args.params) ? (args.params as Record<string, number>) : {};
         params = { ...fromText, ...fromObj };
-        paramOrigin = 'Özel parametre seti';
+        paramOrigin = L('Custom parameter set', 'Özel parametre seti');
       }
       // A SITL TCP serial port accepts one client: free it if the live bridge is holding it
       const ftPort = typeof args.port === 'number' ? args.port : 5762;
@@ -524,6 +525,6 @@ export async function executeMcpTool(
     }
 
     default:
-      throw new Error(`Bilinmeyen MCP aracı: ${toolName}`);
+      throw new Error(L(`Unknown MCP tool: ${toolName}`, `Bilinmeyen MCP aracı: ${toolName}`));
   }
 }

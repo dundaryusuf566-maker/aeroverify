@@ -60,7 +60,7 @@ function run(cmd, args, opts = {}) {
   const r = viaShell
     ? spawnSync([cmd, ...args].join(' '), { cwd: ROOT, stdio: 'inherit', shell: true, ...opts })
     : spawnSync(cmd, args, { cwd: ROOT, stdio: 'inherit', ...opts });
-  if (r.status !== 0) throw new Error(`${cmd} ${args.join(' ')} başarısız (çıkış kodu ${r.status})`);
+  if (r.status !== 0) throw new Error(`${cmd} ${args.join(' ')} failed (exit code ${r.status})`);
 }
 
 function copy(src, dest) {
@@ -96,7 +96,7 @@ async function obtainPythonEmbed(source, cacheDir) {
   if (/^https?:\/\//.test(source)) {
     const file = path.join(cacheDir, path.basename(new URL(source).pathname));
     if (!fs.existsSync(file)) {
-      log(`Gömülü Python indiriliyor: ${source}`);
+      log(`Downloading embedded Python: ${source}`);
       const res = await fetch(source);
       if (!res.ok) throw new Error(`Python indirilemedi: HTTP ${res.status}`);
       fs.mkdirSync(cacheDir, { recursive: true });
@@ -104,7 +104,7 @@ async function obtainPythonEmbed(source, cacheDir) {
     }
     return file;
   }
-  if (!fs.existsSync(source)) throw new Error(`--python-embed dosyası bulunamadı: ${source}`);
+  if (!fs.existsSync(source)) throw new Error(`--python-embed file not found: ${source}`);
   return path.resolve(source);
 }
 
@@ -153,19 +153,19 @@ async function smokeTest(pkgDir) {
   try {
     const deadline = Date.now() + 60_000;
     for (;;) {
-      if (child.exitCode !== null) throw new Error(`Paketlenmiş sunucu kapandı:\n${output}`);
+      if (child.exitCode !== null) throw new Error(`The packaged server exited:\n${output}`);
       try {
         const r = await request(port, 'GET', '/api/aeroverify/status');
         if (r.status === 200) break;
       } catch {
         /* not up yet */
       }
-      if (Date.now() > deadline) throw new Error(`Paketlenmiş sunucu 60 sn içinde açılmadı:\n${output}`);
+      if (Date.now() > deadline) throw new Error(`The packaged server did not start within 60 s:\n${output}`);
       await new Promise((r) => setTimeout(r, 500));
     }
     const page = await request(port, 'GET', '/');
-    if (page.status !== 200 || !page.text.includes('<div id="root">')) throw new Error('Arayüz (index.html) sunulmuyor.');
-    log('smoke: arayüz ✓');
+    if (page.status !== 200 || !page.text.includes('<div id="root">')) throw new Error('The user interface (index.html) is not served.');
+    log('smoke: user interface ✓');
 
     const call = async (name, args) => {
       const r = await request(port, 'POST', '/api/aeroverify/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } });
@@ -174,11 +174,11 @@ async function smokeTest(pkgDir) {
       return JSON.parse(json.result.content[0].text);
     };
     const mission = await call('run_sitl_mission', { scenarioId: 'nominal_hover' });
-    if (mission.summary?.verdict !== 'PASS') throw new Error(`Çekirdek beklenmeyen sonuç verdi: ${JSON.stringify(mission.summary)}`);
-    log('smoke: C++ çekirdeği ✓');
+    if (mission.summary?.verdict !== 'PASS') throw new Error(`The kernel returned an unexpected result: ${JSON.stringify(mission.summary)}`);
+    log('smoke: C++ kernel ✓');
     const verify = await call('run_closed_loop_verify', { scenarioId: 'gps_denied_urban', maxIterations: 3 });
-    if (!verify.converged) throw new Error(`Python ajanı yakınsamadı: ${JSON.stringify(verify).slice(0, 300)}`);
-    log('smoke: Python kapalı döngü ajanı ✓');
+    if (!verify.converged) throw new Error(`The Python agent did not converge: ${JSON.stringify(verify).slice(0, 300)}`);
+    log('smoke: Python closed-loop agent ✓');
   } finally {
     child.kill();
   }
@@ -194,6 +194,7 @@ function launcherCmd() {
     '"%~dp0runtime\\node\\node.exe" "%~dp0app\\aeroverify.mjs" start %*',
     'if errorlevel 1 (',
     '  echo.',
+    '  echo  AeroVerify stopped with an error. Read the message above.',
     '  echo  AeroVerify bir hata ile kapandi. Yukaridaki mesaji okuyun.',
     '  pause',
     ')',
@@ -217,7 +218,7 @@ async function main() {
   const name = `AeroVerify-${version}-${platformTag()}`;
   const pkgDir = path.join(o.out, name);
 
-  log(`${name} hazırlanıyor`);
+  log(`Preparing ${name}`);
   run(process.execPath, [path.join(ROOT, 'scripts', 'build-core.mjs')]);
   run('npm', ['run', 'build']);
 
@@ -234,7 +235,7 @@ async function main() {
     copy(path.join(ROOT, 'agent', f), path.join(pkgDir, 'agent', f));
   }
   fs.mkdirSync(path.join(pkgDir, 'data'), { recursive: true });
-  for (const f of ['.env.example', 'CHANGELOG.md', 'KURULUM.md']) {
+  for (const f of ['.env.example', 'CHANGELOG.md', 'INSTALL.md', 'KURULUM.md']) {
     if (fs.existsSync(path.join(ROOT, f))) copy(path.join(ROOT, f), path.join(pkgDir, f));
   }
 
@@ -247,14 +248,14 @@ async function main() {
     const zip = await obtainPythonEmbed(o.pythonEmbed, path.join(o.out, '.cache'));
     const pyDir = path.join(pkgDir, 'runtime', 'python');
     fs.mkdirSync(pyDir, { recursive: true });
-    log(`Gömülü Python açılıyor: ${path.basename(zip)}`);
+    log(`Extracting embedded Python: ${path.basename(zip)}`);
     run('tar', ['-xf', zip, '-C', pyDir]);
     const pyExe = path.join(pyDir, `python${EXE}`);
     const v = spawnSync(pyExe, ['--version'], { encoding: 'utf8' });
-    if (v.status !== 0) throw new Error('Gömülü Python çalıştırılamadı.');
-    log(`Python hazır: ${v.stdout.trim()}`);
+    if (v.status !== 0) throw new Error('The embedded Python could not be run.');
+    log(`Python ready: ${v.stdout.trim()}`);
   } else {
-    log('Python paketlenmedi: hedef makinede python3 kullanılacak.');
+    log('Python not bundled: python3 will be used on the target machine.');
   }
 
   if (IS_WINDOWS) {
@@ -264,18 +265,18 @@ async function main() {
   }
 
   if (o.smoke) {
-    log('Smoke test: paketlenmiş sunucu kaynak klasörden bağımsız başlatılıyor');
+    log('Smoke test: starting the packaged server independent of the source folder');
     await smokeTest(pkgDir);
   }
 
   const sizeMb = (dirSize(pkgDir) / 1024 / 1024).toFixed(1);
-  log(`Klasör hazır: ${path.relative(ROOT, pkgDir)} (${sizeMb} MB)`);
+  log(`Folder ready: ${path.relative(ROOT, pkgDir)} (${sizeMb} MB)`);
   if (o.archive) {
     const archive = path.join(o.out, `${name}${IS_WINDOWS ? '.zip' : '.tar.gz'}`);
     fs.rmSync(archive, { force: true });
     // Windows 10+ ships bsdtar, which writes .zip with -a
     run('tar', IS_WINDOWS ? ['-a', '-c', '-f', archive, '-C', o.out, name] : ['-czf', archive, '-C', o.out, name]);
-    log(`Arşiv: ${path.relative(ROOT, archive)} (${(fs.statSync(archive).size / 1024 / 1024).toFixed(1)} MB)`);
+    log(`Archive: ${path.relative(ROOT, archive)} (${(fs.statSync(archive).size / 1024 / 1024).toFixed(1)} MB)`);
   }
 }
 

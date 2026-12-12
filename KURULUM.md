@@ -1,4 +1,6 @@
-# AeroVerify — Kurulum ve Başlatma
+# AeroVerify: kurulum ve başlatma
+
+*English: [INSTALL.md](INSTALL.md)*
 
 İki yol var. Yalnızca kullanacaksanız **1. yolu**, kodu geliştirecekseniz **2. yolu** seçin.
 
@@ -11,7 +13,7 @@ Node.js, Python veya derleyici kurmanız gerekmez; hepsi paketin içinde.
 3. Klasördeki **`AeroVerify.cmd`** dosyasına çift tıklayın.
    - Windows "Bilgisayarınız korundu" uyarısı gösterirse **Ek bilgi → Yine de çalıştır** deyin. Dosya imzasız bir betik olduğu için bu uyarı normaldir.
    - İlk açılışta masaüstüne kısayol eklemek isteyip istemediğiniz sorulur.
-4. Tarayıcı kendiliğinden açılır (`http://127.0.0.1:3001`).
+4. Tarayıcı kendiliğinden açılır (`http://127.0.0.1:3001`). Arayüz İngilizce açılır; sağ üstteki **EN / TR** ile Türkçeye geçebilirsiniz.
 
 **Kapatmak için** siyah pencereyi kapatın. Arka planda hiçbir şey çalışmaya devam etmez.
 **Kaldırmak için** klasörü silmeniz yeterli.
@@ -37,6 +39,8 @@ Her kurulum için önce onay istenir. Windows'un yönetici onay penceresi açıl
 
 **Linux / macOS:** `sh aeroverify.sh`. Node.js 20.6+, Python 3 ve g++/clang++ önceden kurulu olmalıdır.
 
+Başlatıcı mesajları sistem diline göre Türkçe veya İngilizce çıkar. `AEROVERIFY_LANG=tr` ya da `AEROVERIFY_LANG=en` ile seçebilirsiniz.
+
 ## Sorun giderme
 
 | Durum | Çözüm |
@@ -46,6 +50,12 @@ Her kurulum için önce onay istenir. Windows'un yönetici onay penceresi açıl
 | AeroVerify zaten açıksa | Tekrar çift tıklamak yeni sunucu açmaz; yalnızca tarayıcıyı açar. |
 | "Python bulunamadı" | Kapalı döngü ajanı çalışmaz, geri kalan her şey çalışır. Taşınabilir paket bu sorunu yaşamaz. |
 | Mission Planner SITL ile uçuş testi | Mission Planner'da SIMULATION → Multirotor'u başlatın; AeroVerify'da port **5762** kullanın. |
+
+## Sunucu ve MCP araçlarının dili
+
+- Web arayüzü her istekte kendi dilini gönderir; kararlar, teşhisler ve raporlar o dilde döner.
+- MCP istemcileri (stdio) İngilizce alır. Türkçe için `AEROVERIFY_LANG=tr` ayarlayın.
+- C++ çekirdeği ve Python ajanı JSON girdisinde `"lang": "tr"` alır (komut satırında `--lang tr`); varsayılan İngilizcedir.
 
 ## Taşınabilir paketi kendiniz oluşturmak
 
@@ -57,4 +67,4 @@ npm run package -- --smoke
 
 `release\AeroVerify-<sürüm>-windows-x64.zip` oluşur. `--smoke`, paketi kaynak klasörden bağımsız başlatıp arayüzü, C++ çekirdeğini ve Python ajanını dener.
 
-`v1.14.0` gibi bir etiket gönderildiğinde `.github/workflows/release.yml` aynı paketi GitHub'da otomatik üretir ve Releases sayfasına ekler.
+`v1.16.0` gibi bir etiket gönderildiğinde `.github/workflows/release.yml` aynı paketi GitHub'da otomatik üretir ve Releases sayfasına ekler.

@@ -18,6 +18,7 @@ import {
   type DecodedMavlinkFrame,
   type EncodedMavlinkFrame,
 } from './mavlink_protocol.ts';
+import { L } from './i18n.ts';
 
 /**
  * - px4 / ardupilot: UDP (14540↔14580 / 14550↔14555)
@@ -139,17 +140,17 @@ function defaultLiveTelemetry(): LiveSitlTelemetrySnapshot {
 function validateLoopbackHost(rawHost?: string): string {
   const h = String(rawHost ?? '127.0.0.1').trim().toLowerCase();
   if (!ALLOWED_LOOPBACK_HOSTS.has(h)) {
-    throw new Error('Güvenlik politikası: Harici SITL UDP köprüsü yalnızca yerel loopback (127.0.0.1 / localhost) adresine izin verir.');
+    throw new Error(L('Security policy: the external SITL UDP bridge only allows local loopback (127.0.0.1 / localhost).', 'Güvenlik politikası: Harici SITL UDP köprüsü yalnızca yerel loopback (127.0.0.1 / localhost) adresine izin verir.'));
   }
   return '127.0.0.1';
 }
 
 function validatePort(rawPort: unknown, allowZero = false): number {
   const p = Math.round(Number(rawPort));
-  if (!Number.isFinite(p)) throw new Error('Geçersiz UDP port numarası.');
+  if (!Number.isFinite(p)) throw new Error(L('Invalid UDP port number.', 'Geçersiz UDP port numarası.'));
   if (allowZero && p === 0) return 0;
   if (p < 1024 || p > 65535) {
-    throw new Error('UDP portu 1024 ile 65535 arasında olmalıdır.');
+    throw new Error(L('The UDP port must be between 1024 and 65535.', 'UDP portu 1024 ile 65535 arasında olmalıdır.'));
   }
   return p;
 }
@@ -452,7 +453,7 @@ export async function connectExternalSitlBridge(options: {
   } catch (err) {
     socket.close();
     throw new Error(
-      `UDP port ${listenPortReq} bağlanamadı: ${err instanceof Error ? err.message : 'Port kullanımda olabilir.'}`
+      L(`Could not bind UDP port ${listenPortReq}: ${err instanceof Error ? err.message : L('The port may be in use.', 'Port kullanımda olabilir.')}`, `UDP port ${listenPortReq} bağlanamadı: ${err instanceof Error ? err.message : L('The port may be in use.', 'Port kullanımda olabilir.')}`)
     );
   }
 
@@ -560,7 +561,7 @@ async function connectArduPilotTcp(host: string, port: number): Promise<External
   });
   link.on('close', () => {
     if (activeSession === session) {
-      session.liveTelemetry.flightMode = 'BAĞLANTI KOPTU';
+      session.liveTelemetry.flightMode = 'LINK_LOST';
     }
   });
   activeSession = session;
@@ -653,7 +654,7 @@ export async function sendExternalSitlCommand(input: {
   timeoutMs?: number;
 }): Promise<ExternalSitlCommandReply> {
   if (!activeSession) {
-    throw new Error('Aktif harici SITL oturumu yok. Önce köprüyü bağlayın.');
+    throw new Error(L('No active external SITL session. Connect the bridge first.', 'Aktif harici SITL oturumu yok. Önce köprüyü bağlayın.'));
   }
   const session = activeSession;
   refreshIdleTimer(session);
@@ -782,8 +783,8 @@ export async function sendExternalSitlCommand(input: {
     ackReceived: Boolean(rxFrame),
     rttMs,
     statusText: rxFrame
-      ? `${txFrame.msgName} → ${rxFrame.msgName} canlı MAVLink bağlantısı üzerinden doğrulandı (${rttMs} ms).`
-      : `${txFrame.msgName} (${session.host}:${session.targetPort}) gönderildi; ${timeoutMs} ms içinde uzak SITL yanıtı gelmedi.`,
+      ? L(`${txFrame.msgName} → ${rxFrame.msgName} verified over the live MAVLink link (${rttMs} ms).`, `${txFrame.msgName} → ${rxFrame.msgName} canlı MAVLink bağlantısı üzerinden doğrulandı (${rttMs} ms).`)
+      : L(`Sent ${txFrame.msgName} (${session.host}:${session.targetPort}); no reply from the remote SITL within ${timeoutMs} ms.`, `${txFrame.msgName} (${session.host}:${session.targetPort}) gönderildi; ${timeoutMs} ms içinde uzak SITL yanıtı gelmedi.`),
     txFrame,
     rxFrame,
   };

@@ -1,3 +1,4 @@
+import { L } from './i18n.ts';
 /**
  * AeroVerify Multi-Airframe Profiles & Automated CI/CD Verification Gate
  *
@@ -45,11 +46,11 @@ export const AIRFRAME_PROFILES: AirframeProfile[] = [
     wingLiftCapable: false,
     redundancyPct: 0,
     ardupilotFirmware: 'ArduCopter (FRAME_CLASS=1)',
-    summary: 'Standart 4 rotorlu X-konfigürasyonlu çevik referans çok rotorlu platform.',
+    summary: 'Standard agile 4-rotor X-configuration reference multirotor.',
   },
   {
     id: 'hexacopter_heavy',
-    label: 'Hexacopter H6 Ağır Yük',
+    label: 'Hexacopter H6 heavy lift',
     shortLabel: 'Hexa H6',
     category: 'MULTIROTOR',
     mavType: 13,
@@ -61,12 +62,12 @@ export const AIRFRAME_PROFILES: AirframeProfile[] = [
     wingLiftCapable: false,
     redundancyPct: 40,
     ardupilotFirmware: 'ArduCopter (FRAME_CLASS=2)',
-    summary: 'Yüksek faydalı yük ve tek motor arızasında %40 yedekli 6 rotorlu ağır sınıf gövde.',
+    summary: 'Heavy 6-rotor airframe for high payloads with 40% redundancy if one motor fails.',
   },
   {
     id: 'fixed_wing',
-    label: 'Sabit Kanat İHA (Fixed-Wing)',
-    shortLabel: 'Sabit Kanat',
+    label: 'Fixed-wing UAV',
+    shortLabel: 'Fixed-wing',
     category: 'FIXED_WING',
     mavType: 1,
     mavTypeName: 'MAV_TYPE_FIXED_WING',
@@ -77,11 +78,11 @@ export const AIRFRAME_PROFILES: AirframeProfile[] = [
     wingLiftCapable: true,
     redundancyPct: 12,
     ardupilotFirmware: 'ArduPlane (TECS + AIRSPEED_CRUISE)',
-    summary: 'Düşük sürüklemeli aerodinamik kanat taşımasıyla uzun menzilli sabit kanatlı İHA.',
+    summary: 'Long-range fixed-wing UAV that flies on low-drag wing lift.',
   },
   {
     id: 'vtol_quadplane',
-    label: 'QuadPlane VTOL Hibrit',
+    label: 'QuadPlane VTOL hybrid',
     shortLabel: 'VTOL QuadPlane',
     category: 'VTOL',
     mavType: 22,
@@ -93,7 +94,7 @@ export const AIRFRAME_PROFILES: AirframeProfile[] = [
     wingLiftCapable: true,
     redundancyPct: 18,
     ardupilotFirmware: 'ArduPlane QuadPlane (Q_ENABLE=1)',
-    summary: 'Dikey iniş-kalkış (4 kaldırma motoru) ve ileri uçuşta kanat taşıması birleştiren hibrit VTOL.',
+    summary: 'Hybrid VTOL that takes off and lands vertically (4 lift motors) and uses wing lift in forward flight.',
   },
 ];
 
@@ -296,39 +297,39 @@ export function evaluateCiGateRules(
   const rules: CiGateRuleEvaluation[] = [
     {
       id: 'MATRIX_PASS_RATE',
-      label: `Matris Geçiş Oranı >= %${thresholds.minPassRatePct}`,
+      label: L(`Matrix pass rate >= ${thresholds.minPassRatePct}%`, `Matris Geçiş Oranı >= %${thresholds.minPassRatePct}`),
       passed: total > 0 && passRatePct >= thresholds.minPassRatePct,
-      detail: `${passedCount}/${total} hücre geçti (%${passRatePct.toFixed(1)})`,
+      detail: L(`${passedCount}/${total} cells passed (${passRatePct.toFixed(1)}%)`, `${passedCount}/${total} hücre geçti (%${passRatePct.toFixed(1)})`),
     },
     {
       id: 'MIN_SCORE_THRESHOLD',
-      label: `En Düşük Doğrulama Skoru >= ${thresholds.minPassScore}/100`,
+      label: L(`Lowest verification score >= ${thresholds.minPassScore}/100`, `En Düşük Doğrulama Skoru >= ${thresholds.minPassScore}/100`),
       passed: total > 0 && minScore >= thresholds.minPassScore,
-      detail: `En düşük skor: ${minScore}/100`,
+      detail: L(`Lowest score: ${minScore}/100`, `En düşük skor: ${minScore}/100`),
     },
     {
       id: 'MAVLINK_CRC_INTEGRITY',
-      label: 'MAVLink v2 X.25 CRC Bütünlüğü (%100)',
+      label: L('MAVLink v2 X.25 CRC integrity (100%)', 'MAVLink v2 X.25 CRC Bütünlüğü (%100)'),
       passed: !thresholds.requireZeroCrcErrors || minCrc >= 99.99,
-      detail: `En düşük CRC bütünlüğü: %${minCrc.toFixed(1)}`,
+      detail: L(`Lowest CRC integrity: ${minCrc.toFixed(1)}%`, `En düşük CRC bütünlüğü: %${minCrc.toFixed(1)}`),
     },
     {
       id: 'ZERO_GEOFENCE_NFZ_BREACH',
-      label: 'Sıfır Geofence / Yasak Bölge (NFZ) İhlali',
+      label: L('Zero geofence / no-fly zone (NFZ) violations', 'Sıfır Geofence / Yasak Bölge (NFZ) İhlali'),
       passed: !thresholds.requireZeroGeofenceBreaches || totalBreaches === 0,
       detail:
         totalBreaches === 0
-          ? 'Tüm gövde ve senaryolarda 0 ihlal'
-          : `${totalBreaches} hücrede geofence/NFZ ihlali tespit edildi`,
+          ? L('0 violations across all airframes and scenarios', 'Tüm gövde ve senaryolarda 0 ihlal')
+          : L(`Geofence/NFZ violation detected in ${totalBreaches} cells`, `${totalBreaches} hücrede geofence/NFZ ihlali tespit edildi`),
     },
   ];
 
   if (monteCarloSummary) {
     rules.push({
       id: 'MONTE_CARLO_P95_GATE',
-      label: `Monte Carlo Stres Kapısı (${monteCarloSummary.runs} koşu)`,
+      label: L(`Monte Carlo stress gate (${monteCarloSummary.runs} runs)`, `Monte Carlo Stres Kapısı (${monteCarloSummary.runs} koşu)`),
       passed: monteCarloSummary.passed,
-      detail: `Geçiş %${monteCarloSummary.passRatePct.toFixed(0)} · P05 Batarya ${monteCarloSummary.p05MinBatteryV.toFixed(2)}V · P95 Motor %${monteCarloSummary.p95MotorSatPct.toFixed(1)}`,
+      detail: L(`Pass ${monteCarloSummary.passRatePct.toFixed(0)}% · P05 battery ${monteCarloSummary.p05MinBatteryV.toFixed(2)} V · P95 motor ${monteCarloSummary.p95MotorSatPct.toFixed(1)}%`, `Geçiş %${monteCarloSummary.passRatePct.toFixed(0)} · P05 Batarya ${monteCarloSummary.p05MinBatteryV.toFixed(2)}V · P95 Motor %${monteCarloSummary.p95MotorSatPct.toFixed(1)}`),
     });
   }
 
@@ -506,15 +507,15 @@ export async function runCiVerificationGate(
       const converged = Boolean(rep.converged);
 
       const failureNotes: string[] = [];
-      if (!converged) failureNotes.push(`Yakınsama başarısız (${rep.finalVerdict})`);
+      if (!converged) failureNotes.push(L(`Did not converge (${rep.finalVerdict})`, `Yakınsama başarısız (${rep.finalVerdict})`));
       if (finalScore < thresholds.minPassScore) {
-        failureNotes.push(`Skor ${finalScore} < eşik ${thresholds.minPassScore}`);
+        failureNotes.push(L(`Score ${finalScore} < threshold ${thresholds.minPassScore}`, `Skor ${finalScore} < eşik ${thresholds.minPassScore}`));
       }
       if (thresholds.requireZeroCrcErrors && crcPct < 99.99) {
-        failureNotes.push(`CRC bütünlüğü %${crcPct.toFixed(1)}`);
+        failureNotes.push(L(`CRC integrity ${crcPct.toFixed(1)}%`, `CRC bütünlüğü %${crcPct.toFixed(1)}`));
       }
       if (thresholds.requireZeroGeofenceBreaches && (geofenceBreached || noFlyZoneBreached)) {
-        failureNotes.push('Geofence/NFZ ihlali tespit edildi');
+        failureNotes.push(L('Geofence/NFZ violation detected', 'Geofence/NFZ ihlali tespit edildi'));
       }
 
       matrix.push({

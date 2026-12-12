@@ -7,12 +7,23 @@
 
 namespace aeroverify::sim {
 
+// Turkish display name of a preset scenario (preset names are English).
+inline std::string scenarioNameTr(const std::string& id, const std::string& englishName) {
+  if (id == "pid_oscillation_step") return "Agresif PID Salınım & Step Yanıtı Testi";
+  if (id == "wind_energy_crisis") return "Şiddetli Karşı Rüzgar & Batarya Voltaj Düşümü";
+  if (id == "gps_denied_urban") return "Kentsel Kanyon GPS Kesintisi & EKF Sapması";
+  if (id == "actuator_sensor_fault") return "Motor Güç Kaybı, Barometre Kayması & Pusula Paraziti";
+  if (id == "mission_geofence_rtl") return "Çoklu Waypoint Görevi, Geofence & Yasak Bölge Kaçınması";
+  if (id == "nominal_hover") return "Nominal Uçuş & Referans Doğrulama";
+  return englishName;
+}
+
 inline ScenarioConfig presetScenario(const std::string& id) {
   ScenarioConfig sc;
   sc.scenarioId = id;
 
   if (id == "pid_oscillation_step") {
-    sc.name = "Agresif PID Salınım & Step Yanıtı Testi";
+    sc.name = "Aggressive PID Oscillation & Step Response";
     sc.durationS = 12.0;
     sc.startNorthM = 0.0;
     sc.startEastM = 0.0;
@@ -41,7 +52,7 @@ inline ScenarioConfig presetScenario(const std::string& id) {
   }
 
   if (id == "wind_energy_crisis") {
-    sc.name = "Şiddetli Karşı Rüzgar & Batarya Voltaj Düşümü";
+    sc.name = "Strong Headwind & Battery Voltage Sag";
     sc.durationS = 24.0;
     sc.startNorthM = 0.0;
     sc.startEastM = 0.0;
@@ -75,7 +86,7 @@ inline ScenarioConfig presetScenario(const std::string& id) {
   }
 
   if (id == "gps_denied_urban") {
-    sc.name = "Kentsel Kanyon GPS Kesintisi & EKF Sapması";
+    sc.name = "Urban Canyon GPS Loss & EKF Drift";
     sc.durationS = 22.0;
     sc.startNorthM = 0.0;
     sc.startEastM = 0.0;
@@ -101,7 +112,7 @@ inline ScenarioConfig presetScenario(const std::string& id) {
   }
 
   if (id == "actuator_sensor_fault") {
-    sc.name = "Motor Güç Kaybı, Barometre Kayması & Pusula Paraziti";
+    sc.name = "Weak Motor, Barometer Drift & Compass Interference";
     sc.durationS = 20.0;
     sc.startNorthM = 0.0;
     sc.startEastM = 0.0;
@@ -135,7 +146,7 @@ inline ScenarioConfig presetScenario(const std::string& id) {
   }
 
   if (id == "mission_geofence_rtl") {
-    sc.name = "Çoklu Waypoint Görevi, Geofence & Yasak Bölge Kaçınması";
+    sc.name = "Waypoint Mission, Geofence & No-Fly Zone Avoidance";
     sc.durationS = 34.0;
     sc.startNorthM = 0.0;
     sc.startEastM = 0.0;
@@ -170,7 +181,7 @@ inline ScenarioConfig presetScenario(const std::string& id) {
 
   // nominal_hover default
   sc.scenarioId = "nominal_hover";
-  sc.name = "Nominal Uçuş & Referans Doğrulama";
+  sc.name = "Nominal Flight & Reference Verification";
   sc.durationS = 18.0;
   sc.startNorthM = 0.0;
   sc.startEastM = 0.0;

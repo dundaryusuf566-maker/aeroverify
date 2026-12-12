@@ -11,6 +11,7 @@
 
 import { ARDUCOPTER_MODES, DEFAULT_MESSAGE_RATES_HZ, MAV_CMD, MavlinkLink, type TelemetrySample } from './mavlink_link.ts';
 import { acquireSitlLock, currentSitlJob, releaseSitlLock } from './sitl_lock.ts';
+import { L } from './i18n.ts';
 
 export type ParamSource = 'none' | 'custom' | 'closed_loop';
 
@@ -188,7 +189,7 @@ export async function assertSimulatorVehicle(link: MavlinkLink): Promise<void> {
   const speedup = await link.getParam('SIM_SPEEDUP', 1500);
   if (speedup === null) {
     throw new Error(
-      'Güvenlik kilidi: bağlı araç bir simülatör değil (SIM_* parametreleri yok). Otomatik ARM/uçuş yalnızca ArduPilot SITL üzerinde yapılır.'
+      L('Safety lock: the connected vehicle is not a simulator (no SIM_* parameters). Automatic ARM/flight only runs on ArduPilot SITL.', 'Güvenlik kilidi: bağlı araç bir simülatör değil (SIM_* parametreleri yok). Otomatik ARM/uçuş yalnızca ArduPilot SITL üzerinde yapılır.')
     );
   }
 }
@@ -236,7 +237,7 @@ function toNorthEast(lat0: number, lon0: number, lat: number, lon: number): { n:
   return { n: dLat * R, e: dLon * R * Math.cos((lat0 * Math.PI) / 180) };
 }
 
-const LOCK_NAME = 'ArduPilot uçuş testi';
+const LOCK_NAME = 'ArduPilot flight test';
 
 export function isFlightTestRunning(): boolean {
   return currentSitlJob() !== null;
@@ -264,7 +265,7 @@ export async function runArduPilotFlightTest(options: FlightTestOptions = {}): P
     before: null,
     applied: null,
     status: 'REJECTED' as const,
-    note: 'Yalnızca ATC_/PSC_/WPNAV_/LOIT_/PILOT_/INS_HNTCH_ ayar parametrelerine izin verilir.',
+    note: L('Only the ATC_/PSC_/WPNAV_/LOIT_/PILOT_/INS_HNTCH_ tuning parameters are allowed.', 'Yalnızca ATC_/PSC_/WPNAV_/LOIT_/PILOT_/INS_HNTCH_ ayar parametrelerine izin verilir.'),
   }));
   const recorded: Recorded[] = [];
   let phase = 'CONNECT';
@@ -290,14 +291,14 @@ export async function runArduPilotFlightTest(options: FlightTestOptions = {}): P
     const vehicle = await link.waitForHeartbeat(10_000);
     link.startHeartbeat();
     if (vehicle.autopilot !== 'ARDUPILOT' || !vehicle.isMultirotor) {
-      throw new Error(`Bu test ArduCopter (çok rotorlu ArduPilot) gerektirir; algılanan: ${vehicle.autopilot}, MAV_TYPE=${vehicle.mavType}.`);
+      throw new Error(L(`This test needs ArduCopter (multirotor ArduPilot); detected: ${vehicle.autopilot}, MAV_TYPE=${vehicle.mavType}.`, `Bu test ArduCopter (çok rotorlu ArduPilot) gerektirir; algılanan: ${vehicle.autopilot}, MAV_TYPE=${vehicle.mavType}.`));
     }
     if (vehicle.armed) {
-      throw new Error('Araç zaten ARM durumda (başka bir istemci uçuruyor olabilir). Güvenlik nedeniyle test başlatılmadı.');
+      throw new Error(L('The vehicle is already armed (another client may be flying it). The test was not started for safety.', 'Araç zaten ARM durumda (başka bir istemci uçuruyor olabilir). Güvenlik nedeniyle test başlatılmadı.'));
     }
     await assertSimulatorVehicle(link);
     const ratesOk = await link.setMessageRates(DEFAULT_MESSAGE_RATES_HZ);
-    endPhase(true, `${link.transport.toUpperCase()} ${link.host}:${link.port} · sysid ${vehicle.sysid} · mod ${vehicle.modeName} · ${ratesOk}/${Object.keys(DEFAULT_MESSAGE_RATES_HZ).length} akış hızı kabul edildi`);
+    endPhase(true, L(`${link.transport.toUpperCase()} ${link.host}:${link.port} · sysid ${vehicle.sysid} · mode ${vehicle.modeName} · ${ratesOk}/${Object.keys(DEFAULT_MESSAGE_RATES_HZ).length} stream rates accepted`, `${link.transport.toUpperCase()} ${link.host}:${link.port} · sysid ${vehicle.sysid} · mod ${vehicle.modeName} · ${ratesOk}/${Object.keys(DEFAULT_MESSAGE_RATES_HZ).length} akış hızı kabul edildi`));
 
     // Record every relevant telemetry update
     link.on('frame', (f) => {
@@ -317,7 +318,7 @@ export async function runArduPilotFlightTest(options: FlightTestOptions = {}): P
         try {
           const r = await applyParamWithAlternates(link, requestedId, value);
           if (!r) {
-            params.push({ param: requestedId, before: null, applied: null, status: 'SKIPPED_NOT_IN_FIRMWARE', note: 'Bu firmware sürümünde parametre yok.' });
+            params.push({ param: requestedId, before: null, applied: null, status: 'SKIPPED_NOT_IN_FIRMWARE', note: L('This firmware version has no such parameter.', 'Bu firmware sürümünde parametre yok.') });
             continue;
           }
           const renamed = r.param !== requestedId;
@@ -326,14 +327,14 @@ export async function runArduPilotFlightTest(options: FlightTestOptions = {}): P
             before: r.before,
             applied: r.applied,
             status: 'APPLIED',
-            note: renamed ? `${requestedId}=${value} → ${r.param}=${r.target}${r.target !== value ? ' (birim dönüştürüldü)' : ''}` : undefined,
+            note: renamed ? `${requestedId}=${value} → ${r.param}=${r.target}${r.target !== value ? L(' (unit converted)', ' (birim dönüştürüldü)') : ''}` : undefined,
           });
         } catch (err) {
           params.push({ param: requestedId, before: null, applied: null, status: 'REJECTED', note: err instanceof Error ? err.message : String(err) });
         }
       }
       const appliedCount = params.filter((p) => p.status === 'APPLIED').length;
-      endPhase(true, `${appliedCount}/${Object.keys(requestedParams).length} parametre yüklendi`);
+      endPhase(true, L(`${appliedCount}/${Object.keys(requestedParams).length} parameters loaded`, `${appliedCount}/${Object.keys(requestedParams).length} parametre yüklendi`));
     }
 
     // ------------------------------------------------------------ guided + arm
@@ -352,7 +353,7 @@ export async function runArduPilotFlightTest(options: FlightTestOptions = {}): P
     }
     if (!link.vehicle.armed) {
       const preArm = link.statusTexts.filter((s) => /prearm|arm/i.test(s.text)).slice(-3).map((s) => s.text);
-      throw new Error(`Araç ${armTimeoutS} s içinde ARM edilemedi (${armResult}). ${preArm.join(' | ') || 'EKF/GPS hazırlığını bekleyin.'}`);
+      throw new Error(L(`Could not arm the vehicle within ${armTimeoutS} s (${armResult}). ${preArm.join(' | ') || 'EKF/GPS hazırlığını bekleyin.'}`, `Araç ${armTimeoutS} s içinde ARM edilemedi (${armResult}). ${preArm.join(' | ') || 'EKF/GPS hazırlığını bekleyin.'}`));
     }
     armedByUs = true;
     endPhase(true, `GUIDED modunda ARM edildi`);
@@ -360,15 +361,15 @@ export async function runArduPilotFlightTest(options: FlightTestOptions = {}): P
     // ------------------------------------------------------------ takeoff
     startPhase('TAKEOFF');
     const tk = await link.command(MAV_CMD.NAV_TAKEOFF, [0, 0, 0, 0, 0, 0, takeoffAltM], 3000);
-    if (tk.result !== 0) throw new Error(`TAKEOFF komutu reddedildi (${tk.resultName}).`);
+    if (tk.result !== 0) throw new Error(L(`TAKEOFF command rejected (${tk.resultName}).`, `TAKEOFF komutu reddedildi (${tk.resultName}).`));
     const climbDeadline = link.now() + 30_000 + takeoffAltM * 2000;
     while (link.now() < climbDeadline && (link.latest.relAltM ?? 0) < takeoffAltM * 0.95) {
-      if (!link.vehicle.armed) throw new Error('Kalkış sırasında araç disarm oldu.');
+      if (!link.vehicle.armed) throw new Error(L('The vehicle disarmed during takeoff.', 'Kalkış sırasında araç disarm oldu.'));
       await sleep(100);
     }
     const reached = (link.latest.relAltM ?? 0) >= takeoffAltM * 0.95;
-    endPhase(reached, reached ? `${takeoffAltM} m hedefe ulaşıldı` : `Hedef irtifaya ulaşılamadı (${round(link.latest.relAltM ?? 0)} m)`);
-    if (!reached) throw new Error('Kalkış zaman aşımı: hedef irtifaya ulaşılamadı.');
+    endPhase(reached, reached ? L(`Reached the ${takeoffAltM} m target`, `${takeoffAltM} m hedefe ulaşıldı`) : L(`Did not reach the target altitude (${round(link.latest.relAltM ?? 0)} m)`, `Hedef irtifaya ulaşılamadı (${round(link.latest.relAltM ?? 0)} m)`));
+    if (!reached) throw new Error(L('Takeoff timed out: the target altitude was not reached.', 'Kalkış zaman aşımı: hedef irtifaya ulaşılamadı.'));
 
     // ------------------------------------------------------------ hover
     startPhase('HOVER');
@@ -389,7 +390,7 @@ export async function runArduPilotFlightTest(options: FlightTestOptions = {}): P
       p[52] = 7; // MAV_FRAME_LOCAL_OFFSET_NED
       link.send(84, p, { stepNorthM });
       await sleep(Math.max(6, stepNorthM * 2) * 1000);
-      endPhase(true, `${stepNorthM} m kuzey konum basamağı`);
+      endPhase(true, L(`${stepNorthM} m north position step`, `${stepNorthM} m kuzey konum basamağı`));
     }
 
     // ------------------------------------------------------------ land
@@ -399,7 +400,7 @@ export async function runArduPilotFlightTest(options: FlightTestOptions = {}): P
     while (link.now() < landDeadline && link.vehicle.armed) await sleep(200);
     const landed = !link.vehicle.armed;
     armedByUs = !landed;
-    endPhase(landed, landed ? 'İniş tamamlandı, motorlar disarm' : 'İniş zaman aşımı');
+    endPhase(landed, landed ? L('Landed, motors disarmed', 'İniş tamamlandı, motorlar disarm') : L('Landing timed out', 'İniş zaman aşımı'));
   } catch (err) {
     abortReason = err instanceof Error ? err.message : String(err);
     if (phases.length === 0 || phases[phases.length - 1].name !== phase) endPhase(false, abortReason);
@@ -434,7 +435,7 @@ export async function runArduPilotFlightTest(options: FlightTestOptions = {}): P
     const firmwareMessages = link ? link.statusTexts.slice(-12).map((s) => s.text) : [];
     const autopilot = link?.vehicle.autopilot ?? 'UNKNOWN';
     const vehicleType = link?.vehicle.mavType ?? null;
-    const connection = link ? `${link.transport.toUpperCase()} ${link.host}:${link.port}` : 'bağlantı kurulamadı';
+    const connection = link ? `${link.transport.toUpperCase()} ${link.host}:${link.port}` : L('could not connect', 'bağlantı kurulamadı');
     link?.close();
     releaseSitlLock(LOCK_NAME);
 
@@ -540,16 +541,16 @@ function buildReport(input: {
 
     const add = (id: string, label: string, value: number | boolean | null, limit: string, pass: boolean) =>
       checks.push({ id, label, value, limit, pass });
-    add('alt_overshoot', 'Kalkış irtifa aşımı', metrics.altitudeOvershootM, '≤ 1.0 m', metrics.altitudeOvershootM <= 1.0);
-    add('hover_alt_rms', 'Hover irtifa RMS hatası', metrics.hoverAltRmsErrM, '≤ 0.5 m', metrics.hoverAltRmsErrM <= 0.5);
+    add('alt_overshoot', L('Takeoff altitude overshoot', 'Kalkış irtifa aşımı'), metrics.altitudeOvershootM, '≤ 1.0 m', metrics.altitudeOvershootM <= 1.0);
+    add('hover_alt_rms', L('Hover altitude RMS error', 'Hover irtifa RMS hatası'), metrics.hoverAltRmsErrM, '≤ 0.5 m', metrics.hoverAltRmsErrM <= 0.5);
     add('hover_attitude', 'Hover tutum RMS (roll/pitch)', Math.max(metrics.hoverRollRmsDeg, metrics.hoverPitchRmsDeg), '≤ 3°', Math.max(metrics.hoverRollRmsDeg, metrics.hoverPitchRmsDeg) <= 3);
-    add('hover_drift', 'Hover yatay kayma', metrics.hoverHorizontalDriftM, '≤ 1.5 m', metrics.hoverHorizontalDriftM <= 1.5);
-    add('max_tilt', 'Maksimum eğim', metrics.maxTiltDeg, '≤ 30°', metrics.maxTiltDeg <= 30);
+    add('hover_drift', L('Hover horizontal drift', 'Hover yatay kayma'), metrics.hoverHorizontalDriftM, '≤ 1.5 m', metrics.hoverHorizontalDriftM <= 1.5);
+    add('max_tilt', L('Maximum tilt', 'Maksimum eğim'), metrics.maxTiltDeg, '≤ 30°', metrics.maxTiltDeg <= 30);
     if (stepNorthM > 0) {
-      add('step_overshoot', 'Konum basamağı aşımı', metrics.stepOvershootPct, '≤ 20 %', (metrics.stepOvershootPct ?? 999) <= 20);
-      add('step_settled', 'Basamak oturma', metrics.stepSettlingTimeS, 'oturmalı', metrics.stepSettlingTimeS !== null);
+      add('step_overshoot', L('Position step overshoot', 'Konum basamağı aşımı'), metrics.stepOvershootPct, '≤ 20 %', (metrics.stepOvershootPct ?? 999) <= 20);
+      add('step_settled', L('Step settling', 'Basamak oturma'), metrics.stepSettlingTimeS, L('must settle', 'oturmalı'), metrics.stepSettlingTimeS !== null);
     }
-    add('landed', 'Güvenli iniş + disarm', metrics.landedAndDisarmed, 'evet', metrics.landedAndDisarmed);
+    add('landed', L('Safe landing + disarm', 'Güvenli iniş + disarm'), metrics.landedAndDisarmed, L('yes', 'evet'), metrics.landedAndDisarmed);
   }
 
   const failed = checks.filter((c) => !c.pass);
@@ -560,10 +561,10 @@ function buildReport(input: {
 
   const summary =
     verdict === 'ABORTED'
-      ? `Uçuş testi başlatılamadı: ${input.abortReason}`
-      : `Gerçek ArduCopter SITL uçuş testi ${verdict} (${score}/100): ${checks.filter((c) => c.pass).length}/${checks.length} kontrol geçti` +
-        (metrics ? `, hover irtifa RMS ${metrics.hoverAltRmsErrM} m, maks. eğim ${metrics.maxTiltDeg}°` : '') +
-        (input.abortReason ? `. Uyarı: ${input.abortReason}` : '.');
+      ? L(`Could not start the flight test: ${input.abortReason}`, `Uçuş testi başlatılamadı: ${input.abortReason}`)
+      : L(`Real ArduCopter SITL flight test ${verdict} (${score}/100): ${checks.filter((c) => c.pass).length}/${checks.length} checks passed`, `Gerçek ArduCopter SITL uçuş testi ${verdict} (${score}/100): ${checks.filter((c) => c.pass).length}/${checks.length} kontrol geçti`) +
+        (metrics ? L(`, hover altitude RMS ${metrics.hoverAltRmsErrM} m, max tilt ${metrics.maxTiltDeg}°`, `, hover irtifa RMS ${metrics.hoverAltRmsErrM} m, maks. eğim ${metrics.maxTiltDeg}°`) : '') +
+        (input.abortReason ? L(`. Warning: ${input.abortReason}`, `. Uyarı: ${input.abortReason}`) : '.');
 
   // Down-sample the trace for UI/plots (max ~400 points)
   const stride = Math.max(1, Math.ceil(recorded.length / 400));
@@ -581,27 +582,27 @@ function buildReport(input: {
     }));
 
   const md: string[] = [
-    `# AeroVerify · Gerçek ArduCopter SITL Uçuş Testi`,
+    L('# AeroVerify · real ArduCopter SITL flight test', '# AeroVerify · Gerçek ArduCopter SITL Uçuş Testi'),
     '',
-    `**Sonuç:** ${verdict} (${score}/100) · **Bağlantı:** ${input.connection} · **Otopilot:** ${input.autopilot} (MAV_TYPE ${input.vehicleType ?? '-'})`,
+    L(`**Result:** ${verdict} (${score}/100) · **Connection:** ${input.connection} · **Autopilot:** ${input.autopilot} (MAV_TYPE ${input.vehicleType ?? '-'})`, `**Sonuç:** ${verdict} (${score}/100) · **Bağlantı:** ${input.connection} · **Otopilot:** ${input.autopilot} (MAV_TYPE ${input.vehicleType ?? '-'})`),
     '',
-    '## Aşamalar',
+    L('## Phases', '## Aşamalar'),
     '',
-    '| Aşama | Başlangıç (s) | Bitiş (s) | Durum | Ayrıntı |',
+    L('| Phase | Start (s) | End (s) | Status | Details |', '| Aşama | Başlangıç (s) | Bitiş (s) | Durum | Ayrıntı |'),
     '| :--- | ---: | ---: | :---: | :--- |',
     ...phases.map((p) => `| ${p.name} | ${p.startS} | ${p.endS} | ${p.ok ? '✓' : '✗'} | ${p.detail.replace(/\|/g, '/')} |`),
   ];
   if (checks.length) {
-    md.push('', '## Kontroller', '', '| Kontrol | Değer | Sınır | Sonuç |', '| :--- | ---: | :---: | :---: |');
+    md.push('', L('## Checks', '## Kontroller'), '', L('| Check | Value | Limit | Result |', '| Kontrol | Değer | Sınır | Sonuç |'), '| :--- | ---: | :---: | :---: |');
     for (const c of checks) md.push(`| ${c.label} | ${c.value ?? '-'} | ${c.limit} | ${c.pass ? 'PASS' : 'FAIL'} |`);
   }
   if (input.params.length) {
-    md.push('', '## Parametreler', '', '| Parametre | Önce | Uygulanan | Durum |', '| :--- | ---: | ---: | :--- |');
+    md.push('', L('## Parameters', '## Parametreler'), '', L('| Parameter | Before | Applied | Status |', '| Parametre | Önce | Uygulanan | Durum |'), '| :--- | ---: | ---: | :--- |');
     for (const p of input.params) md.push(`| ${p.param} | ${p.before ?? '-'} | ${p.applied ?? '-'} | ${p.status} |`);
-    md.push('', `Parametreler test sonrası geri yüklendi: **${input.paramsRestored ? 'evet' : 'hayır'}**`);
+    md.push('', L(`Parameters restored after the test: **${input.paramsRestored ? 'yes' : 'no'}**`, `Parametreler test sonrası geri yüklendi: **${input.paramsRestored ? 'evet' : 'hayır'}**`));
   }
   if (input.firmwareMessages.length) {
-    md.push('', '## Otopilot mesajları (STATUSTEXT)', '', ...input.firmwareMessages.map((m) => `- ${m}`));
+    md.push('', L('## Autopilot messages (STATUSTEXT)', '## Otopilot mesajları (STATUSTEXT)'), '', ...input.firmwareMessages.map((m) => `- ${m}`));
   }
 
   return {

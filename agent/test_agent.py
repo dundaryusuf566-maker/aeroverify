@@ -45,6 +45,18 @@ class TestAeroVerifyClosedLoopAgent(unittest.TestCase):
         self.assertTrue(res["bestRun"]["metrics"]["rtlTriggered"])
         self.assertEqual(res["mavlinkAudit"]["corruptedCount"], 0)
 
+    def test_report_language_english_default_and_turkish_on_request(self) -> None:
+        en = verify_closed_loop({"scenarioId": "wind_energy_crisis"}, max_iterations=2)
+        tr = verify_closed_loop({"scenarioId": "wind_energy_crisis", "lang": "tr"}, max_iterations=2)
+        self.assertIn("In the headwind the battery sagged", en["iterations"][0]["hypothesis"])
+        self.assertIn("Battery voltage fell below the safe floor", en["iterations"][0]["failureReasons"][0])
+        self.assertIn("Karşı rüzgar altında", tr["iterations"][0]["hypothesis"])
+        self.assertIn("Batarya voltajı güvenli tabanın", tr["iterations"][0]["failureReasons"][0])
+        # The physics and the tuning decisions do not depend on the language
+        strip = lambda m: {k: v for k, v in m.items() if k != "computeTimeMs"}  # noqa: E731
+        self.assertEqual(strip(en["iterations"][0]["metrics"]), strip(tr["iterations"][0]["metrics"]))
+        self.assertEqual(en["overallParamDiffs"], tr["overallParamDiffs"])
+
     def test_closed_loop_converges_gps_denied_urban(self) -> None:
         res = verify_closed_loop({"scenarioId": "gps_denied_urban"}, max_iterations=5)
         self.assertNotEqual(res["initialVerdict"], "PASS")

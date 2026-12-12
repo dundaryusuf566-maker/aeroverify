@@ -26,6 +26,11 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const IS_WINDOWS = process.platform === 'win32';
+// Console messages follow the system language (Turkish or English); AEROVERIFY_LANG=en|tr overrides it.
+const LANG = /^tr/i.test(process.env.AEROVERIFY_LANG || Intl.DateTimeFormat().resolvedOptions().locale || process.env.LANG || '')
+  ? 'tr'
+  : 'en';
+const L = (en, tr) => (LANG === 'tr' ? tr : en);
 const EXE = IS_WINDOWS ? '.exe' : '';
 const MIN_NODE = [20, 6, 0]; // `node --import tsx` needs 20.6+
 const MIN_PYTHON = [3, 10, 0];
@@ -192,7 +197,7 @@ async function confirm(question, options) {
   if (options.yes) return true;
   if (!process.stdin.isTTY) return false;
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  const answer = await new Promise((resolve) => rl.question(`  ? ${question} [E/h] `, resolve));
+  const answer = await new Promise((resolve) => rl.question(`  ? ${question} ${L('[Y/n]', '[E/h]')} `, resolve));
   rl.close();
   return !/^\s*(h|hayır|hayir|n|no)\s*$/i.test(String(answer));
 }
@@ -248,8 +253,8 @@ function hasWinget() {
 
 async function wingetInstall(id, label, options) {
   if (!hasWinget()) return false;
-  if (!(await confirm(`${label} bulunamadı. Şimdi winget ile kurulsun mu? (paket: ${id})`, options))) return false;
-  console.log(`    winget install -e --id ${id}  (Windows onay penceresi açılabilir)`);
+  if (!(await confirm(L(`${label} not found. Install it now with winget? (package: ${id})`, `${label} bulunamadı. Şimdi winget ile kurulsun mu? (paket: ${id})`), options))) return false;
+  console.log(L(`    winget install -e --id ${id}  (a Windows approval window may open)`, `    winget install -e --id ${id}  (Windows onay penceresi açılabilir)`));
   const done = run('winget', [
     'install',
     '-e',
@@ -335,18 +340,18 @@ function depsAreStale() {
 
 async function setup(options) {
   const packaged = isPackaged();
-  console.log(paint('1', `\nAeroVerify kurulum denetimi${packaged ? ' (taşınabilir paket)' : ''}`));
+  console.log(paint('1', `\nAeroVerify kurulum denetimi${packaged ? L(' (portable package)', ' (taşınabilir paket)') : ''}`));
   let healthy = true;
 
   step('Node.js');
   const nodeVersion = parseVersion(process.version);
   if (versionAtLeast(nodeVersion, MIN_NODE)) ok(`Node.js ${process.version}`);
   else {
-    fail(`Node.js ${process.version} eski; en az 20.6 gerekli (https://nodejs.org).`);
+    fail(L(`Node.js ${process.version} is too old; 20.6 or newer is needed (https://nodejs.org).`, `Node.js ${process.version} eski; en az 20.6 gerekli (https://nodejs.org).`));
     return false;
   }
 
-  step('Python (kapalı döngü ajanı)');
+  step(L('Python (closed-loop agent)', 'Python (kapalı döngü ajanı)'));
   let python = findPython();
   if (!python && IS_WINDOWS && (await wingetInstall(WINGET_IDS.python, 'Python 3.10+', options))) python = findPython();
   if (python) {
@@ -354,20 +359,20 @@ async function setup(options) {
     if (path.isAbsolute(python.executable)) process.env.AEROVERIFY_PYTHON = python.executable;
   } else {
     healthy = false;
-    fail('Python 3.10+ bulunamadı. Kapalı döngü ajanı çalışmaz; uygulamanın geri kalanı çalışır.');
-    console.log(IS_WINDOWS ? '    Kurulum: https://www.python.org/downloads/ ("Add python.exe to PATH" kutusunu işaretleyin)' : '    Kurulum: sudo apt install python3  /  brew install python');
+    fail(L('Python 3.10+ not found. The closed-loop agent will not work; the rest of the app will.', 'Python 3.10+ bulunamadı. Kapalı döngü ajanı çalışmaz; uygulamanın geri kalanı çalışır.'));
+    console.log(IS_WINDOWS ? L('    Install: https://www.python.org/downloads/ (tick "Add python.exe to PATH")', '    Kurulum: https://www.python.org/downloads/ ("Add python.exe to PATH" kutusunu işaretleyin)') : L('    Install: sudo apt install python3  /  brew install python', '    Kurulum: sudo apt install python3  /  brew install python'));
   }
 
   if (packaged) {
-    step('Paket içeriği');
+    step(L('Package contents', 'Paket içeriği'));
     for (const [label, p] of [
       ['Sunucu', path.join(ROOT, 'app', 'server.mjs')],
-      ['Arayüz', path.join(ROOT, 'dist', 'index.html')],
-      ['C++ çekirdeği', kernelPath()],
+      [L('User interface', 'Arayüz'), path.join(ROOT, 'dist', 'index.html')],
+      [L('C++ kernel', 'C++ çekirdeği'), kernelPath()],
     ]) {
       if (fs.existsSync(p)) ok(label);
       else {
-        fail(`${label} eksik (${path.relative(ROOT, p)}). Paketi yeniden indirin.`);
+        fail(L(`${label} is missing (${path.relative(ROOT, p)}). Download the package again.`, `${label} eksik (${path.relative(ROOT, p)}). Paketi yeniden indirin.`));
         healthy = false;
       }
     }
@@ -375,21 +380,21 @@ async function setup(options) {
     return healthy;
   }
 
-  step('npm bağımlılıkları');
+  step(L('npm dependencies', 'npm bağımlılıkları'));
   if (depsAreStale()) {
     const cmd = fs.existsSync(path.join(ROOT, 'package-lock.json')) ? 'ci' : 'install';
-    console.log(`    npm ${cmd} çalışıyor (ilk seferde birkaç dakika sürebilir)…`);
+    console.log(L(`    Running npm ${cmd} (the first time can take a few minutes)…`, `    npm ${cmd} çalışıyor (ilk seferde birkaç dakika sürebilir)…`));
     if (!run('npm', [cmd, '--no-audit', '--no-fund'])) {
-      fail(`npm ${cmd} başarısız oldu. İnternet bağlantısını kontrol edip tekrar deneyin.`);
+      fail(L(`npm ${cmd} failed. Check the internet connection and try again.`, `npm ${cmd} başarısız oldu. İnternet bağlantısını kontrol edip tekrar deneyin.`));
       return false;
     }
   }
-  ok('node_modules güncel');
+  ok(L('node_modules up to date', 'node_modules güncel'));
 
-  step('C++20 SITL çekirdeği');
+  step(L('C++20 SITL kernel', 'C++20 SITL çekirdeği'));
   let compiler = findCompiler();
   const haveKernel = fs.existsSync(kernelPath());
-  if (!compiler && !haveKernel && IS_WINDOWS && (await wingetInstall(WINGET_IDS.compiler, 'C++20 derleyicisi (g++)', options))) {
+  if (!compiler && !haveKernel && IS_WINDOWS && (await wingetInstall(WINGET_IDS.compiler, L('C++20 compiler (g++)', 'C++20 derleyicisi (g++)'), options))) {
     compiler = findCompiler();
   }
   if (compiler) {
@@ -398,31 +403,31 @@ async function setup(options) {
       setPath(env, mergePathLists([path.dirname(compiler.cxx), getPath(process.env)]));
     }
     if (!run(process.execPath, [path.join(ROOT, 'scripts', 'build-core.mjs')], { env })) {
-      fail('Çekirdek derlenemedi (yukarıdaki derleyici çıktısına bakın).');
+      fail(L('The kernel could not be built (see the compiler output above).', 'Çekirdek derlenemedi (yukarıdaki derleyici çıktısına bakın).'));
       return false;
     }
-    ok(`Çekirdek hazır (derleyici: ${path.basename(compiler.cxx)} ${compiler.version})`);
+    ok(L(`Kernel ready (compiler: ${path.basename(compiler.cxx)} ${compiler.version})`, `Çekirdek hazır (derleyici: ${path.basename(compiler.cxx)} ${compiler.version})`));
   } else if (haveKernel) {
-    warn('Derleyici yok; mevcut çekirdek kullanılıyor (C++ kaynakları değişirse yeniden derlenemez).');
+    warn(L('No compiler; using the existing kernel (it cannot be rebuilt if the C++ sources change).', 'Derleyici yok; mevcut çekirdek kullanılıyor (C++ kaynakları değişirse yeniden derlenemez).'));
   } else {
-    fail('C++20 derleyicisi yok ve çekirdek derlenmemiş.');
+    fail(L('No C++20 compiler and the kernel is not built.', 'C++20 derleyicisi yok ve çekirdek derlenmemiş.'));
     console.log(
       IS_WINDOWS
-        ? `    Kurulum: winget install -e --id ${WINGET_IDS.compiler}   (ya da kurulumsuz taşınabilir paketi kullanın)`
-        : '    Kurulum: sudo apt install g++   /   xcode-select --install'
+        ? L(`    Install: winget install -e --id ${WINGET_IDS.compiler}   (or use the portable package, no install needed)`, `    Kurulum: winget install -e --id ${WINGET_IDS.compiler}   (ya da kurulumsuz taşınabilir paketi kullanın)`)
+        : L('    Install: sudo apt install g++   /   xcode-select --install', '    Kurulum: sudo apt install g++   /   xcode-select --install')
     );
     return false;
   }
 
-  step('Operatör arayüzü');
+  step(L('Operator console', 'Operatör arayüzü'));
   if (uiIsStale()) {
-    console.log('    Arayüz derleniyor…');
+    console.log(L('    Building the user interface…', '    Arayüz derleniyor…'));
     if (!run('npm', ['run', 'build'])) {
-      fail('Arayüz derlenemedi.');
+      fail(L('The user interface could not be built.', 'Arayüz derlenemedi.'));
       return false;
     }
   }
-  ok('Arayüz hazır');
+  ok(L('User interface ready', 'Arayüz hazır'));
 
   await maybeShortcut(options);
   return healthy;
@@ -433,7 +438,7 @@ async function maybeShortcut(options) {
   const state = readState();
   if (state.shortcutOffered && !options.forceShortcut) return;
   writeState({ shortcutOffered: true });
-  if (!options.forceShortcut && !(await confirm('Masaüstüne "AeroVerify" kısayolu eklensin mi?', { yes: false }))) return;
+  if (!options.forceShortcut && !(await confirm(L('Add an "AeroVerify" shortcut to the desktop?', 'Masaüstüne "AeroVerify" kısayolu eklensin mi?'), { yes: false }))) return;
   createShortcut();
 }
 
@@ -445,7 +450,7 @@ function createShortcut() {
     '$s=(New-Object -ComObject WScript.Shell).CreateShortcut([IO.Path]::Combine($d,"AeroVerify.lnk"));',
     `$s.TargetPath=${q(target)};`,
     `$s.WorkingDirectory=${q(ROOT)};`,
-    '$s.Description="AeroVerify - UAV doğrulama konsolu";',
+    L('$s.Description="AeroVerify - UAV verification console";', '$s.Description="AeroVerify - UAV doğrulama konsolu";'),
     '$s.IconLocation="%SystemRoot%\\System32\\imageres.dll,109";',
     '$s.Save()',
   ].join('');
@@ -453,8 +458,8 @@ function createShortcut() {
     encoding: 'utf8',
     windowsHide: true,
   });
-  if (r.status === 0) ok('Masaüstü kısayolu oluşturuldu: AeroVerify');
-  else warn('Kısayol oluşturulamadı; AeroVerify.cmd dosyasını çift tıklayarak başlatabilirsiniz.');
+  if (r.status === 0) ok(L('Desktop shortcut created: AeroVerify', 'Masaüstü kısayolu oluşturuldu: AeroVerify'));
+  else warn(L('Could not create the shortcut; start AeroVerify by double-clicking AeroVerify.cmd.', 'Kısayol oluşturulamadı; AeroVerify.cmd dosyasını çift tıklayarak başlatabilirsiniz.'));
 }
 
 // ---------------------------------------------------------------------------
@@ -506,7 +511,7 @@ function openBrowser(url) {
 async function start(options) {
   const ready = await setup(options);
   if (!ready && !isPackaged() && !fs.existsSync(path.join(ROOT, 'dist', 'index.html'))) {
-    fail('Kurulum tamamlanamadı; yukarıdaki adımları düzeltip tekrar deneyin.');
+    fail(L('Setup could not finish; fix the steps above and try again.', 'Kurulum tamamlanamadı; yukarıdaki adımları düzeltip tekrar deneyin.'));
     return 1;
   }
 
@@ -515,11 +520,11 @@ async function start(options) {
   const probeHost = host === '0.0.0.0' || host === '::' ? '127.0.0.1' : host;
   let port = Number(options.port || process.env.PORT || dotenv.PORT || 3001);
 
-  step('Başlatılıyor');
+  step(L('Starting', 'Başlatılıyor'));
   const existing = await httpGetJson(`http://${probeHost}:${port}/api/aeroverify/status`, 1500);
   if (existing?.json?.ok && /AeroVerify/i.test(JSON.stringify(existing.json.server ?? ''))) {
     const url = `http://${probeHost}:${port}`;
-    ok(`AeroVerify zaten çalışıyor: ${url}`);
+    ok(L(`AeroVerify is already running: ${url}`, `AeroVerify zaten çalışıyor: ${url}`));
     if (!options.noBrowser) openBrowser(url);
     return 0;
   }
@@ -532,10 +537,10 @@ async function start(options) {
       }
     }
     if (port === original) {
-      fail(`Port ${original} ve sonraki 20 port kullanımda. .env içinde PORT=... ile boş bir port seçin.`);
+      fail(L(`Port ${original} and the next 20 ports are in use. Pick a free port with PORT=... in .env.`, `Port ${original} ve sonraki 20 port kullanımda. .env içinde PORT=... ile boş bir port seçin.`));
       return 1;
     }
-    warn(`Port ${original} başka bir program tarafından kullanılıyor; ${port} kullanılacak.`);
+    warn(L(`Port ${original} is used by another program; using ${port}.`, `Port ${original} başka bir program tarafından kullanılıyor; ${port} kullanılacak.`));
   }
 
   const packaged = isPackaged();
@@ -566,11 +571,11 @@ async function start(options) {
     await new Promise((res) => setTimeout(res, 500));
   }
   if (exited) {
-    fail('Sunucu başlatılamadı (yukarıdaki hata mesajına bakın).');
+    fail(L('The server could not start (see the error message above).', 'Sunucu başlatılamadı (yukarıdaki hata mesajına bakın).'));
     return process.exitCode || 1;
   }
-  console.log(`\n  ${paint('32;1', 'AeroVerify çalışıyor:')} ${paint('1', url)}`);
-  console.log('  Tarayıcı açılmazsa bu adresi kopyalayın. Kapatmak için bu pencereyi kapatın veya Ctrl+C.\n');
+  console.log(`\n  ${paint('32;1', L('AeroVerify is running:', 'AeroVerify çalışıyor:'))} ${paint('1', url)}`);
+  console.log(L('  If the browser does not open, copy this address. To stop, close this window or press Ctrl+C.\n', '  Tarayıcı açılmazsa bu adresi kopyalayın. Kapatmak için bu pencereyi kapatın veya Ctrl+C.\n'));
   if (!options.noBrowser) openBrowser(url);
 
   await new Promise((resolve) => child.on('exit', resolve));
@@ -583,19 +588,19 @@ async function start(options) {
 
 function doctor() {
   const packaged = isPackaged();
-  console.log(paint('1', `\nAeroVerify ortam raporu${packaged ? ' (taşınabilir paket)' : ''} — ${ROOT}`));
+  console.log(paint('1', `\nAeroVerify ${L('environment report', 'ortam raporu')}${packaged ? L(' (portable package)', ' (taşınabilir paket)') : ''} — ${ROOT}`));
   const python = findPython();
   const compiler = packaged ? null : findCompiler();
   const rows = [
     ['Node.js', versionAtLeast(parseVersion(process.version), MIN_NODE), process.version],
-    ['Python 3.10+', Boolean(python), python ? `${python.version} (${python.executable})` : 'bulunamadı'],
-    ['C++ çekirdeği', fs.existsSync(kernelPath()), path.relative(ROOT, kernelPath())],
-    ['Arayüz derlemesi', fs.existsSync(path.join(ROOT, 'dist', 'index.html')), 'dist/index.html'],
+    ['Python 3.10+', Boolean(python), python ? `${python.version} (${python.executable})` : L('not found', 'bulunamadı')],
+    [L('C++ kernel', 'C++ çekirdeği'), fs.existsSync(kernelPath()), path.relative(ROOT, kernelPath())],
+    [L('User interface build', 'Arayüz derlemesi'), fs.existsSync(path.join(ROOT, 'dist', 'index.html')), 'dist/index.html'],
   ];
   if (!packaged) {
-    rows.push(['npm bağımlılıkları', !depsAreStale(), 'node_modules']);
-    rows.push(['C++20 derleyicisi', Boolean(compiler), compiler ? `${compiler.cxx} ${compiler.version}` : 'bulunamadı (çekirdek varsa gerekmez)']);
-    if (IS_WINDOWS) rows.push(['winget', hasWinget(), 'eksikleri otomatik kurmak için']);
+    rows.push([L('npm dependencies', 'npm bağımlılıkları'), !depsAreStale(), 'node_modules']);
+    rows.push([L('C++20 compiler', 'C++20 derleyicisi'), Boolean(compiler), compiler ? `${compiler.cxx} ${compiler.version}` : L('not found (not needed if the kernel exists)', 'bulunamadı (çekirdek varsa gerekmez)')]);
+    if (IS_WINDOWS) rows.push(['winget', hasWinget(), L('to install the missing items automatically', 'eksikleri otomatik kurmak için')]);
   }
   for (const [label, good, detail] of rows) (good ? ok : warn)(`${label}: ${detail}`);
   return 0;
@@ -629,13 +634,13 @@ async function main() {
       return doctor();
     case 'shortcut':
       if (!IS_WINDOWS) {
-        warn('Kısayol oluşturma yalnızca Windows içindir.');
+        warn(L('Shortcut creation is only for Windows.', 'Kısayol oluşturma yalnızca Windows içindir.'));
         return 0;
       }
       createShortcut();
       return 0;
     default:
-      console.log('Kullanım: node scripts/aeroverify.mjs [start|setup|doctor|shortcut] [--yes] [--no-browser] [--port N] [--no-shortcut]');
+      console.log(L('Usage: node scripts/aeroverify.mjs [start|setup|doctor|shortcut] [--yes] [--no-browser] [--port N] [--no-shortcut]', 'Kullanım: node scripts/aeroverify.mjs [start|setup|doctor|shortcut] [--yes] [--no-browser] [--port N] [--no-shortcut]'));
       return options.command === 'help' ? 0 : 1;
   }
 }

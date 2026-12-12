@@ -4,6 +4,7 @@
  */
 
 import dgram from 'node:dgram';
+import { L } from './i18n.ts';
 
 export const MAVLINK_STX_V2 = 0xfd;
 export const MAX_TLOG_BYTES = 2 * 1024 * 1024; // 2 MB hard safety cap
@@ -80,28 +81,28 @@ export const MSG_NAME_TABLE: Record<number, string> = {
 export const MAV_COMMANDS: Record<string, { id: number; label: string; description: string }> = {
   MAV_CMD_NAV_RETURN_TO_LAUNCH: {
     id: 20,
-    label: 'RTL (Eve Dönüş)',
-    description: 'Aracı güvenli eve dönüş (ECO_RTL / RTL) moduna geçirir.',
+    label: 'RTL (return to launch)',
+    description: 'Switches the vehicle to safe return-to-launch (ECO_RTL / RTL).',
   },
   MAV_CMD_NAV_LAND: {
     id: 21,
-    label: 'LAND (Acil İniş)',
-    description: 'Mevcut konumda kontrollü dikey iniş başlatır.',
+    label: 'LAND (emergency landing)',
+    description: 'Starts a controlled vertical landing at the current position.',
   },
   MAV_CMD_DO_SET_MODE: {
     id: 176,
-    label: 'SET_MODE (Uçuş Modu)',
-    description: 'Otopilot temel ve özel uçuş modunu değiştirir.',
+    label: 'SET_MODE (flight mode)',
+    description: 'Changes the autopilot base and custom flight mode.',
   },
   MAV_CMD_PREFLIGHT_CALIBRATION: {
     id: 241,
-    label: 'PREFLIGHT_CAL (Sensör Kalibrasyon)',
-    description: 'Barometre / jiroskop / EKF sıfırlama kalibrasyonu tetikler.',
+    label: 'PREFLIGHT_CAL (sensor calibration)',
+    description: 'Triggers barometer / gyro / EKF reset calibration.',
   },
   MAV_CMD_COMPONENT_ARM_DISARM: {
     id: 400,
     label: 'ARM / DISARM',
-    description: 'Motor tahrik sistemini arm veya disarm eder.',
+    description: 'Arms or disarms the motors.',
   },
 };
 
@@ -436,7 +437,7 @@ export function executeBidirectionalMavlinkCommand(input: Record<string, unknown
     return {
       action: 'COMMAND_LONG',
       accepted: true,
-      statusText: `${cmdName} (#${cmdDef.id}) araç tarafından kabul edildi (MAV_RESULT_ACCEPTED).`,
+      statusText: L(`${cmdName} (#${cmdDef.id}) accepted by the vehicle (MAV_RESULT_ACCEPTED).`, `${cmdName} (#${cmdDef.id}) araç tarafından kabul edildi (MAV_RESULT_ACCEPTED).`),
       txFrame,
       rxFrame,
     };
@@ -486,7 +487,7 @@ export function executeBidirectionalMavlinkCommand(input: Record<string, unknown
     return {
       action: 'MISSION_ITEM_INT',
       accepted: true,
-      statusText: `Waypoint #${seq} (${latDeg.toFixed(5)}, ${lonDeg.toFixed(5)}, ${altM}m) görev listesine yüklendi (MAV_MISSION_ACCEPTED).`,
+      statusText: L(`Waypoint #${seq} (${latDeg.toFixed(5)}, ${lonDeg.toFixed(5)}, ${altM} m) loaded into the mission list (MAV_MISSION_ACCEPTED).`, `Waypoint #${seq} (${latDeg.toFixed(5)}, ${lonDeg.toFixed(5)}, ${altM}m) görev listesine yüklendi (MAV_MISSION_ACCEPTED).`),
       txFrame,
       rxFrame,
     };
@@ -539,7 +540,7 @@ export function executeBidirectionalMavlinkCommand(input: Record<string, unknown
   return {
     action: 'PARAM_SET',
     accepted: true,
-    statusText: `${paramId} = ${paramValue} yazıldı ve araçtan PARAM_VALUE doğrulaması alındı.`,
+    statusText: L(`Wrote ${paramId} = ${paramValue} and received PARAM_VALUE confirmation from the vehicle.`, `${paramId} = ${paramValue} yazıldı ve araçtan PARAM_VALUE doğrulaması alındı.`),
     txFrame,
     rxFrame,
     appliedParam: { paramId, previousValue, newValue: paramValue },
@@ -603,10 +604,10 @@ export interface TlogDiagnosisReport {
  */
 export function parseAndDiagnoseTlog(buf: Buffer): TlogDiagnosisReport {
   if (buf.length === 0) {
-    throw new Error('Boş .tlog dosyası gönderildi.');
+    throw new Error(L('An empty .tlog file was sent.', 'Boş .tlog dosyası gönderildi.'));
   }
   if (buf.length > MAX_TLOG_BYTES) {
-    throw new Error(`Dosya boyutu güvenlik sınırını (${MAX_TLOG_BYTES / (1024 * 1024)} MB) aşıyor.`);
+    throw new Error(L(`The file is larger than the safety limit (${MAX_TLOG_BYTES / (1024 * 1024)} MB).`, `Dosya boyutu güvenlik sınırını (${MAX_TLOG_BYTES / (1024 * 1024)} MB) aşıyor.`));
   }
 
   const histogram: Record<string, number> = {};
@@ -694,7 +695,7 @@ export function parseAndDiagnoseTlog(buf: Buffer): TlogDiagnosisReport {
   }
 
   if (totalFrames === 0) {
-    throw new Error('Geçerli MAVLink v2 (0xFD) çerçevesi bulunamadı.');
+    throw new Error(L('No valid MAVLink v2 (0xFD) frame found.', 'Geçerli MAVLink v2 (0xFD) çerçevesi bulunamadı.'));
   }
 
   const durationS =
@@ -708,16 +709,16 @@ export function parseAndDiagnoseTlog(buf: Buffer): TlogDiagnosisReport {
   const replayScenarioPayload: Record<string, unknown> = { scenarioId: 'nominal_hover' };
 
   if (crcCorruptedFrames > 0) {
-    detectedAnomalies.push(`Telemetri hattında ${crcCorruptedFrames} adet CRC-16 bozuk çerçeve tespit edildi.`);
+    detectedAnomalies.push(L(`${crcCorruptedFrames} CRC-16 corrupt frames detected on the telemetry link.`, `Telemetri hattında ${crcCorruptedFrames} adet CRC-16 bozuk çerçeve tespit edildi.`));
   }
   const hasMotorAlert = criticalAlerts.some((t) => /motor|actuator|baro|compass/i.test(t));
   if (hasMotorAlert) {
-    detectedAnomalies.push('STATUSTEXT kayıtlarında motor itki kaybı / barometre / pusula arızası bildirimi bulundu.');
+    detectedAnomalies.push(L('STATUSTEXT records report a motor thrust loss / barometer / compass fault.', 'STATUSTEXT kayıtlarında motor itki kaybı / barometre / pusula arızası bildirimi bulundu.'));
     recommendedScenarioId = 'actuator_sensor_fault';
     replayScenarioPayload.scenarioId = 'actuator_sensor_fault';
   } else if (gpsOutageFrames > 0 || maxEkfPosVar > 1.0) {
     detectedAnomalies.push(
-      `GPS kesintisi (${gpsOutageFrames} çerçeve) ve yüksek EKF konum varyansı (${maxEkfPosVar.toFixed(2)}) tespit edildi.`
+      L(`GPS outage (${gpsOutageFrames} frames) and high EKF position variance (${maxEkfPosVar.toFixed(2)}) detected.`, `GPS kesintisi (${gpsOutageFrames} çerçeve) ve yüksek EKF konum varyansı (${maxEkfPosVar.toFixed(2)}) tespit edildi.`)
     );
     recommendedScenarioId = 'gps_denied_urban';
     replayScenarioPayload.scenarioId = 'gps_denied_urban';
@@ -725,7 +726,7 @@ export function parseAndDiagnoseTlog(buf: Buffer): TlogDiagnosisReport {
     replayScenarioPayload.gpsDropoutDurationS = Math.min(16, Math.max(6, gpsOutageFrames * 1.1));
   } else if (minBatteryV !== null && minBatteryV < 13.0) {
     detectedAnomalies.push(
-      `Batarya voltaj çökmesi (${minBatteryV.toFixed(2)}V) ve yüksek akım (${(peakCurrentA ?? 0).toFixed(1)}A) tespit edildi.`
+      L(`Battery voltage collapse (${minBatteryV.toFixed(2)} V) and high current (${(peakCurrentA ?? 0).toFixed(1)} A) detected.`, `Batarya voltaj çökmesi (${minBatteryV.toFixed(2)}V) ve yüksek akım (${(peakCurrentA ?? 0).toFixed(1)}A) tespit edildi.`)
     );
     recommendedScenarioId = 'wind_energy_crisis';
     replayScenarioPayload.scenarioId = 'wind_energy_crisis';
@@ -733,13 +734,13 @@ export function parseAndDiagnoseTlog(buf: Buffer): TlogDiagnosisReport {
       replayScenarioPayload.initialSoc = Math.max(0.35, Math.min(0.85, (minSocPct + 12) / 100));
     }
   } else if (maxRollDeg > 20.0) {
-    detectedAnomalies.push(`Yüksek roll adım/salınım genliği (${maxRollDeg.toFixed(1)}°) gözlemlendi.`);
+    detectedAnomalies.push(L(`High roll step/oscillation amplitude (${maxRollDeg.toFixed(1)}°) observed.`, `Yüksek roll adım/salınım genliği (${maxRollDeg.toFixed(1)}°) gözlemlendi.`));
     recommendedScenarioId = 'pid_oscillation_step';
     replayScenarioPayload.scenarioId = 'pid_oscillation_step';
   }
 
   if (detectedAnomalies.length === 0) {
-    detectedAnomalies.push('Kritik fiziksel arıza tespit edilmedi; uçuş zarfı nominal sınırlar içinde.');
+    detectedAnomalies.push(L('No critical physical fault detected; the flight envelope is within nominal limits.', 'Kritik fiziksel arıza tespit edilmedi; uçuş zarfı nominal sınırlar içinde.'));
   }
 
   return {
@@ -791,12 +792,12 @@ export async function streamMavlinkOverLoopbackUdp(options: {
 }): Promise<UdpBridgeResult> {
   const hostRaw = String(options.host ?? '127.0.0.1').trim().toLowerCase();
   if (!LOOPBACK_HOSTS.has(hostRaw)) {
-    throw new Error('Güvenlik politikası: UDP MAVLink köprüsü yalnızca yerel loopback (127.0.0.1 / localhost) adresine izin verir.');
+    throw new Error(L('Security policy: the UDP MAVLink bridge only allows local loopback (127.0.0.1 / localhost).', 'Güvenlik politikası: UDP MAVLink köprüsü yalnızca yerel loopback (127.0.0.1 / localhost) adresine izin verir.'));
   }
   const targetHost = '127.0.0.1';
   const port = Math.round(Number(options.port ?? 14550));
   if (!Number.isFinite(port) || port < 1024 || port > 65535) {
-    throw new Error('UDP portu 1024 ile 65535 arasında olmalıdır.');
+    throw new Error(L('The UDP port must be between 1024 and 65535.', 'UDP portu 1024 ile 65535 arasında olmalıdır.'));
   }
 
   const rawBuffers: Buffer[] = [];
@@ -808,7 +809,7 @@ export async function streamMavlinkOverLoopbackUdp(options: {
     }
   }
   if (rawBuffers.length === 0) {
-    throw new Error('UDP yayını için geçerli MAVLink v2 çerçevesi bulunamadı.');
+    throw new Error(L('No valid MAVLink v2 frame for the UDP broadcast.', 'UDP yayını için geçerli MAVLink v2 çerçevesi bulunamadı.'));
   }
 
   const started = Date.now();

@@ -41,6 +41,8 @@ interface FidelityReportView {
   markdown: string;
 }
 
+const FIDELITY_VERDICT: Record<string, string> = { HIGH: 'High', MEDIUM: 'Medium', LOW: 'Low', NOT_RUN: 'Not run' };
+
 const SCENARIOS = [
   { id: 'nominal_hover', label: 'Nominal flight' },
   { id: 'wind_energy_crisis', label: 'Strong wind + gusts' },
@@ -191,7 +193,7 @@ export const SitlFidelityPanel: React.FC<{ apiBase: string }> = ({ apiBase }) =>
               {pct(report.overallAgreementPct ?? '—')}
             </span>
             <span className="text-xs text-ink-600 dark:text-ink-400">
-              {t('overall agreement ·')} <strong>{report.verdict}</strong> · {report.connection}
+              {t('overall agreement ·')} <strong>{t(FIDELITY_VERDICT[report.verdict] ?? report.verdict)}</strong> · {report.connection}
             </span>
           </div>
 

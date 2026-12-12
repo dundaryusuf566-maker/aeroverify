@@ -22,6 +22,7 @@ import {
   type DecodedMavlinkFrame,
   type EncodedMavlinkFrame,
 } from './mavlink_protocol.ts';
+import { L } from './i18n.ts';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -99,7 +100,7 @@ const LOOPBACK = new Set(['127.0.0.1', 'localhost']);
 export function assertLoopbackHost(raw: unknown): string {
   const host = String(raw ?? '127.0.0.1').trim().toLowerCase();
   if (!LOOPBACK.has(host)) {
-    throw new Error('Güvenlik politikası: otopilot bağlantısına yalnızca yerel loopback (127.0.0.1 / localhost) üzerinden izin verilir.');
+    throw new Error(L('Security policy: autopilot connections are only allowed over local loopback (127.0.0.1 / localhost).', 'Güvenlik politikası: otopilot bağlantısına yalnızca yerel loopback (127.0.0.1 / localhost) üzerinden izin verilir.'));
   }
   return '127.0.0.1';
 }
@@ -107,7 +108,7 @@ export function assertLoopbackHost(raw: unknown): string {
 export function assertPort(raw: unknown, label = 'Port'): number {
   const p = Math.round(Number(raw));
   if (!Number.isFinite(p) || p < 1024 || p > 65535) {
-    throw new Error(`${label} 1024 ile 65535 arasında olmalıdır.`);
+    throw new Error(L(`${label} must be between 1024 and 65535.`, `${label} 1024 ile 65535 arasında olmalıdır.`));
   }
   return p;
 }
@@ -284,7 +285,7 @@ export class MavlinkLink extends EventEmitter {
   static async open(options: LinkOptions): Promise<MavlinkLink> {
     const host = assertLoopbackHost(options.host);
     const transport = options.transport === 'udp' ? 'udp' : 'tcp';
-    const port = assertPort(options.port ?? (transport === 'tcp' ? 5762 : 14550), transport === 'tcp' ? 'TCP portu' : 'UDP portu');
+    const port = assertPort(options.port ?? (transport === 'tcp' ? 5762 : 14550), transport === 'tcp' ? L('TCP port', 'TCP portu') : L('UDP port', 'UDP portu'));
     const link = new MavlinkLink(transport, host, port);
     const timeoutMs = Math.max(500, Math.min(15_000, options.connectTimeoutMs ?? 4000));
 
@@ -295,7 +296,7 @@ export class MavlinkLink extends EventEmitter {
           sock.destroy();
           reject(
             new Error(
-              `${host}:${port} TCP bağlantısı ${timeoutMs} ms içinde kurulamadı. ArduPilot SITL çalışıyor mu? (Mission Planner → SIMULATION, ek MAVLink portları: 5762 / 5763)`
+              L(`Could not open a TCP connection to ${host}:${port} within ${timeoutMs} ms. Is ArduPilot SITL running? (Mission Planner → SIMULATION, extra MAVLink ports: 5762 / 5763)`, `${host}:${port} TCP bağlantısı ${timeoutMs} ms içinde kurulamadı. ArduPilot SITL çalışıyor mu? (Mission Planner → SIMULATION, ek MAVLink portları: 5762 / 5763)`)
             )
           );
         }, timeoutMs);
@@ -309,8 +310,8 @@ export class MavlinkLink extends EventEmitter {
           reject(
             new Error(
               err.code === 'ECONNREFUSED'
-                ? `${host}:${port} bağlantıyı reddetti. SITL çalışmıyor olabilir ya da bu port başka bir istemci tarafından kullanılıyor (her SITL TCP portu tek istemci kabul eder).`
-                : `TCP bağlantı hatası: ${err.message}`
+                ? L(`${host}:${port} refused the connection. SITL may not be running, or another client is using this port (each SITL TCP port accepts one client).`, `${host}:${port} bağlantıyı reddetti. SITL çalışmıyor olabilir ya da bu port başka bir istemci tarafından kullanılıyor (her SITL TCP portu tek istemci kabul eder).`)
+                : L(`TCP connection error: ${err.message}`, `TCP bağlantı hatası: ${err.message}`)
             )
           );
         });
@@ -324,7 +325,7 @@ export class MavlinkLink extends EventEmitter {
     } else {
       const sock = dgram.createSocket('udp4');
       await new Promise<void>((resolve, reject) => {
-        sock.once('error', (err) => reject(new Error(`UDP ${port} portu açılamadı: ${err.message}`)));
+        sock.once('error', (err) => reject(new Error(L(`Could not open UDP port ${port}: ${err.message}`, `UDP ${port} portu açılamadı: ${err.message}`))));
         sock.bind(port, host, () => resolve());
       });
       sock.on('message', (msg, rinfo) => {
@@ -458,7 +459,7 @@ export class MavlinkLink extends EventEmitter {
 
   // ---------------------------------------------------------------- sending
   send(msgid: number, payload: Buffer, fields: Record<string, unknown> = {}): EncodedMavlinkFrame {
-    if (this.closed) throw new Error('MAVLink bağlantısı kapalı.');
+    if (this.closed) throw new Error(L('The MAVLink connection is closed.', 'MAVLink bağlantısı kapalı.'));
     const frame = encodeMavlinkV2Frame({
       seq: this.seq,
       sysid: GCS_SYSID,
@@ -474,7 +475,7 @@ export class MavlinkLink extends EventEmitter {
     } else if (this.udp) {
       // UDP: reply to whoever streams to us (ArduPilot --out / PX4), loopback only
       const peer = this.udpPeer;
-      if (!peer) throw new Error('UDP eşi henüz algılanmadı: otopilottan ilk paket bekleniyor.');
+      if (!peer) throw new Error(L('No UDP peer yet: waiting for the first packet from the autopilot.', 'UDP eşi henüz algılanmadı: otopilottan ilk paket bekleniyor.'));
       this.udp.send(raw, peer.port, peer.address);
     }
     this.packetsTx++;
@@ -503,7 +504,7 @@ export class MavlinkLink extends EventEmitter {
     const hb = await this.waitFor((f) => f.msgid === 0 && Number(f.decodedFields.autopilotId) !== 8, timeoutMs);
     if (!hb) {
       throw new Error(
-        `${timeoutMs / 1000} s içinde otopilot HEARTBEAT mesajı gelmedi. Port doğru mu, SITL çalışıyor mu? (${this.transport.toUpperCase()} ${this.host}:${this.port})`
+        L(`No autopilot HEARTBEAT within ${timeoutMs / 1000} s. Is the port right and is SITL running? (${this.transport.toUpperCase()} ${this.host}:${this.port})`, `${timeoutMs / 1000} s içinde otopilot HEARTBEAT mesajı gelmedi. Port doğru mu, SITL çalışıyor mu? (${this.transport.toUpperCase()} ${this.host}:${this.port})`)
       );
     }
     return { ...this.vehicle };
@@ -595,7 +596,7 @@ export class MavlinkLink extends EventEmitter {
   /** PARAM_SET (#23) → confirmed by the echoed PARAM_VALUE (#22). */
   async setParam(paramId: string, value: number, timeoutMs = 2000): Promise<number> {
     const id = normaliseParamId(paramId);
-    if (!Number.isFinite(value)) throw new Error(`${id} için geçersiz değer.`);
+    if (!Number.isFinite(value)) throw new Error(L(`Invalid value for ${id}.`, `${id} için geçersiz değer.`));
     const { sys, comp } = this.target();
     const p = Buffer.alloc(23);
     p.writeFloatLE(value, 0);
@@ -610,19 +611,19 @@ export class MavlinkLink extends EventEmitter {
       if (frame) {
         const echoed = Number(frame.decodedFields.paramValue);
         if (Math.abs(echoed - value) <= Math.max(1e-4, Math.abs(value) * 1e-4)) return echoed;
-        throw new Error(`${id} = ${value} yazılamadı (otopilot ${echoed} bildirdi; değer aralık dışında olabilir).`);
+        throw new Error(L(`Could not write ${id} = ${value} (the autopilot reported ${echoed}; the value may be out of range).`, `${id} = ${value} yazılamadı (otopilot ${echoed} bildirdi; değer aralık dışında olabilir).`));
       }
     }
-    throw new Error(`${id} parametresi için PARAM_VALUE onayı gelmedi (parametre mevcut olmayabilir).`);
+    throw new Error(L(`No PARAM_VALUE acknowledgement for ${id} (the parameter may not exist).`, `${id} parametresi için PARAM_VALUE onayı gelmedi (parametre mevcut olmayabilir).`));
   }
 
   async setMode(modeName: string, timeoutMs = 4000): Promise<void> {
     const mode = ARDUCOPTER_MODE_IDS[modeName.toUpperCase()];
-    if (mode === undefined) throw new Error(`Bilinmeyen ArduCopter modu: ${modeName}`);
+    if (mode === undefined) throw new Error(L(`Unknown ArduCopter mode: ${modeName}`, `Bilinmeyen ArduCopter modu: ${modeName}`));
     const ack = await this.command(MAV_CMD.DO_SET_MODE, [1, mode]);
-    if (ack.acked && ack.result !== 0) throw new Error(`${modeName} moduna geçiş reddedildi (${ack.resultName}).`);
+    if (ack.acked && ack.result !== 0) throw new Error(L(`Switch to ${modeName} mode was rejected (${ack.resultName}).`, `${modeName} moduna geçiş reddedildi (${ack.resultName}).`));
     const ok = await this.waitFor((f) => f.msgid === 0 && Number(f.decodedFields.customMode) === mode && f.sysid === this.vehicle.sysid, timeoutMs);
-    if (!ok && this.vehicle.customMode !== mode) throw new Error(`${modeName} moduna ${timeoutMs} ms içinde geçilemedi.`);
+    if (!ok && this.vehicle.customMode !== mode) throw new Error(L(`Could not switch to ${modeName} mode within ${timeoutMs} ms.`, `${modeName} moduna ${timeoutMs} ms içinde geçilemedi.`));
   }
 
   close(): void {
@@ -646,6 +647,6 @@ export function normaliseParamId(raw: string): string {
     .toUpperCase()
     .replace(/[^A-Z0-9_]/g, '')
     .slice(0, 16);
-  if (!id) throw new Error('Geçersiz parametre adı.');
+  if (!id) throw new Error(L('Invalid parameter name.', 'Geçersiz parametre adı.'));
   return id;
 }

@@ -2,7 +2,7 @@ export interface AeroScenarioDescriptor {
   id: string;
   name: string;
   category: 'PID' | 'WIND_ENERGY' | 'GPS_EKF' | 'ACTUATOR_SENSOR' | 'MISSION_GEOFENCE' | 'NOMINAL';
-  difficulty: 'Düşük' | 'Orta' | 'Kritik';
+  difficulty: 'low' | 'medium' | 'critical';
   summary: string;
   faultSummary: string;
   passCriteria: string[];

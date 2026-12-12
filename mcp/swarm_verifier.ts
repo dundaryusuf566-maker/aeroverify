@@ -3,6 +3,7 @@ import {
   normalizeAirframeType,
   type AirframeType,
 } from './ci_gate.ts';
+import { L } from './i18n.ts';
 
 export type SwarmPresetId =
   | 'crossing_corridor'
@@ -161,15 +162,15 @@ const ALLOWED_STRATEGIES = new Set<SwarmDeconflictionStrategy>([
 ]);
 
 const PRESET_LABELS: Record<SwarmPresetId, string> = {
-  crossing_corridor: 'Çapraz Koridor Kesişimi',
-  v_formation_nfz: 'V-Formasyonu + NFZ Kaçınma',
-  perimeter_swarm: 'Çevre Devriye Sürüsü',
+  crossing_corridor: 'Crossing corridor intersection',
+  v_formation_nfz: 'V formation + NFZ avoidance',
+  perimeter_swarm: 'Perimeter patrol swarm',
 };
 
 const STRATEGY_LABELS: Record<SwarmDeconflictionStrategy, string> = {
-  hybrid_3d: 'Hibrit 3B (İrtifa + Yanal + NFZ)',
-  altitude_layering: 'Dikey İrtifa Katmanlama (ΔZ)',
-  lateral_offset: 'Yanal Koridor Ayrıştırma',
+  hybrid_3d: 'Hybrid 3D (altitude + lateral + NFZ)',
+  altitude_layering: 'Vertical altitude layering (ΔZ)',
+  lateral_offset: 'Lateral corridor separation',
 };
 
 const VEHICLE_COLORS = ['#06b6d4', '#10b981', '#f59e0b', '#a855f7', '#f43f5e'];
@@ -710,8 +711,8 @@ export async function runSwarmVerification(
   const durationMs = Date.now() - started;
   const resolutionSummary =
     deconflicted.verdict === 'PASS'
-      ? `${req.vehicleCount} İHA ${STRATEGY_LABELS[req.strategy]} ile ayrıştırıldı: taban minimum mesafe ${baseline.minSeparation3DM.toFixed(1)}m (${baseline.breachCount} ihlal) → doğrulanmış ${deconflicted.minSeparation3DM.toFixed(1)}m (0 ihlal, ${deconflicted.totalNfzBreaches} NFZ ihlali, CRC %${deconflicted.fleetCrcIntegrityPct.toFixed(0)}).`
-      : `Ayrıştırma sonrasında ${deconflicted.breachCount} mesafe ihlali ve ${deconflicted.totalNfzBreaches} NFZ ihlali kaldı (min mesafe ${deconflicted.minSeparation3DM.toFixed(1)}m < ${req.minSeparationM}m).`;
+      ? L(`${req.vehicleCount} drones separated with ${STRATEGY_LABELS[req.strategy]}: baseline minimum distance ${baseline.minSeparation3DM.toFixed(1)} m (${baseline.breachCount} violations) → verified ${deconflicted.minSeparation3DM.toFixed(1)} m (0 violations, ${deconflicted.totalNfzBreaches} NFZ violations, CRC ${deconflicted.fleetCrcIntegrityPct.toFixed(0)}%).`, `${req.vehicleCount} İHA ${STRATEGY_LABELS[req.strategy]} ile ayrıştırıldı: taban minimum mesafe ${baseline.minSeparation3DM.toFixed(1)}m (${baseline.breachCount} ihlal) → doğrulanmış ${deconflicted.minSeparation3DM.toFixed(1)}m (0 ihlal, ${deconflicted.totalNfzBreaches} NFZ ihlali, CRC %${deconflicted.fleetCrcIntegrityPct.toFixed(0)}).`)
+      : L(`After separation ${deconflicted.breachCount} distance violations and ${deconflicted.totalNfzBreaches} NFZ violations remain (min distance ${deconflicted.minSeparation3DM.toFixed(1)} m < ${req.minSeparationM} m).`, `Ayrıştırma sonrasında ${deconflicted.breachCount} mesafe ihlali ve ${deconflicted.totalNfzBreaches} NFZ ihlali kaldı (min mesafe ${deconflicted.minSeparation3DM.toFixed(1)}m < ${req.minSeparationM}m).`);
 
   return {
     engine: 'aeroverify-swarm-cpp20-v1.5',

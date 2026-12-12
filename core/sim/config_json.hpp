@@ -16,6 +16,8 @@ inline ScenarioConfig parseConfigFromJson(const std::string& rawJson) {
   std::string presetId = root.get("scenarioId").asString("nominal_hover");
   ScenarioConfig sc = presetScenario(presetId);
 
+  sc.lang = root.get("lang").asString("en") == "tr" ? "tr" : "en";
+  if (sc.lang == "tr") sc.name = scenarioNameTr(sc.scenarioId, sc.name);
   if (root.has("name")) sc.name = root.get("name").asString(sc.name);
   if (root.has("airframeType")) {
     sc.airframeType = normalizeAirframeType(root.get("airframeType").asString("quadcopter_x"));

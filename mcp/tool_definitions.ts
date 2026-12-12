@@ -13,7 +13,7 @@ export interface McpToolDefinition {
 export const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'list_scenarios',
-    description: 'Mevcut MAVLink/SITL doğrulama senaryolarını, arıza profillerini ve güvenlik zarfı ölçütlerini listeler.',
+    description: 'Lists the available MAVLink/SITL verification scenarios, fault profiles and safety-envelope criteria.',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -22,7 +22,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'run_sitl_mission',
-    description: 'Derlenmiş C++20 400 Hz RK4 6-DoF SITL çekirdeğinde tek bir uçuş simülasyonu çalıştırır; telemetri, olaylar ve CRC doğrulamalı MAVLink v2 paketleri döndürür.',
+    description: 'Runs a single flight simulation in the compiled C++20 400 Hz RK4 6-DoF SITL kernel and returns telemetry, events and CRC-checked MAVLink v2 packets.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -38,7 +38,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
             'custom',
           ],
         },
-        pid: { type: 'object', description: 'İsteğe bağlı PID ve failsafe parametre geçersiz kılmaları' },
+        pid: { type: 'object', description: 'Optional PID and failsafe parameter overrides' },
         durationS: { type: 'number', minimum: 4, maximum: 60 },
         seed: { type: 'integer', minimum: 1 },
       },
@@ -47,7 +47,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'inject_fault_scenario',
-    description: 'Özel rüzgar/gust, batarya SoC/iç direnç, GPS kesintisi veya roll adım arızası enjekte ederek C++20 SITL doğrulaması çalıştırır.',
+    description: 'Runs a C++20 SITL verification with an injected custom wind/gust, battery SoC/internal resistance, GPS outage or roll step fault.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -68,7 +68,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'tune_pid_gains',
-    description: 'Belirli PID ve failsafe parametrelerini uygulayarak taban (baseline) uçuşa göre metrik iyileşmesini hesaplar.',
+    description: 'Applies the given PID and failsafe parameters and computes the metric improvement over the baseline flight.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -80,18 +80,18 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'inspect_mavlink_frame',
-    description: 'Hex kodlanmış ham MAVLink v2 ikili çerçevesini bağımsız CRC-16/MCRF4XX (X.25) ile çözer ve doğrular.',
+    description: 'Decodes a hex-encoded raw MAVLink v2 binary frame and checks it with an independent CRC-16/MCRF4XX (X.25).',
     inputSchema: {
       type: 'object',
       properties: {
-        hex: { type: 'string', description: '0xFD ile başlayan hex kodlu MAVLink v2 paketi' },
+        hex: { type: 'string', description: 'Hex-encoded MAVLink v2 packet starting with 0xFD' },
       },
       required: ['hex'],
     },
   },
   {
     name: 'run_closed_loop_verify',
-    description: 'Python 3.11 Kapalı Döngü Doğrulama Ajanını başlatır: C++20 SITL -> MAVLink CRC denetimi -> kök neden & hipotez -> parametre revizyonu -> PASS yakınsaması + ArduCopter .param çıktısı.',
+    description: 'Starts the Python 3.11 closed-loop verification agent: C++20 SITL -> MAVLink CRC check -> root cause & hypothesis -> parameter revision -> PASS convergence + ArduCopter .param output.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -107,7 +107,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
             'custom',
           ],
         },
-        scenario: { type: 'object', description: 'İsteğe bağlı özel senaryo/arıza parametreleri' },
+        scenario: { type: 'object', description: 'Optional custom scenario/fault parameters' },
         maxIterations: { type: 'integer', minimum: 1, maximum: 6, default: 5 },
         targetScore: { type: 'integer', minimum: 70, maximum: 100, default: 90 },
       },
@@ -115,7 +115,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'export_ardupilot_params',
-    description: 'Doğrulanmış PID ve failsafe ayarlarını ArduCopter / Mission Planner uyumlu .param metnine dönüştürür.',
+    description: 'Converts the verified PID and failsafe settings into ArduCopter / Mission Planner compatible .param text.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -130,7 +130,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'run_regression_suite',
-    description: 'Tüm 6 SITL doğrulama senaryosunu (PID, Rüzgar/Batarya, GPS/EKF, Motor/Baro/Pusula, Çoklu Waypoint/Geofence, Nominal) ardışık olarak kapalı döngü doğrulamasından geçirir ve regresyon benchmark matrisi döndürür.',
+    description: 'Runs all 6 SITL verification scenarios (PID, wind/battery, GPS/EKF, motor/baro/compass, multi-waypoint/geofence, nominal) through closed-loop verification one after another and returns a regression benchmark matrix.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -140,7 +140,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'verify_engineering_claims',
-    description: 'Bir senaryo üzerinde kapalı döngü doğrulama sonucunu 3-Uzmanlı GNC Konseyi (Kontrol, Enerji, Navigasyon/CRC) ve 5 fiziksel kanıt kuralına göre denetler; GO / CONDITIONAL_GO / NO_GO onayı üretir.',
+    description: 'Reviews a scenario\'s closed-loop verification result with a 3-expert GNC council (control, energy, navigation/CRC) and 5 physical evidence rules; returns a GO / CONDITIONAL_GO / NO_GO sign-off.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -154,7 +154,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'run_monte_carlo_stress',
-    description: 'Rüzgar, gust, faydalı yük, batarya SoC/iç direnç ve motor verimi dağılımları üzerinde N adet rastgele C++20 SITL uçuşu koşturup istatistiksel P50/P95 güvenlik zarfı ve geçme oranı (%) hesaplar.',
+    description: 'Runs N randomized C++20 SITL flights over wind, gust, payload, battery SoC/internal resistance and motor efficiency distributions and computes a statistical P50/P95 safety envelope and pass rate (%).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -164,13 +164,13 @@ export const MCP_TOOLS: McpToolDefinition[] = [
         },
         runs: { type: 'integer', minimum: 4, maximum: 40, default: 16 },
         seed: { type: 'integer', minimum: 1, default: 100 },
-        pid: { type: 'object', description: 'İsteğe bağlı doğrulanmış PID/failsafe yapılandırması' },
+        pid: { type: 'object', description: 'Optional verified PID/failsafe configuration' },
       },
     },
   },
   {
     name: 'send_mavlink_command',
-    description: 'Çift yönlü MAVLink v2 komutu (#23 PARAM_SET, #76 COMMAND_LONG veya #73 MISSION_ITEM_INT) kodlayıp araçtan gerçek #22 PARAM_VALUE / #77 COMMAND_ACK / #47 MISSION_ACK yanıtı alır.',
+    description: 'Encodes a two-way MAVLink v2 command (#23 PARAM_SET, #76 COMMAND_LONG or #73 MISSION_ITEM_INT) and receives the vehicle\'s real #22 PARAM_VALUE / #77 COMMAND_ACK / #47 MISSION_ACK reply.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -189,18 +189,18 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'analyze_tlog_binary',
-    description: 'Base64 kodlu Mission Planner / QGroundControl .tlog ikili dosyasını çözer; CRC bütünlüğü, batarya çökmesi, GPS kesintisi, EKF varyansı ve Log-to-SITL Replay senaryosu üretir.',
+    description: 'Decodes a Base64 Mission Planner / QGroundControl .tlog binary file and reports CRC integrity, battery collapse, GPS outage and EKF variance, plus a log-to-SITL replay scenario.',
     inputSchema: {
       type: 'object',
       properties: {
-        base64: { type: 'string', description: 'Base64 kodlu .tlog ikili içeriği (maks 2 MB)' },
+        base64: { type: 'string', description: 'Base64 .tlog binary content (max 2 MB)' },
       },
       required: ['base64'],
     },
   },
   {
     name: 'stream_mavlink_udp',
-    description: 'Güvenli yalnızca-loopback (127.0.0.1 / localhost) UDP soketi üzerinden gerçek ikili 0xFD MAVLink v2 paketlerini (varsayılan port 14550) yayınlar.',
+    description: 'Broadcasts real binary 0xFD MAVLink v2 packets over a safe loopback-only (127.0.0.1 / localhost) UDP socket (default port 14550).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -213,12 +213,12 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'verify_mission_plan',
-    description: 'Özel çoklu Waypoint rotası, silindirik Geofence ve dairesel Yasak Bölgeler (NFZ) üzerinde C++20/Python kapalı döngü doğrulaması koşturur; doğrulanmış rota, ArduCopter .param ve QGroundControl WPL 110 (.waypoints) çıktısı üretir.',
+    description: 'Runs C++20/Python closed-loop verification on a custom multi-waypoint route with a cylindrical geofence and circular no-fly zones (NFZ); outputs the verified route, ArduCopter .param and QGroundControl WPL 110 (.waypoints).',
     inputSchema: {
       type: 'object',
       properties: {
-        waypoints: { type: 'array', description: 'En fazla 12 adet {northM, eastM, altM, holdS} hedef noktası' },
-        noFlyZones: { type: 'array', description: 'En fazla 6 adet {centerNorthM, centerEastM, radiusM} dairesel yasak bölge' },
+        waypoints: { type: 'array', description: 'Up to 12 {northM, eastM, altM, holdS} waypoints' },
+        noFlyZones: { type: 'array', description: 'Up to 6 circular {centerNorthM, centerEastM, radiusM} no-fly zones' },
         geofenceRadiusM: { type: 'number', minimum: 10, maximum: 400, default: 46 },
         geofenceMaxAltM: { type: 'number', minimum: 8, maximum: 140, default: 26 },
         windNorthMps: { type: 'number', minimum: -20, maximum: 20 },
@@ -231,7 +231,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'bridge_external_sitl',
-    description: 'Harici PX4 (UDP 14540/14580), ArduPilot (UDP 14550 veya Mission Planner SITL TCP 5762/5763) ile yalnızca yerel loopback (127.0.0.1) üzerinden canlı çift yönlü MAVLink v2 oturumu yönetir (connect, status, send_command, disconnect).',
+    description: 'Manages a live two-way MAVLink v2 session with external PX4 (UDP 14540/14580) or ArduPilot (UDP 14550 or Mission Planner SITL TCP 5762/5763) over local loopback (127.0.0.1) only (connect, status, send_command, disconnect).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -250,19 +250,19 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'analyze_flight_log_binary',
-    description: 'ArduPilot DataFlash (.bin, 0xA3 0x95), PX4 ULog (.ulg, ULog\\x01\\x12\\x35) veya MAVLink (.tlog) ikili uçuş kayıtlarını otomatik algılayıp titreşim, clipping, motor dengesizliği, batarya, GPS ve EKF anomalilerini teşhis ederek SITL yeniden canlandırma senaryosu üretir.',
+    description: 'Auto-detects ArduPilot DataFlash (.bin, 0xA3 0x95), PX4 ULog (.ulg, ULog\\x01\\x12\\x35) or MAVLink (.tlog) binary flight logs, diagnoses vibration, clipping, motor imbalance, battery, GPS and EKF anomalies, and produces a SITL replay scenario.',
     inputSchema: {
       type: 'object',
       properties: {
-        base64: { type: 'string', description: 'Base64 kodlu .bin, .ulg veya .tlog ikili dosya içeriği (maks 4 MB)' },
-        filename: { type: 'string', description: 'İsteğe bağlı orijinal dosya adı' },
+        base64: { type: 'string', description: 'Base64 .bin, .ulg or .tlog binary file content (max 4 MB)' },
+        filename: { type: 'string', description: 'Optional original file name' },
       },
       required: ['base64'],
     },
   },
   {
     name: 'list_airframes',
-    description: 'C++20 400 Hz RK4 çekirdeğinde desteklenen çoklu gövde / araç profillerini (Quadcopter X4, Hexacopter H6, Sabit Kanat, QuadPlane VTOL) fiziksel parametreleri ve MAVLink MAV_TYPE kimlikleriyle listeler.',
+    description: 'Lists the airframe/vehicle profiles supported by the C++20 400 Hz RK4 kernel (Quadcopter X4, Hexacopter H6, fixed-wing, QuadPlane VTOL) with their physical parameters and MAVLink MAV_TYPE ids.',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -270,17 +270,17 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'run_ci_verification_gate',
-    description: 'Seçili hava aracı gövdeleri x SITL senaryoları üzerinde otomatik CI/CD doğrulama kapısı (PASS/FAIL, çıkış kodu 0/1) koşturur; hazır JUnit XML ve GitHub Actions iş akışı YAML çıktısı üretir.',
+    description: 'Runs an automatic CI/CD verification gate (PASS/FAIL, exit code 0/1) over the selected airframes x SITL scenarios and outputs ready JUnit XML and a GitHub Actions workflow YAML.',
     inputSchema: {
       type: 'object',
       properties: {
         airframes: {
           type: 'array',
-          description: 'Test edilecek gövde kimlikleri (quadcopter_x, hexacopter_heavy, fixed_wing, vtol_quadplane)',
+          description: 'Airframe ids to test (quadcopter_x, hexacopter_heavy, fixed_wing, vtol_quadplane)',
         },
         scenarios: {
           type: 'array',
-          description: 'Test edilecek SITL senaryo kimlikleri',
+          description: 'SITL scenario ids to test',
         },
         minPassScore: { type: 'integer', minimum: 50, maximum: 100, default: 85 },
         minPassRatePct: { type: 'integer', minimum: 50, maximum: 100, default: 100 },
@@ -289,14 +289,14 @@ export const MCP_TOOLS: McpToolDefinition[] = [
         projectDir: {
           type: 'string',
           default: 'aeroverify',
-          description: 'Üretilen GitHub Actions iş akışında projenin depo içi klasörü ("." = depo kökü)',
+          description: 'Project folder inside the repository for the generated GitHub Actions workflow ("." = repository root)',
         },
       },
     },
   },
   {
     name: 'run_autonomous_pipeline',
-    description: 'Tek çağrıda çok adımlı otonom mühendislik doğrulama zinciri yürütür: Uçuş kaydı analizi (.bin/.ulg) -> Kapalı Döngü SITL -> Doğrulanmış PID ile Monte Carlo P05/P95 -> 3-Uzmanlı GNC Konseyi -> CI/CD Sürüm Kapısı + Birleşik Sertifika (.md).',
+    description: 'Runs a multi-step autonomous engineering verification chain in one call: flight-log analysis (.bin/.ulg) -> closed-loop SITL -> Monte Carlo P05/P95 with the verified PID -> 3-expert GNC council -> CI/CD release gate + combined certificate (.md).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -307,7 +307,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
         },
         steps: {
           type: 'array',
-          description: 'İsteğe bağlı özel adım sırası (analyze_log, closed_loop_verify, monte_carlo_stress, gnc_council, ci_release_gate)',
+          description: 'Optional custom step order (analyze_log, closed_loop_verify, monte_carlo_stress, gnc_council, ci_release_gate)',
         },
         airframeType: {
           type: 'string',
@@ -327,7 +327,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'verify_swarm_coordination',
-    description: '2-5 adet İHA için çoklu araç C++20 SITL çarpışma önleme ve 3B ayrıştırma doğrulaması yürütür (Taban çakışma tespiti -> Hibrit 3B / İrtifa Katmanlama / Yanal Koridor ayrıştırması, çiftler arası minimum 3B mesafe matrisi ve NFZ/MAVLink CRC denetimi).',
+    description: 'Runs a multi-vehicle C++20 SITL collision-avoidance and 3D separation check for 2-5 drones (baseline conflict detection -> hybrid 3D / altitude layering / lateral corridor separation, pairwise minimum 3D distance matrix and NFZ/MAVLink CRC checks).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -355,7 +355,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'export_px4_params',
-    description: 'Doğrulanmış PID, failsafe, EKF2 ve Geofence kazançlarını QGroundControl uyumlu 5-sütunlu PX4 .params (TSV) formatında dışa aktarır (SYS_AUTOSTART, MC_*, MPC_*, VT_*, FW_*, BAT1_*, EKF2_*, GF_*).',
+    description: 'Exports the verified PID, failsafe, EKF2 and geofence gains in QGroundControl-compatible 5-column PX4 .params (TSV) format (SYS_AUTOSTART, MC_*, MPC_*, VT_*, FW_*, BAT1_*, EKF2_*, GF_*).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -376,7 +376,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'compare_flight_versions',
-    description: 'İki farklı hava aracı gövdesi, senaryo veya Taban vs Doğrulanmış sürümü gerçek C++20/Python kapalı döngü doğrulamayla karşılaştırır; 9 fiziksel KPI farkı, ArduPilot .param + PX4 .params satır farkları (Diff) ve Markdown rapor üretir.',
+    description: 'Compares two airframes, scenarios or the baseline vs verified version with real C++20/Python closed-loop verification; outputs 9 physical KPI differences, ArduPilot .param + PX4 .params line diffs and a Markdown report.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -404,7 +404,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'analyze_frequency_and_notch',
-    description: 'Bode açık çevrim faz/kazanç marjı (PM°, GM dB, kapalı çevrim bant genişliği, Ms) ve 400 Hz Radix-2 FFT jiroskop titreşim spektrumu + harmonik çentik filtre (INS_HNTCH_* / IMU_GYRO_NF*) tasarımı yürütür.',
+    description: 'Runs Bode open-loop phase/gain margin (PM°, GM dB, closed-loop bandwidth, Ms) and 400 Hz Radix-2 FFT gyro vibration spectrum analysis + harmonic notch filter (INS_HNTCH_* / IMU_GYRO_NF*) design.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -433,7 +433,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: 'verify_terrain_obstacles',
-    description: '3B Arazi DEM yükselti haritası, AGL/MSL lazer altimetre arazi takibi ve 3B bina/kule/silo engel kaçınma doğrulaması yürütür; ArduPilot (TERRAIN_* / OA_*) ve PX4 (MPC_ALT_MODE / CP_DIST) parametrelerini üretir.',
+    description: 'Runs a 3D terrain DEM elevation map, AGL/MSL laser-altimeter terrain following and 3D building/tower/silo obstacle-avoidance check; outputs ArduPilot (TERRAIN_* / OA_*) and PX4 (MPC_ALT_MODE / CP_DIST) parameters.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -457,13 +457,13 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'record_release_snapshot',
     description:
-      'Doğrulanmış bir uçuş/sürüm kaydını kalıcı disk tabanlı regresyon arşivine (regression_archive.json) kaydeder ve güncel trend analizini döndürür.',
+      'Saves a verified flight/version record to the permanent on-disk regression archive (regression_archive.json) and returns the current trend analysis.',
     inputSchema: {
       type: 'object',
       properties: {
-        releaseTag: { type: 'string', description: 'Sürüm etiketi (örn. v1.6.1-rc1)' },
-        gitSha: { type: 'string', description: 'Kısa commit SHA (opsiyonel)' },
-        notes: { type: 'string', description: 'Mühendislik sürüm notu' },
+        releaseTag: { type: 'string', description: 'Version tag (e.g. v1.6.1-rc1)' },
+        gitSha: { type: 'string', description: 'Short commit SHA (optional)' },
+        notes: { type: 'string', description: 'Engineering release note' },
         scenarioId: { type: 'string' },
         airframeType: {
           type: 'string',
@@ -488,12 +488,12 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'query_regression_archive',
     description:
-      'Kalıcı sürüm & regresyon arşivini sorgular; gövde/senaryo filtresine göre kronolojik trend serileri, PASS oranı ve otomatik regresyon alarmını döndürür.',
+      'Queries the version & regression archive; returns trend series over time, PASS rate and automatic regression alerts filtered by airframe/scenario.',
     inputSchema: {
       type: 'object',
       properties: {
-        scenarioId: { type: 'string', description: 'Senaryo filtresi veya "all"' },
-        airframeType: { type: 'string', description: 'Hava aracı gövdesi filtresi veya "all"' },
+        scenarioId: { type: 'string', description: 'Scenario filter or "all"' },
+        airframeType: { type: 'string', description: 'Airframe filter or "all"' },
         verdict: { type: 'string', description: 'PASS | WARN | FAIL | all' },
         limit: { type: 'number', minimum: 1, maximum: 120 },
       },
@@ -502,40 +502,40 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'diff_archived_releases',
     description:
-      'Arşivdeki herhangi iki geçmiş sürümü (Sürüm A vs Sürüm B) 10 telemetri metriği + ArduPilot/PX4 parametre satır farkı ile karşılaştırır.',
+      'Compares any two past versions in the archive (version A vs version B) across 10 telemetry metrics + ArduPilot/PX4 parameter line diffs.',
     inputSchema: {
       type: 'object',
       required: ['entryAId', 'entryBId'],
       properties: {
-        entryAId: { type: 'string', description: 'Referans sürüm kimliği veya etiketi (örn. v1.4.0-rc1)' },
-        entryBId: { type: 'string', description: 'Aday sürüm kimliği veya etiketi (örn. v1.6.0)' },
+        entryAId: { type: 'string', description: 'Reference version id or tag (e.g. v1.4.0-rc1)' },
+        entryBId: { type: 'string', description: 'Candidate version id or tag (e.g. v1.6.0)' },
       },
     },
   },
   {
     name: 'run_ardupilot_sitl_flight_test',
     description:
-      'GERÇEK ArduCopter SITL üzerinde (Mission Planner SIMULATION / sim_vehicle.py) yalnızca loopback MAVLink ile otomatik uçuş testi yapar: isteğe bağlı olarak AeroVerify kapalı döngü kazançlarını yükler, GUIDED → ARM → TAKEOFF → hover → konum basamağı → LAND uygular, irtifa/tutum/kayma/basamak metriklerini ölçer ve parametreleri geri yükler.',
+      'Runs an automatic flight test on REAL ArduCopter SITL (Mission Planner SIMULATION / sim_vehicle.py) over loopback MAVLink only: optionally loads the AeroVerify closed-loop gains, flies GUIDED → ARM → TAKEOFF → hover → position step → LAND, measures altitude/attitude/drift/step metrics and restores the parameters.',
     inputSchema: {
       type: 'object',
       properties: {
         transport: { type: 'string', enum: ['tcp', 'udp'], default: 'tcp' },
         port: {
           type: 'integer',
-          description: 'TCP: SITL MAVLink portu (varsayılan 5762; Mission Planner 5760\'ı kullanır). UDP: dinleme portu (ör. 14550)',
+          description: 'TCP: SITL MAVLink port (default 5762; Mission Planner uses 5760). UDP: listen port (e.g. 14550)',
         },
         takeoffAltM: { type: 'number', minimum: 2, maximum: 30, default: 10 },
         hoverS: { type: 'number', minimum: 3, maximum: 60, default: 8 },
-        stepNorthM: { type: 'number', minimum: 0, maximum: 20, default: 5, description: '0 = basamak testi yok' },
+        stepNorthM: { type: 'number', minimum: 0, maximum: 20, default: 5, description: '0 = no step test' },
         paramSource: {
           type: 'string',
           enum: ['none', 'closed_loop', 'custom'],
           default: 'none',
-          description: 'closed_loop: seçilen senaryonun AeroVerify doğrulanmış kazançlarını yükler',
+          description: 'closed_loop: loads the AeroVerify verified gains of the selected scenario',
         },
-        scenarioId: { type: 'string', description: 'paramSource=closed_loop için senaryo (varsayılan pid_oscillation_step)' },
+        scenarioId: { type: 'string', description: 'Scenario for paramSource=closed_loop (default pid_oscillation_step)' },
         params: { type: 'object', description: 'paramSource=custom: { "ATC_RAT_RLL_P": 0.15, ... }' },
-        paramText: { type: 'string', description: 'paramSource=custom: ArduPilot .param metni (NAME,VALUE satırları)' },
+        paramText: { type: 'string', description: 'paramSource=custom: ArduPilot .param text (NAME,VALUE lines)' },
         restoreParams: { type: 'boolean', default: true },
       },
     },
@@ -543,16 +543,16 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'run_sitl_fidelity_benchmark',
     description:
-      'Simülatör ↔ gerçek firmware sadakat kıyaslaması: seçilen senaryoları hem AeroVerify iç C++20 çekirdeğinde hem GERÇEK ArduCopter SITL\'de (rüzgâr, hamle, GPS kaybı, motor ve barometre arızaları SIM_* parametreleriyle) aynı profille koşturur, 7 metriği aynı fonksiyonla karşılaştırır ve iç modelin sistematik sapmalarını raporlar. Her senaryo ≈ 60–75 s gerçek zamanlı uçuştur.',
+      'Simulator ↔ real firmware fidelity comparison: runs the selected scenarios both in the AeroVerify C++20 kernel and in REAL ArduCopter SITL (wind, gusts, GPS loss, motor and barometer faults via SIM_* parameters) with the same profile, compares 7 metrics with the same function and reports systematic model deviations. Each scenario is ≈ 60–75 s of real-time flight.',
     inputSchema: {
       type: 'object',
       properties: {
         scenarios: {
           type: 'array',
           items: { type: 'string', enum: ['nominal_hover', 'wind_energy_crisis', 'gps_denied_urban', 'actuator_sensor_fault'] },
-          description: 'Boş bırakılırsa 4 senaryonun tamamı (≈ 5 dk)',
+          description: 'Leave empty to run all 4 scenarios (≈ 5 min)',
         },
-        port: { type: 'integer', description: 'ArduPilot SITL TCP portu (varsayılan 5762)' },
+        port: { type: 'integer', description: 'ArduPilot SITL TCP port (default 5762)' },
       },
     },
   },

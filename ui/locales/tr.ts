@@ -930,4 +930,5 @@ export const TR: Record<string, string> = {
   'Limit ≤ 85%': 'Sınır ≤ %85',
   'Limit ≤ 2.5 m': 'Sınır ≤ 2.5 m',
   '● Proven': '● KANIT',
+  'Not run': 'Çalıştırılamadı',
 };

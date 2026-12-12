@@ -13,7 +13,7 @@ namespace aeroverify::sim {
 inline std::string serializeReportJson(const SimulationReport& r) {
   std::ostringstream o;
   o << "{";
-  const AirframeSpec af = resolveAirframeSpec(r.config.airframeType);
+  const AirframeSpec af = resolveAirframeSpec(r.config.airframeType, r.config.lang);
   o << "\"engine\":\"aeroverify-cpp20-rk4\",";
   o << "\"scenarioId\":\"" << json::escape(r.config.scenarioId) << "\",";
   o << "\"scenarioName\":\"" << json::escape(r.config.name) << "\",";

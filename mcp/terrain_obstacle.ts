@@ -1,4 +1,5 @@
 import { normalizeAirframeType, type AirframeType } from './ci_gate.ts';
+import { L } from './i18n.ts';
 
 export type TerrainPresetId = 'urban_canyon' | 'mountain_ridge' | 'coastal_industrial';
 export type ObstacleKind = 'building' | 'tower' | 'silo' | 'ridge_spire';
@@ -157,9 +158,9 @@ interface PresetBlueprint {
 const TERRAIN_BLUEPRINTS: Record<TerrainPresetId, PresetBlueprint> = {
   urban_canyon: {
     id: 'urban_canyon',
-    name: 'Kentsel Kanyon & Gökdelen Koridoru',
+    name: 'Urban canyon & skyscraper corridor',
     description:
-      'Yükselen şehir yamacı üzerinde 6 çok katlı gökdelen, radyo kulesi ve heliped kulesi arasından AGL kontrollü koridor uçuşu.',
+      'AGL-controlled corridor flight between 6 high-rises, a radio tower and a helipad tower on a rising city slope.',
     baseMslM: 110,
     spanM: 180,
     slopeN: 0.045,
@@ -170,12 +171,12 @@ const TERRAIN_BLUEPRINTS: Record<TerrainPresetId, PresetBlueprint> = {
       { northM: 46, eastM: -32, ampM: 9.0, sigmaN: 26, sigmaE: 28 },
     ],
     obstacles: [
-      { id: 'BLD-A1', label: 'Finans Kulesi A', kind: 'building', northM: -18, eastM: -14, widthM: 15, depthM: 14, heightM: 34 },
-      { id: 'BLD-B2', label: 'Merkez Plaza B', kind: 'building', northM: 6, eastM: 4, widthM: 16, depthM: 15, heightM: 39 },
-      { id: 'TWR-R1', label: 'GSM Röle Kulesi', kind: 'tower', northM: 24, eastM: -18, widthM: 7, depthM: 7, heightM: 44 },
-      { id: 'BLD-C3', label: 'Hastane Heliped', kind: 'building', northM: 32, eastM: 16, widthM: 18, depthM: 16, heightM: 28 },
-      { id: 'BLD-D4', label: 'Kuzey Rezidans', kind: 'building', northM: -6, eastM: 30, widthM: 15, depthM: 14, heightM: 31 },
-      { id: 'BLD-E5', label: 'Kanyon Kule E', kind: 'building', northM: 46, eastM: -4, widthM: 14, depthM: 14, heightM: 35 },
+      { id: 'BLD-A1', label: 'Finance Tower A', kind: 'building', northM: -18, eastM: -14, widthM: 15, depthM: 14, heightM: 34 },
+      { id: 'BLD-B2', label: 'Central Plaza B', kind: 'building', northM: 6, eastM: 4, widthM: 16, depthM: 15, heightM: 39 },
+      { id: 'TWR-R1', label: 'GSM relay tower', kind: 'tower', northM: 24, eastM: -18, widthM: 7, depthM: 7, heightM: 44 },
+      { id: 'BLD-C3', label: 'Hospital helipad', kind: 'building', northM: 32, eastM: 16, widthM: 18, depthM: 16, heightM: 28 },
+      { id: 'BLD-D4', label: 'North Residence', kind: 'building', northM: -6, eastM: 30, widthM: 15, depthM: 14, heightM: 31 },
+      { id: 'BLD-E5', label: 'Canyon Tower E', kind: 'building', northM: 46, eastM: -4, widthM: 14, depthM: 14, heightM: 35 },
     ],
     waypoints: [
       { label: 'HOME', northM: -54, eastM: -34 },
@@ -187,9 +188,9 @@ const TERRAIN_BLUEPRINTS: Record<TerrainPresetId, PresetBlueprint> = {
   },
   mountain_ridge: {
     id: 'mountain_ridge',
-    name: 'Dağ Sırtı & Vadi Geçişi (AGL Takibi)',
+    name: 'Mountain ridge & valley crossing (AGL following)',
     description:
-      '840 m MSL tabanlı yüksek rakımlı vadi ve +36 m tırmanan dağ sırtı, zirve röle kulesi ve kayalık mahmuzlar üzerinde lazer altimetre (LiDAR) arazi takibi.',
+      'Laser-altimeter (LiDAR) terrain following over a high valley at 840 m MSL, a ridge climbing +36 m, a summit relay tower and rocky spurs.',
     baseMslM: 840,
     spanM: 200,
     slopeN: 0.14,
@@ -201,11 +202,11 @@ const TERRAIN_BLUEPRINTS: Record<TerrainPresetId, PresetBlueprint> = {
       { northM: 28, eastM: -34, ampM: 22.0, sigmaN: 22, sigmaE: 26 },
     ],
     obstacles: [
-      { id: 'TWR-M1', label: 'Zirve Radar Direği', kind: 'tower', northM: 12, eastM: 4, widthM: 7, depthM: 7, heightM: 26 },
-      { id: 'SP-R1', label: 'Kaya Mahmuzu Batı', kind: 'ridge_spire', northM: -4, eastM: -20, widthM: 14, depthM: 14, heightM: 18 },
-      { id: 'SP-R2', label: 'Sırt Kayalığı Doğu', kind: 'ridge_spire', northM: 34, eastM: 20, widthM: 16, depthM: 15, heightM: 20 },
-      { id: 'TWR-M2', label: 'Meteoroloji İstasyonu', kind: 'tower', northM: 44, eastM: -10, widthM: 6, depthM: 6, heightM: 22 },
-      { id: 'BLD-M3', label: 'Dağ Gözetleme Evi', kind: 'building', northM: -26, eastM: 18, widthM: 12, depthM: 10, heightM: 13 },
+      { id: 'TWR-M1', label: 'Summit radar mast', kind: 'tower', northM: 12, eastM: 4, widthM: 7, depthM: 7, heightM: 26 },
+      { id: 'SP-R1', label: 'West rock spur', kind: 'ridge_spire', northM: -4, eastM: -20, widthM: 14, depthM: 14, heightM: 18 },
+      { id: 'SP-R2', label: 'East ridge cliff', kind: 'ridge_spire', northM: 34, eastM: 20, widthM: 16, depthM: 15, heightM: 20 },
+      { id: 'TWR-M2', label: 'Weather station', kind: 'tower', northM: 44, eastM: -10, widthM: 6, depthM: 6, heightM: 22 },
+      { id: 'BLD-M3', label: 'Mountain lookout hut', kind: 'building', northM: -26, eastM: 18, widthM: 12, depthM: 10, heightM: 13 },
     ],
     waypoints: [
       { label: 'HOME', northM: -60, eastM: -16 },
@@ -217,9 +218,9 @@ const TERRAIN_BLUEPRINTS: Record<TerrainPresetId, PresetBlueprint> = {
   },
   coastal_industrial: {
     id: 'coastal_industrial',
-    name: 'Kıyı Limanı & Endüstriyel Vinç Koridoru',
+    name: 'Coastal port & industrial crane corridor',
     description:
-      'Kıyı falezinden yükselen liman sahasında yüksek depolama siloları, liman vinç kuleleri ve kontrol binası etrafında 3B engel kaçınma.',
+      '3D obstacle avoidance around tall storage silos, port crane towers and a control building on a port rising from the coastal cliff.',
     baseMslM: 12,
     spanM: 180,
     slopeN: 0.055,
@@ -230,12 +231,12 @@ const TERRAIN_BLUEPRINTS: Record<TerrainPresetId, PresetBlueprint> = {
       { northM: -30, eastM: 24, ampM: 6.5, sigmaN: 25, sigmaE: 30 },
     ],
     obstacles: [
-      { id: 'SIL-1', label: 'LNG Depo Silosu A', kind: 'silo', northM: -14, eastM: -6, widthM: 15, depthM: 15, heightM: 25 },
-      { id: 'SIL-2', label: 'LNG Depo Silosu B', kind: 'silo', northM: 4, eastM: -20, widthM: 15, depthM: 15, heightM: 25 },
-      { id: 'TWR-C1', label: 'Liman Vinç Kulesi 1', kind: 'tower', northM: 12, eastM: 6, widthM: 8, depthM: 8, heightM: 38 },
-      { id: 'BLD-P1', label: 'Liman Kontrol Merkezi', kind: 'building', northM: 28, eastM: 22, widthM: 18, depthM: 14, heightM: 22 },
-      { id: 'TWR-C2', label: 'Rüzgar Türbini Kulesi', kind: 'tower', northM: 38, eastM: -12, widthM: 8, depthM: 8, heightM: 42 },
-      { id: 'SIL-3', label: 'Tahıl Silosu Doğu', kind: 'silo', northM: -22, eastM: 22, widthM: 14, depthM: 14, heightM: 21 },
+      { id: 'SIL-1', label: 'LNG storage silo A', kind: 'silo', northM: -14, eastM: -6, widthM: 15, depthM: 15, heightM: 25 },
+      { id: 'SIL-2', label: 'LNG storage silo B', kind: 'silo', northM: 4, eastM: -20, widthM: 15, depthM: 15, heightM: 25 },
+      { id: 'TWR-C1', label: 'Port crane tower 1', kind: 'tower', northM: 12, eastM: 6, widthM: 8, depthM: 8, heightM: 38 },
+      { id: 'BLD-P1', label: 'Port control center', kind: 'building', northM: 28, eastM: 22, widthM: 18, depthM: 14, heightM: 22 },
+      { id: 'TWR-C2', label: 'Wind turbine tower', kind: 'tower', northM: 38, eastM: -12, widthM: 8, depthM: 8, heightM: 42 },
+      { id: 'SIL-3', label: 'East grain silo', kind: 'silo', northM: -22, eastM: 22, widthM: 14, depthM: 14, heightM: 21 },
     ],
     waypoints: [
       { label: 'HOME', northM: -52, eastM: -28 },
@@ -490,7 +491,7 @@ function buildPhaseMetricsAndEvents(
           altAgl: s.altAgl,
           clearanceM: s.altAgl,
           obstacleId: null,
-          detail: `Arazi çarpma (CFIT) riski — AGL ${s.altAgl.toFixed(1)} m (Zemin ${s.groundMsl.toFixed(1)} m MSL)`,
+          detail: L(`Controlled flight into terrain (CFIT) risk: AGL ${s.altAgl.toFixed(1)} m (ground ${s.groundMsl.toFixed(1)} m MSL)`, `Arazi çarpma (CFIT) riski — AGL ${s.altAgl.toFixed(1)} m (Zemin ${s.groundMsl.toFixed(1)} m MSL)`),
         });
       }
     } else if (s.altAgl < minSafeAglM) {
@@ -505,7 +506,7 @@ function buildPhaseMetricsAndEvents(
           altAgl: s.altAgl,
           clearanceM: s.altAgl,
           obstacleId: null,
-          detail: `Düşük AGL ihlali — ${s.altAgl.toFixed(1)} m < ${minSafeAglM.toFixed(1)} m güvenlik tabanı`,
+          detail: L(`Low AGL violation: ${s.altAgl.toFixed(1)} m < ${minSafeAglM.toFixed(1)} m safety floor`, `Düşük AGL ihlali — ${s.altAgl.toFixed(1)} m < ${minSafeAglM.toFixed(1)} m güvenlik tabanı`),
         });
       }
     }
@@ -524,8 +525,8 @@ function buildPhaseMetricsAndEvents(
           clearanceM: s.nearestObstacleDistM,
           obstacleId: s.nearestObstacleId,
           detail: isCollision
-            ? `${s.nearestObstacleLabel ?? 'Engel'} çarpışması (${s.nearestObstacleDistM.toFixed(1)} m)`
-            : `${s.nearestObstacleLabel ?? 'Engel'} tampon ihlali (${s.nearestObstacleDistM.toFixed(1)} m < ${safetyBufferM.toFixed(1)} m)`,
+            ? L(`Collision with ${s.nearestObstacleLabel ?? L('Obstacle', 'Engel')} (${s.nearestObstacleDistM.toFixed(1)} m)`, `${s.nearestObstacleLabel ?? L('Obstacle', 'Engel')} çarpışması (${s.nearestObstacleDistM.toFixed(1)} m)`)
+            : L(`${s.nearestObstacleLabel ?? L('Obstacle', 'Engel')} buffer violation (${s.nearestObstacleDistM.toFixed(1)} m < ${safetyBufferM.toFixed(1)} m)`, `${s.nearestObstacleLabel ?? L('Obstacle', 'Engel')} tampon ihlali (${s.nearestObstacleDistM.toFixed(1)} m < ${safetyBufferM.toFixed(1)} m)`),
         });
       }
     }
@@ -861,7 +862,7 @@ export function runTerrainObstacleVerification(
 
   const baselinePhase: TerrainPhaseResult = {
     mode: 'baseline_msl',
-    label: 'Ham Sabit MSL (Arazi Takibi Kapalı)',
+    label: L('Raw fixed MSL (terrain following off)', 'Ham Sabit MSL (Arazi Takibi Kapalı)'),
     samples: baselineSamples,
     metrics: baselineEval.metrics,
     events: baselineEval.events,
@@ -869,7 +870,7 @@ export function runTerrainObstacleVerification(
 
   const verifiedPhase: TerrainPhaseResult = {
     mode: 'terrain_following_avoidance',
-    label: 'Doğrulanmış AGL Arazi Takibi & 3B Kaçınma',
+    label: L('Verified AGL terrain following & 3D avoidance', 'Doğrulanmış AGL Arazi Takibi & 3B Kaçınma'),
     samples: verifiedSamples,
     metrics: verifiedEval.metrics,
     events: verifiedEval.events,
@@ -898,10 +899,10 @@ export function runTerrainObstacleVerification(
     baselinePhase.metrics.obstacleBreachCount;
 
   const summary =
-    `${bp.name} (${airframeType}): Ham sabit MSL uçuşta ${baselineTotalBreaches} ihlal ` +
-    `(Min AGL ${baselinePhase.metrics.minAglM.toFixed(1)} m, Min Engel ${baselinePhase.metrics.minObstacleClearanceM.toFixed(1)} m) tespit edildi. ` +
-    `AGL LiDAR arazi takibi + 3B engel kaçınma ile 0 CFIT / 0 çarpışma, ` +
-    `Min AGL ${verifiedPhase.metrics.minAglM.toFixed(1)} m ve Min Engel Mesafesi ${verifiedPhase.metrics.minObstacleClearanceM.toFixed(1)} m sağlandı.`;
+    L(`${bp.name} (${airframeType}): the raw fixed-MSL flight had ${baselineTotalBreaches} violations `, `${bp.name} (${airframeType}): Ham sabit MSL uçuşta ${baselineTotalBreaches} ihlal `) +
+    L(`(min AGL ${baselinePhase.metrics.minAglM.toFixed(1)} m, min obstacle ${baselinePhase.metrics.minObstacleClearanceM.toFixed(1)} m). `, `(Min AGL ${baselinePhase.metrics.minAglM.toFixed(1)} m, Min Engel ${baselinePhase.metrics.minObstacleClearanceM.toFixed(1)} m) tespit edildi. `) +
+    L('AGL LiDAR terrain following + 3D obstacle avoidance gave 0 CFIT / 0 collisions, ', 'AGL LiDAR arazi takibi + 3B engel kaçınma ile 0 CFIT / 0 çarpışma, ') +
+    L(`with min AGL ${verifiedPhase.metrics.minAglM.toFixed(1)} m and min obstacle distance ${verifiedPhase.metrics.minObstacleClearanceM.toFixed(1)} m.`, `Min AGL ${verifiedPhase.metrics.minAglM.toFixed(1)} m ve Min Engel Mesafesi ${verifiedPhase.metrics.minObstacleClearanceM.toFixed(1)} m sağlandı.`);
 
   return {
     preset,

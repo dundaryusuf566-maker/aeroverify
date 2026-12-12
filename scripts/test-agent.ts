@@ -9,11 +9,11 @@ import { AEROVERIFY_ROOT, childProcessEnv, resolveKernelPath, resolvePython } fr
 
 const python = resolvePython();
 if (!python) {
-  console.error('[test:agent] Python 3.10+ bulunamadı. Python kurun veya AEROVERIFY_PYTHON ortam değişkenini ayarlayın.');
+  console.error('[test:agent] Python 3.10+ not found. Install Python or set the AEROVERIFY_PYTHON environment variable.');
   process.exit(1);
 }
 if (!resolveKernelPath()) {
-  console.error('[test:agent] C++20 çekirdeği bulunamadı. Önce `npm run build:core` çalıştırın.');
+  console.error('[test:agent] C++20 kernel not found. Run `npm run build:core` first.');
   process.exit(1);
 }
 console.log(`[test:agent] ${python.executable} ${python.prefixArgs.join(' ')} (Python ${python.version})`);

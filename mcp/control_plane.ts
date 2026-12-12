@@ -26,6 +26,7 @@ import { MCP_TOOLS } from './tool_definitions.ts';
 import { recordAudit } from './audit_log.ts';
 import { getAeroVerifyHealth } from './kernel_runner.ts';
 import { executeMcpTool } from './tool_dispatch.ts';
+import { L, localizeDeep } from './i18n.ts';
 
 // Re-exported building blocks from the specialised modules
 export {
@@ -190,6 +191,11 @@ export {
 export { crc16Mcrf4xx } from './mavlink_protocol.ts';
 
 export async function handleMcpJsonRpc(req: JsonRpcRequest): Promise<JsonRpcResponse> {
+  // Fixed texts (tool descriptions, catalog names) follow the request language.
+  return localizeDeep(await handleMcpJsonRpcInner(req));
+}
+
+async function handleMcpJsonRpcInner(req: JsonRpcRequest): Promise<JsonRpcResponse> {
   const started = Date.now();
   const id = req.id ?? null;
   const method = typeof req.method === 'string' ? req.method : '';
@@ -219,7 +225,7 @@ export async function handleMcpJsonRpc(req: JsonRpcRequest): Promise<JsonRpcResp
         method,
         durationMs: Date.now() - started,
         ok: true,
-        summary: 'MCP oturumu başlatıldı',
+        summary: L('MCP session started', 'MCP oturumu başlatıldı'),
       });
       return { jsonrpc: '2.0', id, result };
     }
@@ -235,7 +241,7 @@ export async function handleMcpJsonRpc(req: JsonRpcRequest): Promise<JsonRpcResp
         method,
         durationMs: Date.now() - started,
         ok: true,
-        summary: `${MCP_TOOLS.length} MCP aracı listelendi`,
+        summary: L(`Listed ${MCP_TOOLS.length} MCP tools`, `${MCP_TOOLS.length} MCP aracı listelendi`),
       });
       return { jsonrpc: '2.0', id, result: { tools: MCP_TOOLS } };
     }
@@ -248,21 +254,21 @@ export async function handleMcpJsonRpc(req: JsonRpcRequest): Promise<JsonRpcResp
           resources: [
             {
               uri: 'aeroverify://scenarios/catalog',
-              name: 'SITL Senaryo Kataloğu',
+              name: L('SITL scenario catalog', 'SITL Senaryo Kataloğu'),
               mimeType: 'application/json',
-              description: 'PID, Rüzgar/Batarya ve GPS/EKF doğrulama senaryo tanımları',
+              description: L('PID, wind/battery and GPS/EKF verification scenario definitions', 'PID, Rüzgar/Batarya ve GPS/EKF doğrulama senaryo tanımları'),
             },
             {
               uri: 'aeroverify://system/health',
-              name: 'Hibrit Doğrulama Sistem Sağlığı',
+              name: L('Hybrid verification system health', 'Hibrit Doğrulama Sistem Sağlığı'),
               mimeType: 'application/json',
-              description: 'C++20 çekirdek, Python 3.11 ajan ve MCP kontrol düzlemi durumu',
+              description: L('Status of the C++20 kernel, the Python 3.11 agent and the MCP control plane', 'C++20 çekirdek, Python 3.11 ajan ve MCP kontrol düzlemi durumu'),
             },
             {
               uri: 'aeroverify://archive/releases',
-              name: 'Kalıcı Sürüm & Regresyon Arşivi',
+              name: L('Version & regression archive', 'Kalıcı Sürüm & Regresyon Arşivi'),
               mimeType: 'application/json',
-              description: 'Disk tabanlı sürüm geçmişi, trend metrikleri ve regresyon alarm özeti',
+              description: L('On-disk version history, trend metrics and regression alert summary', 'Disk tabanlı sürüm geçmişi, trend metrikleri ve regresyon alarm özeti'),
             },
           ],
         },
@@ -280,7 +286,7 @@ export async function handleMcpJsonRpc(req: JsonRpcRequest): Promise<JsonRpcResp
               {
                 uri,
                 mimeType: 'application/json',
-                text: JSON.stringify(SCENARIO_CATALOG, null, 2),
+                text: JSON.stringify(localizeDeep(SCENARIO_CATALOG), null, 2),
               },
             ],
           },
@@ -310,7 +316,7 @@ export async function handleMcpJsonRpc(req: JsonRpcRequest): Promise<JsonRpcResp
               {
                 uri,
                 mimeType: 'application/json',
-                text: JSON.stringify(queryRegressionArchive({}), null, 2),
+                text: JSON.stringify(localizeDeep(queryRegressionArchive({})), null, 2),
               },
             ],
           },
@@ -340,11 +346,11 @@ export async function handleMcpJsonRpc(req: JsonRpcRequest): Promise<JsonRpcResp
 
       let structured: Record<string, unknown>;
       try {
-        structured = await executeMcpTool(toolName, toolArgs);
+        structured = localizeDeep(await executeMcpTool(toolName, toolArgs));
       } catch (toolErr) {
         // MCP spec: tool execution failures are reported inside the result with
         // `isError: true` so that the calling model can see and react to them.
-        const message = toolErr instanceof Error ? toolErr.message : 'MCP araç çağrısı başarısız oldu.';
+        const message = toolErr instanceof Error ? toolErr.message : L('The MCP tool call failed.', 'MCP araç çağrısı başarısız oldu.');
         recordAudit({
           id: `mcp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           timestamp: new Date().toISOString(),
@@ -392,7 +398,7 @@ export async function handleMcpJsonRpc(req: JsonRpcRequest): Promise<JsonRpcResp
       error: { code: -32601, message: `Method not found: ${method}` },
     };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'MCP araç çağrısı başarısız oldu.';
+    const message = err instanceof Error ? err.message : L('The MCP tool call failed.', 'MCP araç çağrısı başarısız oldu.');
     recordAudit({
       id: `mcp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       timestamp: new Date().toISOString(),

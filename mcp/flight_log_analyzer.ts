@@ -12,6 +12,7 @@
  */
 
 import { parseAndDiagnoseTlog } from './mavlink_protocol.ts';
+import { L } from './i18n.ts';
 
 export const MAX_FLIGHT_LOG_BYTES = 4 * 1024 * 1024; // 4 MB hard safety cap
 const MAX_RECORDS = 25000;
@@ -341,7 +342,7 @@ function parseArdupilotDataFlash(buf: Buffer, filename?: string): FlightLogAnaly
   }
 
   if (totalRecords === 0 || fmts.size === 0) {
-    throw new Error('Geçerli ArduPilot DataFlash (.bin) FMT/veri kaydı bulunamadı.');
+    throw new Error(L('No valid ArduPilot DataFlash (.bin) FMT/data records found.', 'Geçerli ArduPilot DataFlash (.bin) FMT/veri kaydı bulunamadı.'));
   }
 
   const durationS =
@@ -600,7 +601,7 @@ function parseUlogFormatDefinition(defStr: string): { topic: string; fields: Ulo
 
 function parsePx4Ulog(buf: Buffer, filename?: string): FlightLogAnalysisReport {
   if (buf.length < 16 || !buf.subarray(0, 7).equals(ULOG_MAGIC)) {
-    throw new Error('Geçersiz PX4 ULog (.ulg) dosya başlığı.');
+    throw new Error(L('Invalid PX4 ULog (.ulg) file header.', 'Geçersiz PX4 ULog (.ulg) dosya başlığı.'));
   }
 
   const formats = new Map<string, UlogFieldDef[]>();
@@ -777,7 +778,7 @@ function parsePx4Ulog(buf: Buffer, filename?: string): FlightLogAnalysisReport {
   }
 
   if (totalRecords === 0) {
-    throw new Error('PX4 ULog (.ulg) dosyasında çözümlenebilir mesaj bulunamadı.');
+    throw new Error(L('No decodable messages found in the PX4 ULog (.ulg) file.', 'PX4 ULog (.ulg) dosyasında çözümlenebilir mesaj bulunamadı.'));
   }
 
   const durationS =
@@ -990,12 +991,12 @@ function finalizeFlightLogDiagnosis(input: {
 
   if (input.maxVibrationMps2 > 28 || input.totalAccelClips > 0) {
     detectedAnomalies.push(
-      `Yüksek gövde titreşimi (${input.maxVibrationMps2.toFixed(1)} m/s²) ve ${input.totalAccelClips} adet ivmeölçer kırpması (clipping) saptandı.`
+      L(`High frame vibration (${input.maxVibrationMps2.toFixed(1)} m/s²) and ${input.totalAccelClips} accelerometer clipping events detected.`, `Yüksek gövde titreşimi (${input.maxVibrationMps2.toFixed(1)} m/s²) ve ${input.totalAccelClips} adet ivmeölçer kırpması (clipping) saptandı.`)
     );
   }
   if (input.maxMotorSpreadPct > 18 || hasMotorSensorMsg) {
     detectedAnomalies.push(
-      `Motor itki dengesizliği (PWM yayılımı %${input.maxMotorSpreadPct.toFixed(1)}) veya aktüatör/sensör uyarısı tespit edildi.`
+      L(`Motor thrust imbalance (PWM spread ${input.maxMotorSpreadPct.toFixed(1)}%) or an actuator/sensor warning detected.`, `Motor itki dengesizliği (PWM yayılımı %${input.maxMotorSpreadPct.toFixed(1)}) veya aktüatör/sensör uyarısı tespit edildi.`)
     );
     recommendedScenarioId = 'actuator_sensor_fault';
     replayScenarioPayload.scenarioId = 'actuator_sensor_fault';
@@ -1003,12 +1004,12 @@ function finalizeFlightLogDiagnosis(input: {
     replayScenarioPayload.motorEfficiency = 0.78;
   }
   if (hasFenceMsg) {
-    detectedAnomalies.push('Uçuş kaydında Geofence / Yasak Bölge (NFZ) ihlal uyarısı bulundu.');
+    detectedAnomalies.push(L('The flight log contains a geofence / no-fly zone (NFZ) violation warning.', 'Uçuş kaydında Geofence / Yasak Bölge (NFZ) ihlal uyarısı bulundu.'));
     recommendedScenarioId = 'mission_geofence_rtl';
     replayScenarioPayload.scenarioId = 'mission_geofence_rtl';
   } else if (input.gpsOutageCount > 0 || input.maxEkfPosVar > 1.0) {
     detectedAnomalies.push(
-      `GPS sinyal kaybı (${input.gpsOutageCount} örnek) ve yüksek EKF konum varyansı (${input.maxEkfPosVar.toFixed(2)}) tespit edildi.`
+      L(`GPS signal loss (${input.gpsOutageCount} samples) and high EKF position variance (${input.maxEkfPosVar.toFixed(2)}) detected.`, `GPS sinyal kaybı (${input.gpsOutageCount} örnek) ve yüksek EKF konum varyansı (${input.maxEkfPosVar.toFixed(2)}) tespit edildi.`)
     );
     if (recommendedScenarioId === 'nominal_hover') {
       recommendedScenarioId = 'gps_denied_urban';
@@ -1019,7 +1020,7 @@ function finalizeFlightLogDiagnosis(input: {
   }
   if (input.minBatteryV !== null && input.minBatteryV < 13.0) {
     detectedAnomalies.push(
-      `Batarya voltaj çökmesi (${input.minBatteryV.toFixed(2)} V) ve tepe akım (${(input.peakCurrentA ?? 0).toFixed(1)} A) gözlemlendi.`
+      L(`Battery voltage collapse (${input.minBatteryV.toFixed(2)} V) and peak current (${(input.peakCurrentA ?? 0).toFixed(1)} A) observed.`, `Batarya voltaj çökmesi (${input.minBatteryV.toFixed(2)} V) ve tepe akım (${(input.peakCurrentA ?? 0).toFixed(1)} A) gözlemlendi.`)
     );
     if (recommendedScenarioId === 'nominal_hover') {
       recommendedScenarioId = 'wind_energy_crisis';
@@ -1029,7 +1030,7 @@ function finalizeFlightLogDiagnosis(input: {
     }
   }
   if (input.maxRollDeg > 20.0) {
-    detectedAnomalies.push(`Aşırı tutum aşımı / roll salınımı (${input.maxRollDeg.toFixed(1)}°) kaydedildi.`);
+    detectedAnomalies.push(L(`Excessive attitude overshoot / roll oscillation (${input.maxRollDeg.toFixed(1)}°) recorded.`, `Aşırı tutum aşımı / roll salınımı (${input.maxRollDeg.toFixed(1)}°) kaydedildi.`));
     if (recommendedScenarioId === 'nominal_hover') {
       recommendedScenarioId = 'pid_oscillation_step';
       replayScenarioPayload.scenarioId = 'pid_oscillation_step';
@@ -1038,7 +1039,7 @@ function finalizeFlightLogDiagnosis(input: {
   }
 
   if (detectedAnomalies.length === 0) {
-    detectedAnomalies.push('Kritik donanım, enerji veya EKF anomalisi tespit edilmedi; uçuş kaydı nominal zarf içinde.');
+    detectedAnomalies.push(L('No critical hardware, energy or EKF anomaly detected; the flight log is within the nominal envelope.', 'Kritik donanım, enerji veya EKF anomalisi tespit edilmedi; uçuş kaydı nominal zarf içinde.'));
   }
 
   return {
@@ -1076,10 +1077,10 @@ function finalizeFlightLogDiagnosis(input: {
  */
 export function analyzeFlightLogBinary(buf: Buffer, filename?: string): FlightLogAnalysisReport {
   if (!buf || buf.length === 0) {
-    throw new Error('Boş uçuş kaydı dosyası gönderildi.');
+    throw new Error(L('An empty flight-log file was sent.', 'Boş uçuş kaydı dosyası gönderildi.'));
   }
   if (buf.length > MAX_FLIGHT_LOG_BYTES) {
-    throw new Error(`Uçuş kaydı boyutu güvenlik sınırını (${MAX_FLIGHT_LOG_BYTES / (1024 * 1024)} MB) aşıyor.`);
+    throw new Error(L(`The flight log is larger than the safety limit (${MAX_FLIGHT_LOG_BYTES / (1024 * 1024)} MB).`, `Uçuş kaydı boyutu güvenlik sınırını (${MAX_FLIGHT_LOG_BYTES / (1024 * 1024)} MB) aşıyor.`));
   }
 
   // 1. Check PX4 ULog magic ("ULog\x01\x12\x35")

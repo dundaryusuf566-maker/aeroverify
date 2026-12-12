@@ -15,8 +15,9 @@
 import { applyParamWithAlternates, assertSimulatorVehicle } from './ardupilot_flight_test.ts';
 import { DEFAULT_MESSAGE_RATES_HZ, MAV_CMD, MavlinkLink } from './mavlink_link.ts';
 import { acquireSitlLock, releaseSitlLock } from './sitl_lock.ts';
+import { L } from './i18n.ts';
 
-const LOCK_NAME = 'Simülatör ↔ firmware sadakat kıyaslaması';
+const LOCK_NAME = 'Simulator ↔ firmware fidelity comparison';
 
 // ---------------------------------------------------------------------------
 // Scenario mapping (mirrors core/physics_engine.hpp presetScenario)
@@ -54,7 +55,7 @@ export interface FidelityScenario {
 export const FIDELITY_SCENARIOS: Record<string, FidelityScenario> = {
   nominal_hover: {
     id: 'nominal_hover',
-    label: 'Nominal uçuş (30 m K / 8 m D, 3.4 m/s rüzgâr)',
+    label: 'Nominal flight (30 m N / 8 m E, 3.4 m/s wind)',
     durationS: 18,
     startAltM: 15,
     targetNorthM: 30,
@@ -65,12 +66,12 @@ export const FIDELITY_SCENARIOS: Record<string, FidelityScenario> = {
     turbulenceIntensity: 0.3,
     maxTiltDeg: 22,
     maxHorizSpeedMps: 6.5,
-    notMapped: ['Optik akış yedeği (GPS kesintisi olmadığından etkisiz)'],
+    notMapped: ['Optical-flow fallback (no effect without a GPS outage)'],
     kernelOverrides: {},
   },
   wind_energy_crisis: {
     id: 'wind_energy_crisis',
-    label: 'Şiddetli karşı rüzgâr + hamle (85 m K, 9.8 m/s → 16 m/s)',
+    label: 'Strong headwind + gusts (85 m N, 9.8 m/s → 16 m/s)',
     durationS: 24,
     startAltM: 22,
     targetNorthM: 85,
@@ -82,12 +83,12 @@ export const FIDELITY_SCENARIOS: Record<string, FidelityScenario> = {
     maxTiltDeg: 36,
     maxHorizSpeedMps: 11.5,
     gust: { startS: 4, durationS: 10, northMps: -6.5, eastMps: -1.5 },
-    notMapped: ['Batarya: %60 başlangıç SoC ve voltaj çökmesi (SITL paketi çökmez; iç modelde dolu paket)', 'Aşağı yönlü hamle (downdraft)', '0.25 kg faydalı yük'],
+    notMapped: ['Battery: 60% starting SoC and voltage collapse (the SITL pack does not sag; full pack in the internal model)', 'Downdraft gust', '0.25 kg payload'],
     kernelOverrides: { initialSoc: 1, payloadMassKg: 0, gustDownMps: 0 },
   },
   gps_denied_urban: {
     id: 'gps_denied_urban',
-    label: 'GPS kesintisi (t=4–15 s) + yan rüzgâr',
+    label: 'GPS outage (t=4–15 s) + crosswind',
     durationS: 22,
     startAltM: 18,
     targetNorthM: 32,
@@ -99,12 +100,12 @@ export const FIDELITY_SCENARIOS: Record<string, FidelityScenario> = {
     maxTiltDeg: 24,
     maxHorizSpeedMps: 6.5,
     gpsDropout: { startS: 4, durationS: 11 },
-    notMapped: ['IMU ivme/jiroskop biası (SITL IMU’su kusursuz)'],
+    notMapped: ['IMU accel/gyro bias (the SITL IMU is perfect)'],
     kernelOverrides: { imuAccelBiasMps2: 0, imuGyroBiasRps: 0 },
   },
   actuator_sensor_fault: {
     id: 'actuator_sensor_fault',
-    label: 'M2 %22 itki kaybı + barometre kayması + rüzgâr',
+    label: 'M2 22% thrust loss + barometer drift + wind',
     durationS: 20,
     startAltM: 18,
     targetNorthM: 36,
@@ -117,12 +118,12 @@ export const FIDELITY_SCENARIOS: Record<string, FidelityScenario> = {
     maxHorizSpeedMps: 8,
     motorFault: { startS: 2.5, motorIndex: 1, efficiency: 0.78 },
     baroDrift: { startS: 2, mps: 0.34 },
-    notMapped: ['+28° pusula biası', 'İrtifaya bağlı rüzgâr kesmesi (wind shear)'],
+    notMapped: ['+28° compass bias', 'Altitude-dependent wind shear'],
     kernelOverrides: { compassBiasDeg: 0, windShearMpsPer10m: 0 },
   },
   holdout_crosswind: {
     id: 'holdout_crosswind',
-    label: 'Doğrulama (kalibrasyonda kullanılmadı): 58 m çapraz rüzgârlı uzun bacak + 5 m tırmanış',
+    label: 'Validation (not used for calibration): 58 m crosswind long leg + 5 m climb',
     durationS: 22,
     startAltM: 20,
     targetNorthM: 20,
@@ -212,13 +213,13 @@ interface MetricTolerance {
 }
 
 export const FIDELITY_TOLERANCES: MetricTolerance[] = [
-  { key: 'finalGoalDistM', label: 'Süre sonunda hedefe uzaklık', unit: 'm', abs: 3, rel: 0.25 },
-  { key: 'timeToTargetS', label: 'Hedefe varış süresi', unit: 's', abs: 2, rel: 0.25 },
-  { key: 'maxTiltDeg', label: 'Maksimum eğim', unit: '°', abs: 5, rel: 0.25 },
-  { key: 'rmsTiltDeg', label: 'RMS eğim (tutum aktivitesi)', unit: '°', abs: 3, rel: 0.3 },
-  { key: 'maxAltDeviationM', label: 'Maks. irtifa sapması', unit: 'm', abs: 1.5, rel: 0.3 },
-  { key: 'maxGroundSpeedMps', label: 'Maks. yer hızı', unit: 'm/s', abs: 1.5, rel: 0.25 },
-  { key: 'maxMotorPct', label: 'Maks. motor komutu', unit: '%', abs: 15, rel: 0 },
+  { key: 'finalGoalDistM', label: 'Distance to goal at the end', unit: 'm', abs: 3, rel: 0.25 },
+  { key: 'timeToTargetS', label: 'Time to reach the goal', unit: 's', abs: 2, rel: 0.25 },
+  { key: 'maxTiltDeg', label: 'Maximum tilt', unit: '°', abs: 5, rel: 0.25 },
+  { key: 'rmsTiltDeg', label: 'RMS tilt (attitude activity)', unit: '°', abs: 3, rel: 0.3 },
+  { key: 'maxAltDeviationM', label: 'Max altitude deviation', unit: 'm', abs: 1.5, rel: 0.3 },
+  { key: 'maxGroundSpeedMps', label: 'Max ground speed', unit: 'm/s', abs: 1.5, rel: 0.25 },
+  { key: 'maxMotorPct', label: 'Max motor command', unit: '%', abs: 15, rel: 0 },
 ];
 
 export interface MetricComparison {
@@ -300,7 +301,7 @@ async function flyScenarioOnSitl(link: MavlinkLink, sc: FidelityScenario, events
   const setSim = async (name: string, value: number, remember = true) => {
     if (remember && !restore.some(([n]) => n === name)) {
       const before = await link.getParam(name);
-      if (before === null) throw new Error(`${name} parametresi bulunamadı (SITL sürümü desteklenmiyor olabilir).`);
+      if (before === null) throw new Error(L(`Parameter ${name} not found (this SITL version may not support it).`, `${name} parametresi bulunamadı (SITL sürümü desteklenmiyor olabilir).`));
       restore.push([name, before]);
     }
     await link.setParam(name, value);
@@ -358,7 +359,7 @@ async function flyScenarioOnSitl(link: MavlinkLink, sc: FidelityScenario, events
       const r = await applyParamWithAlternates(link, name, value);
       if (r) tuningRestore.push([r.param, r.before]);
     }
-    events.push(`Rüzgâr ${round(windSpeed, 1)} m/s, yön ${windFromDirectionDeg(sc.windNorthMps, sc.windEastMps)}° · eğim ≤ ${sc.maxTiltDeg}° · hız ≤ ${sc.maxHorizSpeedMps} m/s`);
+    events.push(L(`Wind ${round(windSpeed, 1)} m/s, direction ${windFromDirectionDeg(sc.windNorthMps, sc.windEastMps)}° · tilt ≤ ${sc.maxTiltDeg}° · speed ≤ ${sc.maxHorizSpeedMps} m/s`, `Rüzgâr ${round(windSpeed, 1)} m/s, yön ${windFromDirectionDeg(sc.windNorthMps, sc.windEastMps)}° · eğim ≤ ${sc.maxTiltDeg}° · hız ≤ ${sc.maxHorizSpeedMps} m/s`));
 
     // 2. GUIDED → ARM → climb to the scenario start altitude → settle
     await link.setMode('GUIDED');
@@ -368,7 +369,7 @@ async function flyScenarioOnSitl(link: MavlinkLink, sc: FidelityScenario, events
       if (r.result === 0) await link.waitFor((f) => f.msgid === 0 && Boolean(f.decodedFields.armed), 3000);
       if (!link.vehicle.armed) await sleep(2000);
     }
-    if (!link.vehicle.armed) throw new Error('Araç ARM edilemedi (EKF/GPS hazırlığı).');
+    if (!link.vehicle.armed) throw new Error(L('Could not arm the vehicle (EKF/GPS not ready).', 'Araç ARM edilemedi (EKF/GPS hazırlığı).'));
     // Right after the previous scenario's landing the landed-detector may still be settling (strong wind
     // on the ground): retry the takeoff for a while instead of failing the whole scenario.
     let tk = await link.command(MAV_CMD.NAV_TAKEOFF, [0, 0, 0, 0, 0, 0, sc.startAltM], 3000);
@@ -381,12 +382,12 @@ async function flyScenarioOnSitl(link: MavlinkLink, sc: FidelityScenario, events
     }
     if (tk.result !== 0) {
       const last = link.statusTexts.slice(-3).map((m) => m.text).join(' · ');
-      throw new Error(`TAKEOFF reddedildi (${tk.resultName})${last ? ` — ${last}` : ''}.`);
+      throw new Error(L(`TAKEOFF rejected (${tk.resultName})${last ? ` — ${last}` : ''}.`, `TAKEOFF reddedildi (${tk.resultName})${last ? ` — ${last}` : ''}.`));
     }
     const climbDeadline = Date.now() + 60_000;
     while (Date.now() < climbDeadline && (link.latest.relAltM ?? 0) < sc.startAltM * 0.95) await sleep(100);
     await sleep(4000); // let the position controller settle in the wind
-    events.push(`Başlangıç irtifası ${sc.startAltM} m'de rüzgâra karşı askıda`);
+    events.push(L(`Hovering into the wind at the start altitude of ${sc.startAltM} m`, `Başlangıç irtifası ${sc.startAltM} m'de rüzgâra karşı askıda`));
 
     // 3. t = 0: command the scenario target (offset from the current position)
     origin = null;
@@ -410,7 +411,7 @@ async function flyScenarioOnSitl(link: MavlinkLink, sc: FidelityScenario, events
       const ge = sc.windEastMps + g.eastMps;
       actions.push({
         atS: g.startS,
-        label: `Hamle: ${round(Math.hypot(gn, ge), 1)} m/s`,
+        label: L(`Gust: ${round(Math.hypot(gn, ge), 1)} m/s`, `Hamle: ${round(Math.hypot(gn, ge), 1)} m/s`),
         run: async () => {
           await setSim('SIM_WIND_DIR', windFromDirectionDeg(gn, ge), false);
           await setSim('SIM_WIND_SPD', round(Math.hypot(gn, ge), 2), false);
@@ -418,7 +419,7 @@ async function flyScenarioOnSitl(link: MavlinkLink, sc: FidelityScenario, events
       });
       actions.push({
         atS: g.startS + g.durationS,
-        label: 'Hamle bitti',
+        label: L('Gust over', 'Hamle bitti'),
         run: async () => {
           await setSim('SIM_WIND_DIR', windFromDirectionDeg(sc.windNorthMps, sc.windEastMps), false);
           await setSim('SIM_WIND_SPD', round(windSpeed, 2), false);
@@ -427,14 +428,14 @@ async function flyScenarioOnSitl(link: MavlinkLink, sc: FidelityScenario, events
     }
     if (sc.gpsDropout) {
       const g = sc.gpsDropout;
-      actions.push({ atS: g.startS, label: 'GPS kapatıldı', run: () => setSim('SIM_GPS1_ENABLE', 0) });
-      actions.push({ atS: g.startS + g.durationS, label: 'GPS geri açıldı', run: () => setSim('SIM_GPS1_ENABLE', 1, false) });
+      actions.push({ atS: g.startS, label: L('GPS turned off', 'GPS kapatıldı'), run: () => setSim('SIM_GPS1_ENABLE', 0) });
+      actions.push({ atS: g.startS + g.durationS, label: L('GPS turned back on', 'GPS geri açıldı'), run: () => setSim('SIM_GPS1_ENABLE', 1, false) });
     }
     if (sc.motorFault) {
       const m = sc.motorFault;
       actions.push({
         atS: m.startS,
-        label: `Motor ${m.motorIndex + 1} itkisi ×${m.efficiency}`,
+        label: L(`Motor ${m.motorIndex + 1} thrust ×${m.efficiency}`, `Motor ${m.motorIndex + 1} itkisi ×${m.efficiency}`),
         run: async () => {
           await setSim('SIM_ENGINE_MUL', m.efficiency);
           await setSim('SIM_ENGINE_FAIL', 1 << m.motorIndex);
@@ -443,7 +444,7 @@ async function flyScenarioOnSitl(link: MavlinkLink, sc: FidelityScenario, events
     }
     if (sc.baroDrift) {
       const b = sc.baroDrift;
-      actions.push({ atS: b.startS, label: `Barometre kayması +${b.mps} m/s`, run: () => setSim('SIM_BARO_DRIFT', b.mps) });
+      actions.push({ atS: b.startS, label: L(`Barometer drift +${b.mps} m/s`, `Barometre kayması +${b.mps} m/s`), run: () => setSim('SIM_BARO_DRIFT', b.mps) });
     }
     actions.sort((a, b) => a.atS - b.atS);
     for (const a of actions) {
@@ -455,7 +456,7 @@ async function flyScenarioOnSitl(link: MavlinkLink, sc: FidelityScenario, events
     const endWait = t0Ms + sc.durationS * 1000 - link.now();
     if (endWait > 0) await sleep(endWait);
     if (sc.baroDrift) baroDriftAppliedS = sc.durationS - sc.baroDrift.startS;
-    events.push(`t=${sc.durationS} s · senaryo penceresi bitti, son mod ${link.vehicle.modeName}`);
+    events.push(L(`t=${sc.durationS} s · scenario window over, last mode ${link.vehicle.modeName}`, `t=${sc.durationS} s · senaryo penceresi bitti, son mod ${link.vehicle.modeName}`));
   } finally {
     link.off('frame', onFrame);
     // Always: GPS back, faults off, wind restored — before anything else
@@ -468,7 +469,7 @@ async function flyScenarioOnSitl(link: MavlinkLink, sc: FidelityScenario, events
         await link.setParam('SIM_BARO_DRIFT', -rev);
         await sleep(((sc.baroDrift.mps * baroDriftAppliedS) / rev) * 1000);
         await link.setParam('SIM_BARO_DRIFT', 0);
-        events.push('Barometre kayması ters yönde sıfırlandı');
+        events.push(L('Barometer drift reset in the opposite direction', 'Barometre kayması ters yönde sıfırlandı'));
       }
     } catch {
       /* continue with restore below */
@@ -479,7 +480,7 @@ async function flyScenarioOnSitl(link: MavlinkLink, sc: FidelityScenario, events
       try {
         await link.setParam(name, value);
       } catch {
-        events.push(`UYARI: ${name} geri yüklenemedi`);
+        events.push(L(`WARNING: could not restore ${name}`, `UYARI: ${name} geri yüklenemedi`));
       }
     }
     if (link.vehicle.armed) {
@@ -502,7 +503,7 @@ async function flyScenarioOnSitl(link: MavlinkLink, sc: FidelityScenario, events
       try {
         await link.setParam(name, value);
       } catch {
-        events.push(`UYARI: ${name} geri yüklenemedi`);
+        events.push(L(`WARNING: could not restore ${name}`, `UYARI: ${name} geri yüklenemedi`));
       }
     }
   }
@@ -532,13 +533,19 @@ export interface ScenarioFidelity {
 export interface FidelityReport {
   ok: boolean;
   overallAgreementPct: number | null;
-  verdict: 'YÜKSEK' | 'ORTA' | 'DÜŞÜK' | 'ÇALIŞTIRILAMADI';
+  verdict: 'HIGH' | 'MEDIUM' | 'LOW' | 'NOT_RUN';
   connection: string;
   scenarios: ScenarioFidelity[];
   findings: string[];
   markdown: string;
 }
 
+
+function verdictText(v: FidelityReport['verdict']): string {
+  const en = { HIGH: 'high', MEDIUM: 'medium', LOW: 'low', NOT_RUN: 'not run' }[v];
+  const tr = { HIGH: 'YÜKSEK', MEDIUM: 'ORTA', LOW: 'DÜŞÜK', NOT_RUN: 'ÇALIŞTIRILAMADI' }[v];
+  return L(en, tr);
+}
 
 function downsample<T extends { t: number; n: number; e: number; alt: number }>(xs: T[], max = 240) {
   const stride = Math.max(1, Math.ceil(xs.length / max));
@@ -554,23 +561,23 @@ export async function runSitlFidelityBenchmark(options: {
   onTracks?: (scenarioId: string, internal: TrackSample[], real: TrackSample[]) => void;
 }): Promise<FidelityReport> {
   const ids = (options.scenarios?.length ? options.scenarios : Object.keys(FIDELITY_SCENARIOS)).filter((id) => id in FIDELITY_SCENARIOS);
-  if (ids.length === 0) throw new Error(`Desteklenen senaryolar: ${Object.keys(FIDELITY_SCENARIOS).join(', ')}`);
+  if (ids.length === 0) throw new Error(L(`Supported scenarios: ${Object.keys(FIDELITY_SCENARIOS).join(', ')}`, `Desteklenen senaryolar: ${Object.keys(FIDELITY_SCENARIOS).join(', ')}`));
   acquireSitlLock(LOCK_NAME);
   const results: ScenarioFidelity[] = [];
   let link: MavlinkLink | null = null;
-  let connection = 'bağlantı kurulamadı';
+  let connection = L('could not connect', 'bağlantı kurulamadı');
 
   try {
     link = await MavlinkLink.open({ transport: 'tcp', host: options.host, port: options.port ?? 5762 });
     connection = `TCP ${link.host}:${link.port}`;
     const vehicle = await link.waitForHeartbeat(10_000);
     link.startHeartbeat();
-    if (vehicle.autopilot !== 'ARDUPILOT' || !vehicle.isMultirotor) throw new Error('Bu kıyaslama ArduCopter SITL gerektirir.');
-    if (vehicle.armed) throw new Error('Araç zaten ARM durumda; güvenlik nedeniyle başlatılmadı.');
+    if (vehicle.autopilot !== 'ARDUPILOT' || !vehicle.isMultirotor) throw new Error(L('This comparison needs ArduCopter SITL.', 'Bu kıyaslama ArduCopter SITL gerektirir.'));
+    if (vehicle.armed) throw new Error(L('The vehicle is already armed; not started for safety.', 'Araç zaten ARM durumda; güvenlik nedeniyle başlatılmadı.'));
     await assertSimulatorVehicle(link);
     await link.setMessageRates({ ...DEFAULT_MESSAGE_RATES_HZ, 108: 10 }); // + SIM_STATE ground truth
     const truthSeen = await link.waitFor((f) => f.msgid === 108, 2500);
-    connection += truthSeen ? ' · gerçek konum: SIM_STATE' : ' · gerçek konum yok (EKF tahmini kullanıldı)';
+    connection += truthSeen ? L(' · true position: SIM_STATE', ' · gerçek konum: SIM_STATE') : L(' · no true position (EKF estimate used)', ' · gerçek konum yok (EKF tahmini kullanıldı)');
 
     for (const id of ids) {
       const sc = FIDELITY_SCENARIOS[id];
@@ -610,7 +617,7 @@ export async function runSitlFidelityBenchmark(options: {
   } catch (err) {
     results.push({
       scenarioId: '-',
-      label: 'Bağlantı',
+      label: L('Connection', 'Bağlantı'),
       ok: false,
       error: err instanceof Error ? err.message : String(err),
       internal: null,
@@ -629,7 +636,7 @@ export async function runSitlFidelityBenchmark(options: {
   const done = results.filter((r) => r.ok && r.agreementPct !== null);
   const overall = done.length ? Math.round(done.reduce((s, r) => s + (r.agreementPct ?? 0), 0) / done.length) : null;
   const verdict: FidelityReport['verdict'] =
-    overall === null ? 'ÇALIŞTIRILAMADI' : overall >= 80 ? 'YÜKSEK' : overall >= 55 ? 'ORTA' : 'DÜŞÜK';
+    overall === null ? 'NOT_RUN' : overall >= 80 ? 'HIGH' : overall >= 55 ? 'MEDIUM' : 'LOW';
 
   // Systematic findings: metrics that disagree in the same direction across scenarios
   const findings: string[] = [];
@@ -639,35 +646,38 @@ export async function runSitlFidelityBenchmark(options: {
       .filter((c): c is MetricComparison => Boolean(c && c.agree === false && c.delta !== null));
     if (deltas.length >= 2) {
       const higher = deltas.filter((c) => (c.delta ?? 0) > 0).length;
-      const dir = higher >= deltas.length / 2 ? 'yüksek' : 'düşük';
-      findings.push(`İç model "${tol.label}" metriğini ${deltas.length} senaryoda sistematik olarak gerçek firmware'den ${dir} tahmin ediyor.`);
+      const dir = higher >= deltas.length / 2 ? L('high', 'yüksek') : L('low', 'düşük');
+      findings.push(L(`The internal model systematically estimates the "${tol.label}" metric ${dir} than the real firmware in ${deltas.length} scenarios.`, `İç model "${tol.label}" metriğini ${deltas.length} senaryoda sistematik olarak gerçek firmware'den ${dir} tahmin ediyor.`));
     }
   }
   for (const r of done) {
     const failsafeFamily = (m: string) => (/LAND/.test(m) ? 'LAND' : /RTL/.test(m) ? 'RTL' : 'NAV');
     if (r.internal && r.real && /LAND|RTL/.test(r.real.finalMode) && failsafeFamily(r.internal.finalMode) !== failsafeFamily(r.real.finalMode)) {
-      findings.push(`${r.scenarioId}: gerçek ArduCopter ${r.real.finalMode} failsafe moduna geçti; iç model bu davranışı modellemiyor (${r.internal.finalMode}).`);
+      findings.push(L(`${r.scenarioId}: real ArduCopter switched to ${r.real.finalMode} failsafe mode; the internal model does not model this behaviour (${r.internal.finalMode}).`, `${r.scenarioId}: gerçek ArduCopter ${r.real.finalMode} failsafe moduna geçti; iç model bu davranışı modellemiyor (${r.internal.finalMode}).`));
     }
   }
 
   const md: string[] = [
-    '# AeroVerify · Simülatör ↔ Gerçek Firmware Sadakat Raporu',
+    L('# AeroVerify · simulator ↔ real firmware fidelity report', '# AeroVerify · Simülatör ↔ Gerçek Firmware Sadakat Raporu'),
     '',
-    `**Genel uyum:** ${overall ?? '—'}% (${verdict}) · **Bağlantı:** ${connection}`,
+    L(
+      `**Overall agreement:** ${overall ?? '—'}% (${verdictText(verdict)}) · **Connection:** ${connection}`,
+      L(`**Overall agreement:** ${overall ?? '—'}% (${verdictText(verdict)}) · **Connection:** ${connection}`, `**Genel uyum:** ${overall ?? '—'}% (${verdictText(verdict)}) · **Bağlantı:** ${connection}`),
+    ),
     '',
-    'Her senaryo hem AeroVerify iç C++20 çekirdeğinde hem gerçek ArduCopter SITL\'de aynı başlangıç, hedef, rüzgâr, sınır ve arıza zamanlamasıyla koşturuldu; metrikler aynı fonksiyonla hesaplandı.',
+    L('Each scenario ran both in the AeroVerify C++20 kernel and in real ArduCopter SITL with the same start, goal, wind, limits and fault timing; the metrics were computed by the same function.', 'Her senaryo hem AeroVerify iç C++20 çekirdeğinde hem gerçek ArduCopter SITL\'de aynı başlangıç, hedef, rüzgâr, sınır ve arıza zamanlamasıyla koşturuldu; metrikler aynı fonksiyonla hesaplandı.'),
   ];
   if (findings.length) md.push('', '## Bulgular', '', ...findings.map((f) => `- ${f}`));
   for (const r of results) {
     md.push('', `## ${r.scenarioId} — ${r.label}`, '');
     if (!r.ok) {
-      md.push(`Çalıştırılamadı: ${r.error ?? '-'}`);
+      md.push(L(`Could not run: ${r.error ?? '-'}`, `Çalıştırılamadı: ${r.error ?? '-'}`));
       continue;
     }
-    md.push(`Uyum: **${r.agreementPct}%**`, '', '| Metrik | İç model | Gerçek ArduCopter | Fark | Uyum |', '| :--- | ---: | ---: | ---: | :---: |');
+    md.push(L(`Agreement: **${r.agreementPct}%**`, `Uyum: **${r.agreementPct}%**`), '', L('| Metric | Internal model | Real ArduCopter | Difference | Agreement |', '| Metrik | İç model | Gerçek ArduCopter | Fark | Uyum |'), '| :--- | ---: | ---: | ---: | :---: |');
     for (const c of r.comparisons) md.push(`| ${c.label} (${c.unit}) | ${c.internal ?? '—'} | ${c.real ?? '—'} | ${c.delta ?? '—'} | ${c.agree ? '✓' : '✗'} |`);
     md.push(`| Son mod | ${r.internal?.finalMode} | ${r.real?.finalMode} | | |`);
-    if (r.notMapped.length) md.push('', `Eşlenemeyen öğeler (adil kıyas için iç modelde de kapalı): ${r.notMapped.join('; ')}`);
+    if (r.notMapped.length) md.push('', L(`Unmatched items (also off in the internal model for a fair comparison): ${r.notMapped.join('; ')}`, `Eşlenemeyen öğeler (adil kıyas için iç modelde de kapalı): ${r.notMapped.join('; ')}`));
     if (r.events.length) md.push('', ...r.events.map((e) => `- ${e}`));
   }
 

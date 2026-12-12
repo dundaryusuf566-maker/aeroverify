@@ -4,8 +4,11 @@
  *
  * Open the console once as  http://host:3001/?token=<TOKEN>  – the token is kept in
  * sessionStorage, removed from the address bar, and attached as a Bearer header to
- * same-origin /api/aeroverify requests only (never to third-party URLs).
+ * same-origin /api/aeroverify requests only (never to third-party URLs). Those requests
+ * also carry the console language (X-AeroVerify-Lang).
  */
+
+import { getLang } from './i18n';
 
 const STORAGE_KEY = 'aeroverify.apiToken';
 const API_PREFIX = '/api/aeroverify';
@@ -47,11 +50,13 @@ export function installApiTokenFetch(): void {
   window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     const token = readToken();
     const rawUrl = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-    if (!token || !isSameOriginApiUrl(rawUrl, window.location.origin)) {
+    if (!isSameOriginApiUrl(rawUrl, window.location.origin)) {
       return originalFetch(input, init);
     }
     const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
-    if (!headers.has('Authorization')) headers.set('Authorization', `Bearer ${token}`);
+    if (token && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${token}`);
+    // Server-made texts (verdicts, diagnoses, reports) come back in the console language.
+    if (!headers.has('X-AeroVerify-Lang')) headers.set('X-AeroVerify-Lang', getLang());
     return originalFetch(input, { ...init, headers });
   };
 }

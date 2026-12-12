@@ -51,12 +51,12 @@ function findCompiler() {
     if (probe.status === 0) return cxx;
   }
   console.error(
-    '[build-core] C++20 derleyicisi bulunamadı (g++ / clang++).\n' +
+    '[build-core] No C++20 compiler found (g++ / clang++).\n' +
       '  • Linux:   sudo apt install g++\n' +
       '  • macOS:   xcode-select --install\n' +
       '  • Windows: MSYS2 (https://www.msys2.org) → pacman -S mingw-w64-ucrt-x86_64-gcc\n' +
-      '             ve ...\\msys64\\ucrt64\\bin klasörünü PATH değişkenine ekleyin.\n' +
-      '  Farklı bir derleyici için CXX ortam değişkenini ayarlayın.'
+      '             and add the ...\\msys64\\ucrt64\\bin folder to PATH.\n' +
+      '  Set the CXX environment variable for a different compiler.'
   );
   process.exit(1);
 }
@@ -70,7 +70,7 @@ function isStale(target, sources) {
 function compile(cxx, source, outName) {
   const out = path.join(BIN, `${outName}${EXE}`);
   if (!isStale(out, [source, ...HEADERS])) {
-    log(`${path.relative(ROOT, out)} güncel, atlanıyor.`);
+    log(`${path.relative(ROOT, out)} is up to date, skipping.`);
     return out;
   }
   log(`${cxx} ${FLAGS.join(' ')} -o ${path.relative(ROOT, out)} core/${source}`);
@@ -79,7 +79,7 @@ function compile(cxx, source, outName) {
   const extra = process.platform === 'win32' && /g\+\+/.test(path.basename(cxx)) ? ['-static'] : [];
   const res = spawnSync(cxx, [...FLAGS, ...extra, '-o', out, source], { cwd: CORE, stdio: 'inherit', shell: false });
   if (res.status !== 0) {
-    console.error(`[build-core] Derleme başarısız: core/${source}`);
+    console.error(`[build-core] Build failed: core/${source}`);
     process.exit(res.status ?? 1);
   }
   return out;
@@ -87,7 +87,7 @@ function compile(cxx, source, outName) {
 
 if (argv.has('--clean')) {
   fs.rmSync(BIN, { recursive: true, force: true });
-  log('core/bin temizlendi.');
+  log('core/bin cleaned.');
   process.exit(0);
 }
 

@@ -94,7 +94,7 @@ test('calibration regression: the internal model still agrees with the stored re
     const ok = rows.filter((r) => r.agree).length;
     agree += ok;
     total += rows.length;
-    const misses = rows.filter((r) => !r.agree).map((r) => `${r.key}: iç=${r.internal} gerçek=${r.real}`);
+    const misses = rows.filter((r) => !r.agree).map((r) => `${r.key}: internal=${r.internal} real=${r.real}`);
     assert.ok(ok / rows.length >= 0.7, `${id} agreement ${ok}/${rows.length} — ${misses.join(', ')}`);
   }
   assert.ok(Object.keys(ref.scenarios).some((id) => FIDELITY_SCENARIOS[id]?.holdout), 'a hold-out scenario is part of the reference');
@@ -104,7 +104,7 @@ test('calibration regression: the internal model still agrees with the stored re
 const SITL_PORT = Number(process.env.AEROVERIFY_SITL_TCP_PORT || 0);
 test(
   'REAL ArduCopter SITL: nominal scenario fidelity run restores every touched parameter',
-  { skip: SITL_PORT ? false : 'AEROVERIFY_SITL_TCP_PORT ayarlı değil (gerçek SITL testi atlandı)', timeout: 240_000 },
+  { skip: SITL_PORT ? false : 'AEROVERIFY_SITL_TCP_PORT not set (real SITL test skipped)', timeout: 240_000 },
   async () => {
     // SERIAL2 (port + 1) so this file can run in parallel with mavlink_link.test.ts on SERIAL1
     const report = await runSitlFidelityBenchmark({ scenarios: ['nominal_hover'], port: SITL_PORT + 1, kernelRunner: runSingleSitlMission });

@@ -12,6 +12,7 @@ import {
   type FlightLogAnalysisReport,
   type TelemetryExportSample,
 } from './flight_log_analyzer.ts';
+import { L } from './i18n.ts';
 
 export type PipelinePresetId =
   | 'full_release_chain'
@@ -218,17 +219,17 @@ export function buildPipelineCertificateMarkdown(
   }
 ): string {
   const lines: string[] = [
-    '# AeroVerify Otonom Çok Adımlı Doğrulama Sertifikası',
+    L('# AeroVerify autonomous multi-step verification certificate', '# AeroVerify Otonom Çok Adımlı Doğrulama Sertifikası'),
     '',
-    `- **Tarih:** ${report.executedAt}`,
-    `- **Zincir Şablonu:** \`${report.preset}\``,
-    `- **Hava Aracı Gövdesi:** ${report.airframeLabel} (\`${report.airframeType}\`)`,
-    `- **Çözümlenen Senaryo:** \`${report.resolvedScenarioId}\` (Başlangıç: \`${report.initialScenarioId}\`)`,
-    `- **Nihai Karar:** **${report.overallStatus} · ${report.releaseSignoff}** (${report.passedSteps}/${report.totalSteps} adım geçti · ${report.totalDurationMs} ms)`,
+    L(`- **Date:** ${report.executedAt}`, `- **Tarih:** ${report.executedAt}`),
+    L(`- **Chain template:** \`${report.preset}\``, `- **Zincir Şablonu:** \`${report.preset}\``),
+    L(`- **Airframe:** ${report.airframeLabel} (\`${report.airframeType}\`)`, `- **Hava Aracı Gövdesi:** ${report.airframeLabel} (\`${report.airframeType}\`)`),
+    L(`- **Resolved scenario:** \`${report.resolvedScenarioId}\` (start: \`${report.initialScenarioId}\`)`, `- **Çözümlenen Senaryo:** \`${report.resolvedScenarioId}\` (Başlangıç: \`${report.initialScenarioId}\`)`),
+    L(`- **Final verdict:** **${report.overallStatus} · ${report.releaseSignoff}** (${report.passedSteps}/${report.totalSteps} steps passed · ${report.totalDurationMs} ms)`, `- **Nihai Karar:** **${report.overallStatus} · ${report.releaseSignoff}** (${report.passedSteps}/${report.totalSteps} adım geçti · ${report.totalDurationMs} ms)`),
     '',
-    '## Yürütülen MCP Araç Zinciri',
+    L('## MCP tool chain that ran', '## Yürütülen MCP Araç Zinciri'),
     '',
-    '| # | Adım | MCP Aracı | Durum | Süre | Özet | Sonraki Adıma Aktarım |',
+    L('| # | Step | MCP tool | Status | Time | Summary | Hand-off to next step |', '| # | Adım | MCP Aracı | Durum | Süre | Özet | Sonraki Adıma Aktarım |'),
     '| :-: | :--- | :--- | :-: | :-: | :--- | :--- |',
     ...report.steps.map(
       (s) =>
@@ -239,17 +240,17 @@ export function buildPipelineCertificateMarkdown(
 
   if (report.ciGate) {
     lines.push(
-      '## CI/CD Sürüm Kapısı Özeti',
+      L('## CI/CD release gate summary', '## CI/CD Sürüm Kapısı Özeti'),
       '',
-      `- **Kapı Durumu:** ${report.ciGate.gateStatus} (Exit Code \`${report.ciGate.exitCode}\`)`,
-      `- **Matris:** ${report.ciGate.summary.passedCells}/${report.ciGate.summary.totalCells} hücre geçti · Ort. ${report.ciGate.summary.avgScore}/100 · MAVLink CRC %${report.ciGate.summary.crcIntegrityPct.toFixed(1)}`,
+      L(`- **Gate status:** ${report.ciGate.gateStatus} (exit code \`${report.ciGate.exitCode}\`)`, `- **Kapı Durumu:** ${report.ciGate.gateStatus} (Exit Code \`${report.ciGate.exitCode}\`)`),
+      L(`- **Matrix:** ${report.ciGate.summary.passedCells}/${report.ciGate.summary.totalCells} cells passed · avg. ${report.ciGate.summary.avgScore}/100 · MAVLink CRC ${report.ciGate.summary.crcIntegrityPct.toFixed(1)}%`, `- **Matris:** ${report.ciGate.summary.passedCells}/${report.ciGate.summary.totalCells} hücre geçti · Ort. ${report.ciGate.summary.avgScore}/100 · MAVLink CRC %${report.ciGate.summary.crcIntegrityPct.toFixed(1)}`),
       ''
     );
   }
 
   if (report.ardupilotParams.trim()) {
     lines.push(
-      '## Doğrulanmış ArduPilot Parametreleri (`.param`)',
+      L('## Verified ArduPilot parameters (`.param`)', '## Doğrulanmış ArduPilot Parametreleri (`.param`)'),
       '',
       '```text',
       report.ardupilotParams.trim(),
@@ -290,7 +291,7 @@ export async function runAutonomousPipeline(
       if (cfg.logBase64) {
         rawBuf = Buffer.from(cfg.logBase64, 'base64');
         if (rawBuf.length > 4 * 1024 * 1024) {
-          throw new Error('Uçuş kaydı 4 MB güvenlik sınırını aşıyor.');
+          throw new Error(L('The flight log is larger than the 4 MB safety limit.', 'Uçuş kaydı 4 MB güvenlik sınırını aşıyor.'));
         }
         fname = cfg.logFilename ?? `uploaded.${cfg.logFormat}`;
       } else {
@@ -324,13 +325,13 @@ export async function runAutonomousPipeline(
       steps.push({
         stepIndex,
         kind: 'analyze_log',
-        title: 'İkili Uçuş Kaydı Teşhisi',
+        title: L('Binary flight-log diagnosis', 'İkili Uçuş Kaydı Teşhisi'),
         toolName: 'analyze_flight_log_binary',
         status: logAnalysis.totalRecords > 0 ? 'PASS' : 'FAIL',
         durationMs: Date.now() - t0,
-        inputSummary: `${fname} (${rawBuf.length} bayt, ${cfg.logFormat.toUpperCase()})`,
-        outputSummary: `${logAnalysis.format} ayrıştırıldı · ${logAnalysis.totalRecords} kayıt · ${anomalyCount} anomali (${criticalCount} kritik)`,
-        handoffNote: `Teşhis edilen senaryo (${activeScenarioId}) kapalı döngü SITL adımına aktarıldı`,
+        inputSummary: L(`${fname} (${rawBuf.length} bytes, ${cfg.logFormat.toUpperCase()})`, `${fname} (${rawBuf.length} bayt, ${cfg.logFormat.toUpperCase()})`),
+        outputSummary: L(`${logAnalysis.format} parsed · ${logAnalysis.totalRecords} records · ${anomalyCount} anomalies (${criticalCount} critical)`, `${logAnalysis.format} ayrıştırıldı · ${logAnalysis.totalRecords} kayıt · ${anomalyCount} anomali (${criticalCount} kritik)`),
+        handoffNote: L(`Diagnosed scenario (${activeScenarioId}) handed to the closed-loop SITL step`, `Teşhis edilen senaryo (${activeScenarioId}) kapalı döngü SITL adımına aktarıldı`),
         metrics: {
           format: logAnalysis.format,
           totalRecords: logAnalysis.totalRecords,
@@ -380,13 +381,13 @@ export async function runAutonomousPipeline(
       steps.push({
         stepIndex,
         kind: 'closed_loop_verify',
-        title: 'Kapalı Döngü SITL Doğrulaması',
+        title: L('Closed-loop SITL verification', 'Kapalı Döngü SITL Doğrulaması'),
         toolName: 'run_closed_loop_verify',
         status,
         durationMs: Date.now() - t0,
-        inputSummary: `${afMeta.shortLabel} · ${activeScenarioId} (maks ${cfg.maxIterations} iter)`,
-        outputSummary: `${initialVerdict}(${initialScore}) → ${finalVerdict}(${finalScore}/100) · ${totalIterations} iter · Min ${Number(metrics.minBatteryV ?? 0).toFixed(2)}V · CRC %${crcPct.toFixed(0)}`,
-        handoffNote: 'Doğrulanmış PID/failsafe kazançları Monte Carlo stres zarfına aktarıldı',
+        inputSummary: L(`${afMeta.shortLabel} · ${activeScenarioId} (max ${cfg.maxIterations} iter)`, `${afMeta.shortLabel} · ${activeScenarioId} (maks ${cfg.maxIterations} iter)`),
+        outputSummary: L(`${initialVerdict}(${initialScore}) → ${finalVerdict}(${finalScore}/100) · ${totalIterations} iter · min ${Number(metrics.minBatteryV ?? 0).toFixed(2)} V · CRC ${crcPct.toFixed(0)}%`, `${initialVerdict}(${initialScore}) → ${finalVerdict}(${finalScore}/100) · ${totalIterations} iter · Min ${Number(metrics.minBatteryV ?? 0).toFixed(2)}V · CRC %${crcPct.toFixed(0)}`),
+        handoffNote: L('Verified PID/failsafe gains handed to the Monte Carlo stress envelope', 'Doğrulanmış PID/failsafe kazançları Monte Carlo stres zarfına aktarıldı'),
         metrics: {
           initialScore,
           finalScore,
@@ -425,13 +426,13 @@ export async function runAutonomousPipeline(
       steps.push({
         stepIndex,
         kind: 'monte_carlo_stress',
-        title: 'Monte Carlo P05/P95 Stres Zarfı',
+        title: L('Monte Carlo P05/P95 stress envelope', 'Monte Carlo P05/P95 Stres Zarfı'),
         toolName: 'run_monte_carlo_stress',
         status,
         durationMs: Date.now() - t0,
-        inputSummary: `${totalRuns} paralel C++20 koşusu (${verifiedPid ? 'doğrulanmış PID ile' : 'varsayılan PID'})`,
-        outputSummary: `%${passRatePct.toFixed(1)} geçiş (${passedRuns}/${totalRuns}) · P05 ${p05Batt.toFixed(2)}V · P95 Sat %${p95Sat.toFixed(1)} · P95 EKF ${p95Ekf.toFixed(2)}m`,
-        handoffNote: 'İstatistiksel güvenlik zarfı GNC Konseyi ve CI/CD kapısına raporlandı',
+        inputSummary: L(`${totalRuns} parallel C++20 runs (${verifiedPid ? L('with the verified PID', 'doğrulanmış PID ile') : L('default PID', 'varsayılan PID')})`, `${totalRuns} paralel C++20 koşusu (${verifiedPid ? L('with the verified PID', 'doğrulanmış PID ile') : L('default PID', 'varsayılan PID')})`),
+        outputSummary: L(`${passRatePct.toFixed(1)}% pass (${passedRuns}/${totalRuns}) · P05 ${p05Batt.toFixed(2)} V · P95 sat. ${p95Sat.toFixed(1)}% · P95 EKF ${p95Ekf.toFixed(2)} m`, `%${passRatePct.toFixed(1)} geçiş (${passedRuns}/${totalRuns}) · P05 ${p05Batt.toFixed(2)}V · P95 Sat %${p95Sat.toFixed(1)} · P95 EKF ${p95Ekf.toFixed(2)}m`),
+        handoffNote: L('Statistical safety envelope reported to the GNC council and the CI/CD gate', 'İstatistiksel güvenlik zarfı GNC Konseyi ve CI/CD kapısına raporlandı'),
         metrics: {
           totalRuns,
           passedRuns,
@@ -463,13 +464,13 @@ export async function runAutonomousPipeline(
       steps.push({
         stepIndex,
         kind: 'gnc_council',
-        title: '3-Uzmanlı GNC Konseyi & Kanıt Denetimi',
+        title: L('3-expert GNC council & evidence check', '3-Uzmanlı GNC Konseyi & Kanıt Denetimi'),
         toolName: 'verify_engineering_claims',
         status,
         durationMs: Date.now() - t0,
-        inputSummary: `${afMeta.shortLabel} · ${activeScenarioId} · 5 fiziksel kanıt kuralı`,
-        outputSummary: `Konsey Onayı: ${signoff} · ${verifiedClaims}/${claims.length} fiziksel kanıt doğrulandı · Skor ${finalScore}/100`,
-        handoffNote: 'Konsey kanıtları son CI/CD sürüm kapısı sertifikasına eklendi',
+        inputSummary: L(`${afMeta.shortLabel} · ${activeScenarioId} · 5 physical evidence rules`, `${afMeta.shortLabel} · ${activeScenarioId} · 5 fiziksel kanıt kuralı`),
+        outputSummary: L(`Council sign-off: ${signoff} · ${verifiedClaims}/${claims.length} physical claims proven · score ${finalScore}/100`, `Konsey Onayı: ${signoff} · ${verifiedClaims}/${claims.length} fiziksel kanıt doğrulandı · Skor ${finalScore}/100`),
+        handoffNote: L('Council evidence added to the final CI/CD release-gate certificate', 'Konsey kanıtları son CI/CD sürüm kapısı sertifikasına eklendi'),
         metrics: {
           overallSignoff: signoff,
           verifiedClaims,
@@ -497,13 +498,13 @@ export async function runAutonomousPipeline(
       steps.push({
         stepIndex,
         kind: 'ci_release_gate',
-        title: 'Otomatik CI/CD Sürüm Kapısı',
+        title: L('Automatic CI/CD release gate', 'Otomatik CI/CD Sürüm Kapısı'),
         toolName: 'run_ci_verification_gate',
         status,
         durationMs: Date.now() - t0,
-        inputSummary: `${cfg.ciAirframes.length} gövde × ${activeScenarioId} (min ${cfg.minPassScore}/100)`,
-        outputSummary: `${ciGateReport.gateStatus} (Exit Code ${ciGateReport.exitCode}) · ${ciGateReport.summary.passedCells}/${ciGateReport.summary.totalCells} hücre geçti · JUnit XML + GitHub YAML hazır`,
-        handoffNote: 'Nihai uçuşa elverişlilik sertifikası (.md) üretildi',
+        inputSummary: L(`${cfg.ciAirframes.length} airframes × ${activeScenarioId} (min ${cfg.minPassScore}/100)`, `${cfg.ciAirframes.length} gövde × ${activeScenarioId} (min ${cfg.minPassScore}/100)`),
+        outputSummary: L(`${ciGateReport.gateStatus} (exit code ${ciGateReport.exitCode}) · ${ciGateReport.summary.passedCells}/${ciGateReport.summary.totalCells} cells passed · JUnit XML + GitHub YAML ready`, `${ciGateReport.gateStatus} (Exit Code ${ciGateReport.exitCode}) · ${ciGateReport.summary.passedCells}/${ciGateReport.summary.totalCells} hücre geçti · JUnit XML + GitHub YAML hazır`),
+        handoffNote: L('Final airworthiness certificate (.md) generated', 'Nihai uçuşa elverişlilik sertifikası (.md) üretildi'),
         metrics: {
           gateStatus: ciGateReport.gateStatus,
           exitCode: ciGateReport.exitCode,

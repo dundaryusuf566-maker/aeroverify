@@ -225,7 +225,7 @@ test('flight test refuses to touch a vehicle that is already armed and never app
   try {
     const report = await runArduPilotFlightTest({ port: fake.port, params: { ATC_RAT_RLL_P: 0.5 } });
     assert.equal(report.verdict, 'ABORTED');
-    assert.match(report.abortReason ?? '', /ARM/);
+    assert.match(report.abortReason ?? '', /ARM/i);
     assert.equal(fake.params.ATC_RAT_RLL_P, 0.135, 'gains of an armed vehicle must not change');
   } finally {
     await fake.close();
@@ -237,7 +237,7 @@ test('safety interlock: automated flight is refused on a non-simulator (real) fl
   try {
     const report = await runArduPilotFlightTest({ port: realFc.port, params: { ATC_RAT_RLL_P: 0.5 } });
     assert.equal(report.verdict, 'ABORTED');
-    assert.match(report.abortReason ?? '', /simülatör değil/);
+    assert.match(report.abortReason ?? '', /not a simulator/);
     assert.equal(realFc.params.ATC_RAT_RLL_P, 0.135, 'no parameter may be written to real hardware');
   } finally {
     await realFc.close();
@@ -286,7 +286,7 @@ test('flight test applies renamed gains with unit scaling, then restores them (f
 const SITL_PORT = Number(process.env.AEROVERIFY_SITL_TCP_PORT || 0);
 test(
   'REAL ArduCopter SITL: takeoff, hover, position step and landing pass all checks',
-  { skip: SITL_PORT ? false : 'AEROVERIFY_SITL_TCP_PORT ayarlı değil (gerçek SITL testi atlandı)', timeout: 240_000 },
+  { skip: SITL_PORT ? false : 'AEROVERIFY_SITL_TCP_PORT not set (real SITL test skipped)', timeout: 240_000 },
   async () => {
     const report = await runArduPilotFlightTest({ port: SITL_PORT, takeoffAltM: 8, hoverS: 4, stepNorthM: 4 });
     assert.equal(report.autopilot, 'ARDUPILOT');

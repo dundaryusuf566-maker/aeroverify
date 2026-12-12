@@ -1,3 +1,4 @@
+import { L } from './i18n.ts';
 /**
  * MCP / JSON-RPC 2.0 protocol constants, message types and helpers.
  * Part of the MCP control plane (see mcp/control_plane.ts for the public facade).
@@ -17,12 +18,12 @@ export function isJsonRpcNotification(req: unknown): boolean {
 export function getMcpErrorMessage(res: JsonRpcResponse): string | null {
   if (res.error) return res.error.message;
   const result = res.result as { isError?: boolean; content?: Array<{ text?: string }> } | undefined;
-  if (result?.isError) return result.content?.[0]?.text ?? 'MCP araç çağrısı başarısız oldu.';
+  if (result?.isError) return result.content?.[0]?.text ?? L('The MCP tool call failed.', 'MCP araç çağrısı başarısız oldu.');
   return null;
 }
 export const MCP_SERVER_INFO = {
   name: 'aeroverify-mcp-control-plane',
-  version: '1.15.0',
+  version: '1.16.0',
 };
 
 

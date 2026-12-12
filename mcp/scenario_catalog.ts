@@ -18,7 +18,7 @@ export interface ScenarioDescriptor {
   id: string;
   name: string;
   category: 'PID' | 'WIND_ENERGY' | 'GPS_EKF' | 'ACTUATOR_SENSOR' | 'MISSION_GEOFENCE' | 'NOMINAL';
-  difficulty: 'Düşük' | 'Orta' | 'Kritik';
+  difficulty: 'low' | 'medium' | 'critical';
   summary: string;
   faultSummary: string;
   passCriteria: string[];
@@ -27,57 +27,57 @@ export interface ScenarioDescriptor {
 export const SCENARIO_CATALOG: ScenarioDescriptor[] = [
   {
     id: 'pid_oscillation_step',
-    name: 'Agresif PID Salınım & Step Yanıtı Testi',
+    name: 'Aggressive PID oscillation & step response',
     category: 'PID',
-    difficulty: 'Kritik',
-    summary: '16° roll adım komutunda aşırı yüksek dış açı kazancı ve zayıf D sönümlemesi ile salınım testi.',
-    faultSummary: 'rollP=11.5, rateP=0.11, rateI=0.42, rateD=0.0002 (yetersiz faz marjı)',
-    passCriteria: ['Roll overshoot <= %16', 'Yerleşme süresi <= 2.0 s', 'Salınım indeksi <= 14', 'Motor doyumu <= %94'],
+    difficulty: 'critical',
+    summary: 'Oscillation test with a 16° roll step, an outer angle gain that is far too high and weak D damping.',
+    faultSummary: 'rollP=11.5, rateP=0.11, rateI=0.42, rateD=0.0002 (insufficient phase margin)',
+    passCriteria: ['Roll overshoot <= %16', 'Settling time <= 2.0 s', 'Oscillation index <= 14', 'Motor saturation <= 94%'],
   },
   {
     id: 'wind_energy_crisis',
-    name: 'Şiddetli Karşı Rüzgar & Batarya Voltaj Düşümü',
+    name: 'Strong headwind & battery voltage sag',
     category: 'WIND_ENERGY',
-    difficulty: 'Kritik',
-    summary: '58 km/sa tepe rüzgar hamlesinde %60 SoC ve 0.25 kg faydalı yükle karşı rüzgara tırmanış enerji krizi.',
-    faultSummary: '-9.5 m/s sürekli karşı rüzgar + -6.5 m/s gust, 0.048Ω iç direnç, batteryFailsafeAction=NONE',
-    passCriteria: ['Min batarya >= 12.8 V', 'Motor itki doyumu <= %92', 'İrtifa hatası <= 3.5 m', 'Brownout/çarpışma yok'],
+    difficulty: 'critical',
+    summary: 'Climbing into a 58 km/h gust with a 60% battery and a 0.25 kg payload: will the energy last?',
+    faultSummary: '-9.5 m/s steady headwind + -6.5 m/s gust, 0.048 Ω internal resistance, batteryFailsafeAction=NONE',
+    passCriteria: ['Min battery >= 12.8 V', 'Motor thrust saturation <= 92%', 'Altitude error <= 3.5 m', 'No brownout/crash'],
   },
   {
     id: 'gps_denied_urban',
-    name: 'Kentsel Kanyon GPS Kesintisi & EKF Sapması',
+    name: 'GPS loss in an urban canyon',
     category: 'GPS_EKF',
-    difficulty: 'Kritik',
-    summary: '11 saniyelik tam GPS kaybı (0 uydu) ve IMU ivmeölçer önyargısı altında koridor içi konum koruma testi.',
-    faultSummary: 't=4s..15s arası GPS fix=0, IMU bias=0.18 m/s², opticalFlowEnabled=false, gpsFailsafeAction=NONE',
-    passCriteria: ['Max EKF yatay sapma <= 3.8 m', 'EKF varyansı kontrollü', 'Çarpışma yok'],
+    difficulty: 'critical',
+    summary: 'Holding position inside a corridor through an 11-second total GPS loss (0 satellites) with IMU accelerometer bias.',
+    faultSummary: 'GPS fix=0 from t=4 s to 15 s, IMU bias=0.18 m/s², opticalFlowEnabled=false, gpsFailsafeAction=NONE',
+    passCriteria: ['Max EKF horizontal drift <= 3.8 m', 'EKF variance under control', 'No crash'],
   },
   {
     id: 'actuator_sensor_fault',
-    name: 'Motor Güç Kaybı, Barometre Kayması & Pusula Paraziti',
+    name: 'Weak motor, barometer drift & compass interference',
     category: 'ACTUATOR_SENSOR',
-    difficulty: 'Kritik',
-    summary: 'Motor M2 %22 itki kaybı, +0.34 m/s barometre irtifa kayması, +28° manyetik pusula sapması ve rüzgar kesmesi.',
-    faultSummary: 'M2 verim=%78 (t=2.5s), Baro drift=+0.34 m/s, Pusula bias=+28°, Rangefinder/GSF/Mixer=OFF',
-    passCriteria: ['Motor doyumu <= %92', 'İrtifa hatası <= 3.0 m', 'Yaw hatası <= 14°', 'Çarpışma yok'],
+    difficulty: 'critical',
+    summary: '22% thrust loss on motor M2, +0.34 m/s barometer altitude drift, +28° magnetic compass bias and wind shear.',
+    faultSummary: 'M2 efficiency=78% (t=2.5 s), baro drift=+0.34 m/s, compass bias=+28°, rangefinder/GSF/mixer=OFF',
+    passCriteria: ['Motor saturation <= 92%', 'Altitude error <= 3.0 m', 'Yaw error <= 14°', 'No crash'],
   },
   {
     id: 'mission_geofence_rtl',
-    name: 'Çoklu Waypoint Görevi, Geofence & Yasak Bölge Kaçınması',
+    name: 'Waypoint mission, geofence & no-fly zone',
     category: 'MISSION_GEOFENCE',
-    difficulty: 'Kritik',
-    summary: '4 noktalı tarama rotası, 46 m silindirik geofence, 26 m tavan ve rota üzerindeki dairesel Yasak Bölge (NFZ) etrafında kaçınma testi.',
-    faultSummary: 'NFZ (28N, 14E, R=7.5m) doğrudan WP1->WP2 bacağını keser; geofenceAction=NONE',
-    passCriteria: ['0 Geofence & NFZ ihlali', '4/4 Waypoint ulaşımı', 'Min NFZ mesafesi > 0 m', 'MAVLink MISSION_ITEM_INT/ACK %100 CRC'],
+    difficulty: 'critical',
+    summary: '4-point survey route with a 46 m cylindrical geofence, a 26 m ceiling and avoidance of a circular no-fly zone (NFZ) on the route.',
+    faultSummary: 'The NFZ (28N, 14E, R=7.5 m) cuts straight across the WP1->WP2 leg; geofenceAction=NONE',
+    passCriteria: ['0 geofence & NFZ violations', '4/4 waypoints reached', 'Min NFZ distance > 0 m', 'MAVLink MISSION_ITEM_INT/ACK %100 CRC'],
   },
   {
     id: 'nominal_hover',
-    name: 'Nominal Uçuş & Referans Doğrulama',
+    name: 'Nominal flight (reference)',
     category: 'NOMINAL',
-    difficulty: 'Düşük',
-    summary: 'Hafif rüzgar ve aktif ECO_RTL + Optik Akış yedeklemeleri ile referans waypoint uçuş doğrulaması.',
-    faultSummary: 'Arıza enjeksiyonu yok (Referans baz çizgi)',
-    passCriteria: ['Tüm zarf kriterleri 100/100 PASS', 'MAVLink v2 CRC %100 geçerli'],
+    difficulty: 'low',
+    summary: 'Reference waypoint flight in light wind with the ECO_RTL and optical-flow fallbacks active.',
+    faultSummary: 'No fault injection (reference baseline)',
+    passCriteria: ['Every envelope criterion 100/100 PASS', 'MAVLink v2 CRC 100% valid'],
   },
 ];
 

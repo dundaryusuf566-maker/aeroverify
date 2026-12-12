@@ -13,6 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { executeCiVerificationGate } from './control_plane.ts';
+import { L } from './i18n.ts';
 
 function parseArgValue(args: string[], flag: string): string | undefined {
   const idx = args.indexOf(flag);
@@ -28,7 +29,7 @@ function writeInsideCwd(target: string, content: string, flag: string): string {
   const safeOut = path.resolve(cwd, target);
   const rel = path.relative(cwd, safeOut);
   if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
-    throw new Error(`${flag} yolu çalışma dizini dışında olamaz: ${target}`);
+    throw new Error(L(`The ${flag} path must be inside the working directory: ${target}`, `${flag} yolu çalışma dizini dışında olamaz: ${target}`));
   }
   fs.mkdirSync(path.dirname(safeOut), { recursive: true });
   fs.writeFileSync(safeOut, content, 'utf8');

@@ -23,7 +23,7 @@ inline Simulation::Simulation(const ScenarioConfig& config)
 
   report.config = cfg;
 
-  af = resolveAirframeSpec(cfg.airframeType);
+  af = resolveAirframeSpec(cfg.airframeType, cfg.lang);
   report.config.airframeType = af.id;
 
   mass = af.baseMassKg + cfg.payloadMassKg;

@@ -12,7 +12,9 @@ Instead of generating unverified text, AeroVerify executes real closed-loop veri
 | **Develop it** (Windows) | `git clone` → double-click **`AeroVerify.cmd`**. Missing Node.js / Python / C++ compiler are offered via `winget`, then it builds, starts and opens the browser. |
 | **Develop it** (Linux / macOS) | `git clone` → `sh aeroverify.sh` |
 
-Step-by-step guide in Turkish, troubleshooting and how to build the portable package: **[KURULUM.md](KURULUM.md)**.
+Step-by-step guide, troubleshooting and how to build the portable package: **[INSTALL.md](INSTALL.md)** (Turkish: [KURULUM.md](KURULUM.md)).
+
+The console, the server messages, the kernel's verdict reasons and the agent's diagnoses are available in **English** (default) and **Turkish**; switch with **EN / TR** in the console.
 
 ---
 
@@ -21,11 +23,11 @@ Step-by-step guide in Turkish, troubleshooting and how to build the portable pac
 | Layer | Technology | Core Capabilities | Verified Tests |
 | :--- | :--- | :--- | :---: |
 | **Multi-Physics SITL & MAVLink v2 Kernel** | **C++20** (`g++ -O3`) | 400 Hz RK4 6-DoF dynamics, 4 airframes (`MAV_TYPE 2/13/1/22`), cascaded PID + AirMode, Dryden wind/gust/shear, LiPo sag, GPS/EKF2-Lite, motor/baro/compass faults, multi-waypoint + cylindrical geofence/NFZ avoidance, 16-message MAVLink v2 binary codec | **50 / 50** |
-| **Closed-Loop Verification Agent** | **Python 3.10+** | 6 deterministic failure scenarios, root-cause diagnosis, iterative PID/failsafe convergence, independent Python MAVLink CRC-16/MCRF4XX verification, airframe-specific ArduPilot `.param` generation | **10 / 10** |
-| **MCP Control Plane & Bridges** | **TypeScript / Node.js** | **29 MCP tools + 3 MCP resources** (JSON-RPC 2.0, MCP `2024-11-05`…`2025-06-18` negotiated, HTTP & `stdio`), persistent disk-backed regression archive & historical diff, 3D terrain DEM/AGL/obstacle verifier, open-loop Bode + 400 Hz Radix-2 FFT harmonic notch designer, 2–5 UAV swarm deconfliction, 5-step autonomous pipeline, CI/CD release gate (`0`/`1` exit code + JUnit XML), **real ArduCopter SITL flight test & sim-to-firmware fidelity benchmark (Mission Planner, TCP)**, PX4/ArduPilot loopback UDP/TCP bridge, `.bin`/`.ulg`/`.tlog` binary log analyzer, parallel Monte Carlo P05/P50/P95 | **56 / 56** |
+| **Closed-Loop Verification Agent** | **Python 3.10+** | 6 deterministic failure scenarios, root-cause diagnosis, iterative PID/failsafe convergence, independent Python MAVLink CRC-16/MCRF4XX verification, airframe-specific ArduPilot `.param` generation | **11 / 11** |
+| **MCP Control Plane & Bridges** | **TypeScript / Node.js** | **29 MCP tools + 3 MCP resources** (JSON-RPC 2.0, MCP `2024-11-05`…`2025-06-18` negotiated, HTTP & `stdio`), persistent disk-backed regression archive & historical diff, 3D terrain DEM/AGL/obstacle verifier, open-loop Bode + 400 Hz Radix-2 FFT harmonic notch designer, 2–5 UAV swarm deconfliction, 5-step autonomous pipeline, CI/CD release gate (`0`/`1` exit code + JUnit XML), **real ArduCopter SITL flight test & sim-to-firmware fidelity benchmark (Mission Planner, TCP)**, PX4/ArduPilot loopback UDP/TCP bridge, `.bin`/`.ulg`/`.tlog` binary log analyzer, parallel Monte Carlo P05/P50/P95 | **57 / 57** |
 | **Operator Console & 3D Visualization** | **React 19 + Three.js + SVG** | English/Turkish console with light & dark themes, a 3-step setup panel and narrow-screen layout; 7-tab engineering console, 3-mode WebGL 3D Replay (Single-UAV, Multi-UAV Swarm, 3D Terrain DEM & Obstacles with live LiDAR AGL beam), interactive 2D NED Mission/NFZ planner, Bode & FFT charts, Release Trend & Historical Diff viewer, AI agent workbench with slash commands; one-step launcher & portable package | **33 / 33** |
 
-> **Total Automated Test Coverage:** **149 / 149 passing tests** across C++20 (`50`), Python (`10`), MCP/HTTP/MAVLink control plane (`56`) and UI math + agent tooling + language support + launcher (`33`), plus 2 opt-in tests against a **real ArduCopter SITL** (`AEROVERIFY_SITL_TCP_PORT=5762`). MAVLink wire fixtures are cross-checked against **pymavlink**. CI runs the full suite on **Linux and Windows** (`.github/workflows/ci.yml`).
+> **Total Automated Test Coverage:** **151 / 151 passing tests** across C++20 (`50`), Python (`11`), MCP/HTTP/MAVLink control plane (`57`) and UI math + agent tooling + language support + launcher (`33`), plus 2 opt-in tests against a **real ArduCopter SITL** (`AEROVERIFY_SITL_TCP_PORT=5762`). MAVLink wire fixtures are cross-checked against **pymavlink**. CI runs the full suite on **Linux and Windows** (`.github/workflows/ci.yml`).
 
 ---
 
@@ -96,10 +98,11 @@ aeroverify/
 ├── vite.config.ts                   # Vite + Tailwind CSS v4 configuration
 ├── tsconfig.json                    # Standalone TypeScript config
 ├── .env.example                     # Optional host/token/runtime/Gemini settings (all optional)
-├── .github/workflows/ci.yml         # Linux + Windows CI: typecheck, 149 tests, build, CI gate
+├── .github/workflows/ci.yml         # Linux + Windows CI: typecheck, 151 tests, build, CI gate
 ├── AeroVerify.cmd                   # Windows: double-click to set up (winget) + start + open the browser
 ├── aeroverify.sh                    # Linux / macOS equivalent
-├── KURULUM.md                       # Installation & troubleshooting guide (Turkish)
+├── INSTALL.md                       # Installation & troubleshooting guide
+├── KURULUM.md                       # Same guide in Turkish
 ├── .github/workflows/release.yml    # Tag v* → portable Windows/Linux packages on GitHub Releases
 ├── scripts/
 │   ├── aeroverify.mjs               # Launcher: setup / start / doctor / shortcut (Node built-ins only)
@@ -321,7 +324,7 @@ The launcher (`AeroVerify.cmd` / `sh aeroverify.sh` / `npm run launch`) does all
 ```bash
 npm install
 npm run build:core   # Compiles the C++20 400 Hz SITL kernel (-O3), cross-platform
-npm test             # C++20 (50) + Python (10) + MCP/HTTP/MAVLink (56) + UI/launcher (33) = 149 tests
+npm test             # C++20 (50) + Python (11) + MCP/HTTP/MAVLink (57) + UI/launcher (33) = 151 tests
 npm run dev          # Operator console on http://localhost:3001
 ```
 
@@ -333,8 +336,8 @@ Open `http://localhost:3001`. The header status chip turns green when the kernel
 | :--- | :--- |
 | `npm run build:core` | Builds `core/bin/sitl_kernel[.exe]` + test binary (incremental; `--force` / `npm run clean:core`) |
 | `npm run test:core` | Builds and runs the 50 C++20 kernel tests |
-| `npm run test:agent` | Runs the 10 Python agent tests with the auto-detected interpreter |
-| `npm run test:mcp` | 56 MCP / HTTP / MAVLink / fidelity / archive / terrain / frequency tests (+ 2 real SITL tests on ports N and N+1 when `AEROVERIFY_SITL_TCP_PORT` is set) |
+| `npm run test:agent` | Runs the 11 Python agent tests with the auto-detected interpreter |
+| `npm run test:mcp` | 57 MCP / HTTP / MAVLink / fidelity / archive / terrain / frequency tests (+ 2 real SITL tests on ports N and N+1 when `AEROVERIFY_SITL_TCP_PORT` is set) |
 | `npm run test:ui` | 20 UI math & agent-tooling tests using real kernel reports + 5 language tests + 8 launcher tests |
 | `npm test` (`test:all`) | Everything above, in order |
 | `npm run typecheck` | `tsc` strict type-check of UI, MCP, scripts and server |

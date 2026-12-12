@@ -144,9 +144,15 @@ def run_sitl_kernel(
     return json.loads(proc.stdout)
 
 
+def _t(lang: str, en: str, tr: str) -> str:
+    """Pick the English or Turkish text for a human-readable message."""
+    return tr if lang == "tr" else en
+
+
 def diagnose_and_propose_revision(
     run_report: Dict[str, Any],
     iteration: int,
+    lang: str = "en",
 ) -> Dict[str, Any]:
     """Analyze telemetry, metrics, and root causes to synthesize the next closed-loop revision.
 
@@ -203,11 +209,20 @@ def diagnose_and_propose_revision(
         patch["rateD"] = clamp_param("rateD", new_rate_d)
 
         rationale_parts.append(
-            f"Roll adım aşımı %{overshoot:.1f}, yerleşme {settling:.2f}s ve salınım indeksi {osc_idx:.1f}; "
-            f"dış açı kazancı ({cur_roll_p:.2f}) iç hız sönümlemesine göre aşırı agresif ve integral birikimi yüksek."
+            _t(
+                lang,
+                f"Roll step overshoot {overshoot:.1f}%, settling {settling:.2f} s and oscillation index {osc_idx:.1f}; "
+                f"the outer angle gain ({cur_roll_p:.2f}) is too aggressive for the inner rate damping and the integral builds up.",
+                f"Roll adım aşımı %{overshoot:.1f}, yerleşme {settling:.2f}s ve salınım indeksi {osc_idx:.1f}; "
+                f"dış açı kazancı ({cur_roll_p:.2f}) iç hız sönümlemesine göre aşırı agresif ve integral birikimi yüksek.",
+            )
         )
         actions.append(
-            "Dış açı kazancı (rollP/pitchP) düşürülüp iç hız sönümlemesi (rateP/rateD) artırılacak ve rateI sadeleştirilecek."
+            _t(
+                lang,
+                "Lower the outer angle gain (rollP/pitchP), raise the inner rate damping (rateP/rateD) and trim rateI.",
+                "Dış açı kazancı (rollP/pitchP) düşürülüp iç hız sönümlemesi (rateP/rateD) artırılacak ve rateI sadeleştirilecek.",
+            )
         )
 
     # 2) Severe headwind battery sag & motor thrust saturation
@@ -242,12 +257,22 @@ def diagnose_and_propose_revision(
         patch["batteryFailsafeV"] = clamp_param("batteryFailsafeV", new_fs_v)
 
         rationale_parts.append(
-            f"Karşı rüzgar altında batarya voltajı {min_batt_v:.2f}V’a geriledi ve motor itki doyumu %{max_sat:.1f} oldu; "
-            f"yüksek yatış açısı ({cur_tilt:.0f}°) ve seyir hızı ({cur_speed:.1f} m/s) kuadratik sürüklenme akımını tırmandırıyor."
+            _t(
+                lang,
+                f"In the headwind the battery sagged to {min_batt_v:.2f} V and motor thrust saturation reached {max_sat:.1f}%; "
+                f"the high lean angle ({cur_tilt:.0f}°) and cruise speed ({cur_speed:.1f} m/s) drive up the quadratic drag current.",
+                f"Karşı rüzgar altında batarya voltajı {min_batt_v:.2f}V’a geriledi ve motor itki doyumu %{max_sat:.1f} oldu; "
+                f"yüksek yatış açısı ({cur_tilt:.0f}°) ve seyir hızı ({cur_speed:.1f} m/s) kuadratik sürüklenme akımını tırmandırıyor.",
+            )
         )
         actions.append(
-            f"Seyir hızı {patch['maxHorizSpeedMps']:.1f} m/s ve maksimum yatış {patch['maxTiltDeg']:.0f}° ile sınırlandırılıp "
-            f"{patch['batteryFailsafeV']:.2f}V eşiğinde ECO_RTL devreye alınacak."
+            _t(
+                lang,
+                f"Limit cruise speed to {patch['maxHorizSpeedMps']:.1f} m/s and lean to {patch['maxTiltDeg']:.0f}°, "
+                f"and trigger ECO_RTL at {patch['batteryFailsafeV']:.2f} V.",
+                f"Seyir hızı {patch['maxHorizSpeedMps']:.1f} m/s ve maksimum yatış {patch['maxTiltDeg']:.0f}° ile sınırlandırılıp "
+                f"{patch['batteryFailsafeV']:.2f}V eşiğinde ECO_RTL devreye alınacak.",
+            )
         )
 
     # 3) GPS-denied EKF dead-reckoning drift
@@ -272,11 +297,20 @@ def diagnose_and_propose_revision(
             patch["maxTiltDeg"] = clamp_param("maxTiltDeg", max(14.0, cur_tilt * 0.88))
 
         rationale_parts.append(
-            f"GPS kesintisinde saf ataletsel ölü hesaplama EKF yatay sapmasını {max_drift:.2f}m’ye çıkardı; "
-            f"optik akış hız desteği ve GPS kaybı yedekleme politikası eksik."
+            _t(
+                lang,
+                f"During the GPS outage pure inertial dead reckoning let the EKF drift {max_drift:.2f} m horizontally; "
+                f"there is no optical-flow velocity aiding or GPS-loss fallback policy.",
+                f"GPS kesintisinde saf ataletsel ölü hesaplama EKF yatay sapmasını {max_drift:.2f}m’ye çıkardı; "
+                f"optik akış hız desteği ve GPS kaybı yedekleme politikası eksik.",
+            )
         )
         actions.append(
-            "Optik akış (Optical Flow) hız füzyonu ve OPTICAL_FLOW_FALLBACK failsafe etkinleştirilecek, EKF yenilik kapısı daraltılacak."
+            _t(
+                lang,
+                "Enable optical-flow velocity fusion and the OPTICAL_FLOW_FALLBACK failsafe, and tighten the EKF innovation gate.",
+                "Optik akış (Optical Flow) hız füzyonu ve OPTICAL_FLOW_FALLBACK failsafe etkinleştirilecek, EKF yenilik kapısı daraltılacak.",
+            )
         )
 
     # 4) Hardware & sensor faults: motor/ESC degradation, barometer drift, compass interference
@@ -285,27 +319,56 @@ def diagnose_and_propose_revision(
         patch["maxTiltDeg"] = clamp_param("maxTiltDeg", min(float(pid.get("maxTiltDeg", 24.0)), 16.0))
         patch["maxHorizSpeedMps"] = clamp_param("maxHorizSpeedMps", min(float(pid.get("maxHorizSpeedMps", 6.5)), 4.2))
         rationale_parts.append(
-            f"Motor itki kaybı altında maksimum motor doyumu %{max_sat:.1f} oldu; "
-            f"adaptif karıştırıcı dengelemesi olmadan tork asimetrisi kontrol marjını tüketiyor."
+            _t(
+                lang,
+                f"With lost motor thrust the peak motor saturation reached {max_sat:.1f}%; "
+                f"without adaptive mixer compensation the torque asymmetry eats the control margin.",
+                f"Motor itki kaybı altında maksimum motor doyumu %{max_sat:.1f} oldu; "
+                f"adaptif karıştırıcı dengelemesi olmadan tork asimetrisi kontrol marjını tüketiyor.",
+            )
         )
         actions.append(
-            "Adaptif motor karıştırıcı dengelemesi (motorCompensationEnabled) açılıp yatış 16° ve hız 4.2 m/s ile sınırlandırılacak."
+            _t(
+                lang,
+                "Enable adaptive motor mixer compensation (motorCompensationEnabled) and limit lean to 16° and speed to 4.2 m/s.",
+                "Adaptif motor karıştırıcı dengelemesi (motorCompensationEnabled) açılıp yatış 16° ve hız 4.2 m/s ile sınırlandırılacak.",
+            )
         )
 
     if "BARO_ALTITUDE_DRIFT" in root_causes:
         patch["rangefinderEnabled"] = True
         rationale_parts.append(
-            f"Barometre sürüklenmesi irtifa hatasını {max_alt_err:.2f}m’ye yükseltti; lazer/optik mesafe ölçer füzyonu kapalı."
+            _t(
+                lang,
+                f"Barometer drift raised the altitude error to {max_alt_err:.2f} m; laser/optical rangefinder fusion is off.",
+                f"Barometre sürüklenmesi irtifa hatasını {max_alt_err:.2f}m’ye yükseltti; lazer/optik mesafe ölçer füzyonu kapalı.",
+            )
         )
-        actions.append("Rangefinder irtifa füzyonu (rangefinderEnabled / EK3_SRC1_POSZ=2) devreye alınacak.")
+        actions.append(
+            _t(
+                lang,
+                "Enable rangefinder altitude fusion (rangefinderEnabled / EK3_SRC1_POSZ=2).",
+                "Rangefinder irtifa füzyonu (rangefinderEnabled / EK3_SRC1_POSZ=2) devreye alınacak.",
+            )
+        )
 
     if "COMPASS_YAW_INTERFERENCE" in root_causes:
         max_yaw_err = float(metrics.get("maxYawErrorDeg", 0.0))
         patch["compassFailsafeAction"] = "GSF_YAW_RESET"
         rationale_parts.append(
-            f"Manyetik pusula paraziti yaw yönelim hatasını {max_yaw_err:.1f}°’ye çıkardı; EKF3-GSF yedeklemesi pasif."
+            _t(
+                lang,
+                f"Magnetic compass interference raised the yaw error to {max_yaw_err:.1f}°; the EKF3-GSF fallback is off.",
+                f"Manyetik pusula paraziti yaw yönelim hatasını {max_yaw_err:.1f}°’ye çıkardı; EKF3-GSF yedeklemesi pasif.",
+            )
         )
-        actions.append("Pusula parazitini bastırmak için EKF3-GSF yaw sıfırlaması (GSF_YAW_RESET) etkinleştirilecek.")
+        actions.append(
+            _t(
+                lang,
+                "Enable the EKF3-GSF yaw reset (GSF_YAW_RESET) to reject compass interference.",
+                "Pusula parazitini bastırmak için EKF3-GSF yaw sıfırlaması (GSF_YAW_RESET) etkinleştirilecek.",
+            )
+        )
 
     # 5) Geofence / No-Fly Zone breach & multi-waypoint mission completion
     if "GEOFENCE_BREACH" in root_causes:
@@ -322,11 +385,21 @@ def diagnose_and_propose_revision(
             patch["maxHorizSpeedMps"] = clamp_param("maxHorizSpeedMps", min(cur_spd, 6.2))
             patch["maxTiltDeg"] = clamp_param("maxTiltDeg", min(cur_tilt, 22.0))
         rationale_parts.append(
-            f"Hava sahası geofence/NFZ sınırı aşıldı (taşma {max_exc:.2f}m, min NFZ mesafesi {min_clr:.2f}m); "
-            f"teğetsel yasak bölge kaçınması ve silindirik sınır kıskacı pasif veya dönüş hızı yüksek."
+            _t(
+                lang,
+                f"The geofence/NFZ limit was breached (excursion {max_exc:.2f} m, min NFZ distance {min_clr:.2f} m); "
+                f"tangential no-fly-zone avoidance and the cylindrical fence clamp are off or the turn speed is too high.",
+                f"Hava sahası geofence/NFZ sınırı aşıldı (taşma {max_exc:.2f}m, min NFZ mesafesi {min_clr:.2f}m); "
+                f"teğetsel yasak bölge kaçınması ve silindirik sınır kıskacı pasif veya dönüş hızı yüksek.",
+            )
         )
         actions.append(
-            f"Geofence ve Yasak Bölge kaçınması (AVOID_AND_CLAMP) etkinleştirilip yatış {patch['maxTiltDeg']:.0f}° ve hız {patch['maxHorizSpeedMps']:.1f} m/s ile sınırlandırılacak."
+            _t(
+                lang,
+                f"Enable geofence and no-fly-zone avoidance (AVOID_AND_CLAMP) and limit lean to {patch['maxTiltDeg']:.0f}° "
+                f"and speed to {patch['maxHorizSpeedMps']:.1f} m/s.",
+                f"Geofence ve Yasak Bölge kaçınması (AVOID_AND_CLAMP) etkinleştirilip yatış {patch['maxTiltDeg']:.0f}° ve hız {patch['maxHorizSpeedMps']:.1f} m/s ile sınırlandırılacak.",
+            )
         )
 
     if "MISSION_INCOMPLETE" in root_causes and not energy_issue:
@@ -337,10 +410,18 @@ def diagnose_and_propose_revision(
         if "geofenceAction" not in patch and str(pid.get("geofenceAction", "NONE")) == "NONE":
             patch["geofenceAction"] = "AVOID_AND_CLAMP"
         rationale_parts.append(
-            f"Çoklu görev rotası zaman ufku içinde tamamlanamadı ({wp_done}/{wp_tot} waypoint)."
+            _t(
+                lang,
+                f"The mission route was not finished within the time horizon ({wp_done}/{wp_tot} waypoints).",
+                f"Çoklu görev rotası zaman ufku içinde tamamlanamadı ({wp_done}/{wp_tot} waypoint).",
+            )
         )
         actions.append(
-            f"Görev seyir hızı {patch['maxHorizSpeedMps']:.1f} m/s düzeyine optimize edilip rota verimliliği artırılacak."
+            _t(
+                lang,
+                f"Tune the mission cruise speed to {patch['maxHorizSpeedMps']:.1f} m/s to finish the route in time.",
+                f"Görev seyir hızı {patch['maxHorizSpeedMps']:.1f} m/s düzeyine optimize edilip rota verimliliği artırılacak.",
+            )
         )
 
     # 6) Altitude hold deficit or loss of control fallback
@@ -352,14 +433,28 @@ def diagnose_and_propose_revision(
         if "maxTiltDeg" not in patch:
             patch["maxTiltDeg"] = clamp_param("maxTiltDeg", min(float(pid.get("maxTiltDeg", 24.0)), 20.0))
         rationale_parts.append(
-            f"İrtifa hatası {max_alt_err:.2f}m (çarpışma={crashed}); dikey itki marjı ve irtifa kontrol kazançları desteklenmeli."
+            _t(
+                lang,
+                f"Altitude error {max_alt_err:.2f} m (crashed={crashed}); vertical thrust margin and altitude gains need support.",
+                f"İrtifa hatası {max_alt_err:.2f}m (çarpışma={crashed}); dikey itki marjı ve irtifa kontrol kazançları desteklenmeli.",
+            )
         )
-        actions.append("İrtifa döngüsü (altP/velZP) güçlendirilip yatış limiti güvenli banda çekilecek.")
+        actions.append(
+            _t(
+                lang,
+                "Strengthen the altitude loop (altP/velZP) and pull the lean limit into the safe band.",
+                "İrtifa döngüsü (altP/velZP) güçlendirilip yatış limiti güvenli banda çekilecek.",
+            )
+        )
 
     if not patch:
-        hypothesis = "Tüm fiziksel güvenlik zarfı ölçütleri sağlandığı için ek parametre revizyonuna gerek görülmedi."
+        hypothesis = _t(
+            lang,
+            "Every physical safety-envelope criterion is met, so no further parameter change is needed.",
+            "Tüm fiziksel güvenlik zarfı ölçütleri sağlandığı için ek parametre revizyonuna gerek görülmedi.",
+        )
     else:
-        hypothesis = " ".join(rationale_parts) + " Hipotez: " + " ".join(actions)
+        hypothesis = " ".join(rationale_parts) + _t(lang, " Plan: ", " Hipotez: ") + " ".join(actions)
 
     return {
         "rootCauses": root_causes,
@@ -388,6 +483,7 @@ def verify_closed_loop(
     """Run the autonomous closed-loop verification agent until PASS or max_iterations."""
     max_iters = max(1, min(10, int(max_iterations)))
     current_payload = copy.deepcopy(scenario_config)
+    lang = "tr" if current_payload.get("lang") == "tr" else "en"
     if "scenarioId" not in current_payload:
         current_payload["scenarioId"] = "wind_energy_crisis"
 
@@ -416,7 +512,7 @@ def verify_closed_loop(
         # Diagnose & plan next revision if not yet converged
         should_continue = (not passed or score < target_score) and (idx < max_iters)
         if should_continue:
-            diagnosis = diagnose_and_propose_revision(run_report, iteration=idx)
+            diagnosis = diagnose_and_propose_revision(run_report, iteration=idx, lang=lang)
             prev_pid = run_report.get("pid", {})
             next_pid = sanitize_pid_patch(prev_pid, diagnosis["patch"])
             param_diffs = compute_param_diffs(prev_pid, next_pid)
@@ -425,9 +521,17 @@ def verify_closed_loop(
                 "rootCauses": list(summary.get("rootCauses", [])),
                 "failureReasons": list(summary.get("failureReasons", [])),
                 "hypothesis": (
-                    "Güvenlik zarfı doğrulandı: tüm PID, batarya, motor doyumu ve EKF ölçütleri hedef sınırlar içinde."
+                    _t(
+                        lang,
+                        "Safety envelope verified: every PID, battery, motor saturation and EKF criterion is within its limit.",
+                        "Güvenlik zarfı doğrulandı: tüm PID, batarya, motor doyumu ve EKF ölçütleri hedef sınırlar içinde.",
+                    )
                     if passed
-                    else "Maksimum kapalı döngü iterasyon sınırına ulaşıldı; en yüksek skorlu yapılandırma seçildi."
+                    else _t(
+                        lang,
+                        "Reached the closed-loop iteration limit; the highest-scoring configuration was selected.",
+                        "Maksimum kapalı döngü iterasyon sınırına ulaşıldı; en yüksek skorlu yapılandırma seçildi.",
+                    )
                 ),
                 "patch": {},
             }
@@ -551,6 +655,7 @@ def main() -> int:
     parser.add_argument("--target-score", type=int, default=90, help="Target passing score (0-100)")
     parser.add_argument("--stdin", action="store_true", help="Read full JSON request from stdin")
     parser.add_argument("--kernel", default=str(DEFAULT_KERNEL_PATH), help="Path to compiled C++20 sitl_kernel")
+    parser.add_argument("--lang", choices=("en", "tr"), default=None, help="Language of the report texts (default en)")
     args = parser.parse_args()
 
     if args.stdin:
@@ -563,6 +668,9 @@ def main() -> int:
         scenario_cfg = {"scenarioId": args.scenario}
         max_iter = args.max_iter
         target_score = args.target_score
+
+    if args.lang and isinstance(scenario_cfg, dict):
+        scenario_cfg = {**scenario_cfg, "lang": args.lang}
 
     # Same bounds as the MCP control plane so CLI users cannot request runaway loops.
     max_iter = max(1, min(6, max_iter))

@@ -12,6 +12,7 @@ import {
   type FlightVersionDiffReport,
   type FlightVersionSummary,
 } from './px4_diff.ts';
+import { L } from './i18n.ts';
 
 export type ArchiveVerdict = 'PASS' | 'WARN' | 'FAIL';
 
@@ -155,7 +156,7 @@ function quarantineCorruptArchive(target: string): string | null {
   const backup = `${target}.corrupt-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
   try {
     fs.renameSync(target, backup);
-    console.error(`[aeroverify] Bozuk arşiv dosyası yedeklendi: ${backup}`);
+    console.error(L(`[aeroverify] Corrupt archive file backed up: ${backup}`, `[aeroverify] Bozuk arşiv dosyası yedeklendi: ${backup}`));
     return backup;
   } catch {
     return null;
@@ -301,7 +302,7 @@ function buildInitialSeedEntries(): ArchivedReleaseEntry[] {
       releaseTag: 'v1.4.0-rc1',
       gitSha: 'a1c94e2',
       recordedAt: '2026-11-10T09:15:00.000Z',
-      notes: 'İlk rüzgar & PID baz hattı; yüksek roll aşımı ve 13.05V batarya düşümü gözlendi.',
+      notes: L('First wind & PID baseline; high roll overshoot and a battery sag to 13.05 V observed.', 'İlk rüzgar & PID baz hattı; yüksek roll aşımı ve 13.05V batarya düşümü gözlendi.'),
       scenarioId: 'wind_energy_crisis',
       airframeType: 'quadcopter_x',
       verdict: 'FAIL',
@@ -329,7 +330,7 @@ function buildInitialSeedEntries(): ArchivedReleaseEntry[] {
       releaseTag: 'v1.4.0',
       gitSha: 'b4e72f9',
       recordedAt: '2026-11-14T11:40:00.000Z',
-      notes: 'Dış döngü roll/pitch kazançları düşürüldü, ECO_RTL eşiği 13.45V yapıldı.',
+      notes: L('Lowered the outer-loop roll/pitch gains and set the ECO_RTL threshold to 13.45 V.', 'Dış döngü roll/pitch kazançları düşürüldü, ECO_RTL eşiği 13.45V yapıldı.'),
       scenarioId: 'wind_energy_crisis',
       airframeType: 'quadcopter_x',
       verdict: 'WARN',
@@ -357,7 +358,7 @@ function buildInitialSeedEntries(): ArchivedReleaseEntry[] {
       releaseTag: 'v1.5.0-beta',
       gitSha: 'c81d0a4',
       recordedAt: '2026-11-19T14:20:00.000Z',
-      notes: 'Optik akış yedeklemesi (FLOW_TYPE=1) ve GPS kesintisinde EKF kapısı sıkılaştırıldı.',
+      notes: L('Optical-flow fallback (FLOW_TYPE=1) and a tighter EKF gate during GPS outages.', 'Optik akış yedeklemesi (FLOW_TYPE=1) ve GPS kesintisinde EKF kapısı sıkılaştırıldı.'),
       scenarioId: 'gps_denied_urban',
       airframeType: 'quadcopter_x',
       verdict: 'PASS',
@@ -385,7 +386,7 @@ function buildInitialSeedEntries(): ArchivedReleaseEntry[] {
       releaseTag: 'v1.5.1',
       gitSha: 'd92f5b1',
       recordedAt: '2026-11-23T16:05:00.000Z',
-      notes: '400 Hz harmonik çentik filtresi ve D-terimi sönümleme optimizasyonu uygulandı.',
+      notes: L('Applied a 400 Hz harmonic notch filter and D-term damping optimization.', '400 Hz harmonik çentik filtresi ve D-terimi sönümleme optimizasyonu uygulandı.'),
       scenarioId: 'pid_oscillation_step',
       airframeType: 'quadcopter_x',
       verdict: 'PASS',
@@ -413,7 +414,7 @@ function buildInitialSeedEntries(): ArchivedReleaseEntry[] {
       releaseTag: 'v1.6.0-rc1',
       gitSha: 'e34a8c7',
       recordedAt: '2026-11-27T10:30:00.000Z',
-      notes: 'VTOL QuadPlane kanat taşıma geçişi ve çoklu waypoint NFZ kaçınma doğrulandı.',
+      notes: L('Verified the VTOL QuadPlane wing-lift transition and multi-waypoint NFZ avoidance.', 'VTOL QuadPlane kanat taşıma geçişi ve çoklu waypoint NFZ kaçınma doğrulandı.'),
       scenarioId: 'mission_geofence_rtl',
       airframeType: 'vtol_quadplane',
       verdict: 'PASS',
@@ -441,7 +442,7 @@ function buildInitialSeedEntries(): ArchivedReleaseEntry[] {
       releaseTag: 'v1.6.0',
       gitSha: 'f7b29e0',
       recordedAt: '2026-12-01T15:00:00.000Z',
-      notes: 'Tam kapalı döngü sertifikasyonu: 0 ihlal, 100/100 skor, %100 MAVLink v2 CRC.',
+      notes: L('Full closed-loop certification: 0 violations, 100/100 score, 100% MAVLink v2 CRC.', 'Tam kapalı döngü sertifikasyonu: 0 ihlal, 100/100 skor, %100 MAVLink v2 CRC.'),
       scenarioId: 'wind_energy_crisis',
       airframeType: 'quadcopter_x',
       verdict: 'PASS',
@@ -563,7 +564,7 @@ export function evaluateRegressionAlert(orderedEntries: ArchivedReleaseEntry[]):
     return {
       detected: false,
       severity: 'NONE',
-      headline: 'Trend analizi için en az 2 arşivlenmiş sürüm gerekiyor.',
+      headline: L('Trend analysis needs at least 2 archived versions.', 'Trend analizi için en az 2 arşivlenmiş sürüm gerekiyor.'),
       reasons: [],
     };
   }
@@ -575,40 +576,40 @@ export function evaluateRegressionAlert(orderedEntries: ArchivedReleaseEntry[]):
   const scoreDrop = prev.score - latest.score;
   if (scoreDrop >= 10 || (prev.verdict === 'PASS' && latest.verdict === 'FAIL')) {
     severity = 'CRITICAL';
-    reasons.push(`Doğrulama skoru ${prev.score} → ${latest.score} (-${scoreDrop.toFixed(0)} puan) düştü.`);
+    reasons.push(L(`Verification score dropped ${prev.score} → ${latest.score} (-${scoreDrop.toFixed(0)} points).`, `Doğrulama skoru ${prev.score} → ${latest.score} (-${scoreDrop.toFixed(0)} puan) düştü.`));
   } else if (scoreDrop >= 3 || (prev.verdict === 'PASS' && latest.verdict === 'WARN')) {
     severity = 'WARN';
-    reasons.push(`Doğrulama skoru ${prev.score} → ${latest.score} (-${scoreDrop.toFixed(0)} puan) geriledi.`);
+    reasons.push(L(`Verification score regressed ${prev.score} → ${latest.score} (-${scoreDrop.toFixed(0)} points).`, `Doğrulama skoru ${prev.score} → ${latest.score} (-${scoreDrop.toFixed(0)} puan) geriledi.`));
   }
 
   const overshootJump = latest.rollOvershootPct - prev.rollOvershootPct;
   if (overshootJump >= 4) {
     if (severity === 'NONE') severity = 'WARN';
-    reasons.push(`Roll aşımı +%${overshootJump.toFixed(1)} arttı (${prev.rollOvershootPct.toFixed(1)}% → ${latest.rollOvershootPct.toFixed(1)}%).`);
+    reasons.push(L(`Roll overshoot rose by ${overshootJump.toFixed(1)}% (${prev.rollOvershootPct.toFixed(1)}% → ${latest.rollOvershootPct.toFixed(1)}%).`, `Roll aşımı +%${overshootJump.toFixed(1)} arttı (${prev.rollOvershootPct.toFixed(1)}% → ${latest.rollOvershootPct.toFixed(1)}%).`));
   }
 
   const battDrop = prev.minBatteryV - latest.minBatteryV;
   if (battDrop >= 0.35) {
     if (severity === 'NONE') severity = 'WARN';
-    reasons.push(`Min batarya voltajı -${battDrop.toFixed(2)}V düştü (${prev.minBatteryV.toFixed(2)}V → ${latest.minBatteryV.toFixed(2)}V).`);
+    reasons.push(L(`Min battery voltage fell by ${battDrop.toFixed(2)} V (${prev.minBatteryV.toFixed(2)} V → ${latest.minBatteryV.toFixed(2)} V).`, `Min batarya voltajı -${battDrop.toFixed(2)}V düştü (${prev.minBatteryV.toFixed(2)}V → ${latest.minBatteryV.toFixed(2)}V).`));
   }
 
   const ekfJump = latest.maxEkfDriftM - prev.maxEkfDriftM;
   if (ekfJump >= 1.2) {
     if (severity === 'NONE') severity = 'WARN';
-    reasons.push(`EKF sapması +${ekfJump.toFixed(2)}m arttı.`);
+    reasons.push(L(`EKF drift rose by ${ekfJump.toFixed(2)} m.`, `EKF sapması +${ekfJump.toFixed(2)}m arttı.`));
   }
 
   if (latest.nfzBreaches > prev.nfzBreaches || latest.geofenceBreaches > prev.geofenceBreaches) {
     severity = 'CRITICAL';
-    reasons.push(`Hava sahası/NFZ ihlali yeniden ortaya çıktı (${latest.nfzBreaches + latest.geofenceBreaches} ihlal).`);
+    reasons.push(L(`An airspace/NFZ violation reappeared (${latest.nfzBreaches + latest.geofenceBreaches} violations).`, `Hava sahası/NFZ ihlali yeniden ortaya çıktı (${latest.nfzBreaches + latest.geofenceBreaches} ihlal).`));
   }
 
   if (reasons.length === 0) {
     return {
       detected: false,
       severity: 'NONE',
-      headline: `${latest.releaseTag}, bir önceki sürüm (${prev.releaseTag}) ile karşılaştırıldığında stabil veya daha iyi.`,
+      headline: L(`${latest.releaseTag} is stable or better compared with the previous version (${prev.releaseTag}).`, `${latest.releaseTag}, bir önceki sürüm (${prev.releaseTag}) ile karşılaştırıldığında stabil veya daha iyi.`),
       reasons: [],
       comparedFromTag: prev.releaseTag,
       comparedToTag: latest.releaseTag,
@@ -618,7 +619,7 @@ export function evaluateRegressionAlert(orderedEntries: ArchivedReleaseEntry[]):
   return {
     detected: true,
     severity,
-    headline: `Regresyon tespit edildi: ${prev.releaseTag} → ${latest.releaseTag}`,
+    headline: L(`Regression detected: ${prev.releaseTag} → ${latest.releaseTag}`, `Regresyon tespit edildi: ${prev.releaseTag} → ${latest.releaseTag}`),
     reasons,
     comparedFromTag: prev.releaseTag,
     comparedToTag: latest.releaseTag,
@@ -637,7 +638,7 @@ export function recordReleaseSnapshot(
   const nextMinor = existing.length + 1;
   const releaseTag = sanitizeTag(input.releaseTag, `v1.6.${nextMinor}`);
   const gitSha = sanitizeGitSha(input.gitSha);
-  const notes = sanitizeNotes(input.notes) || `${scenarioId} (${getAirframeLabel(airframeType)}) doğrulama kaydı.`;
+  const notes = sanitizeNotes(input.notes) || L(`${scenarioId} (${getAirframeLabel(airframeType)}) verification record.`, `${scenarioId} (${getAirframeLabel(airframeType)}) doğrulama kaydı.`);
 
   let ardupilotParams = sanitizeParamBlob(input.ardupilotParams);
   let px4Params = sanitizeParamBlob(input.px4Params);
@@ -799,10 +800,10 @@ export function diffArchivedReleases(
   const b = entries.find((e) => e.id === entryBId || e.releaseTag === entryBId);
 
   if (!a) {
-    throw new Error(`Arşivde Sürüm A bulunamadı: ${entryAId}`);
+    throw new Error(L(`Version A not found in the archive: ${entryAId}`, `Arşivde Sürüm A bulunamadı: ${entryAId}`));
   }
   if (!b) {
-    throw new Error(`Arşivde Sürüm B bulunamadı: ${entryBId}`);
+    throw new Error(L(`Version B not found in the archive: ${entryBId}`, `Arşivde Sürüm B bulunamadı: ${entryBId}`));
   }
 
   const baseDiff = compareFlightVersionSummaries(toFlightVersionSummary(a), toFlightVersionSummary(b));
@@ -824,12 +825,12 @@ export function deleteArchivedRelease(
 ): { deleted: boolean; deletedId: string; archive: ArchiveQueryResult } {
   const cleanId = String(id ?? '').trim();
   if (!cleanId) {
-    throw new Error('Silinecek sürüm kimliği boş olamaz.');
+    throw new Error(L('The version id to delete cannot be empty.', 'Silinecek sürüm kimliği boş olamaz.'));
   }
   const existing = loadArchiveStore(archivePath);
   const target = existing.find((e) => e.id === cleanId);
   if (target?.source === 'seed') {
-    throw new Error('Referans (seed) sürüm kayıtları silinemez; yalnızca kullanıcı/CI kayıtları silinebilir.');
+    throw new Error(L('Reference (seed) versions cannot be deleted; only user/CI records can.', 'Referans (seed) sürüm kayıtları silinemez; yalnızca kullanıcı/CI kayıtları silinebilir.'));
   }
   const next = existing.filter((e) => e.id !== cleanId);
   if (next.length === existing.length) {

@@ -68,6 +68,7 @@ struct ScenarioConfig {
   std::string scenarioId = "custom";
   std::string name = "Custom SITL Scenario";
   std::string airframeType = "quadcopter_x";
+  std::string lang = "en";      // language of human-readable texts: "en" (default) or "tr"
   double durationS = 24.0;
   double dtS = 0.0025;          // 400 Hz RK4 inner physics loop
   double telemetryHz = 10.0;    // 10 Hz telemetry logging

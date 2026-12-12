@@ -1,5 +1,27 @@
 # Değişiklik Günlüğü
 
+## 1.16.0: Sunucu, çekirdek ve ajan da iki dilli
+
+Artık yalnızca arayüz değil, sunucunun ürettiği her metin de İngilizce (varsayılan) ve Türkçe.
+
+### Nasıl çalışıyor
+- Arayüz her istekte dilini gönderiyor (`X-AeroVerify-Lang`). Kararlar, hata nedenleri, ajan teşhisleri, raporlar ve MCP araç açıklamaları o dilde dönüyor.
+- Dil değiştirildiğinde senaryo listesi yenileniyor ve son doğrulama yeni dilde tekrar çalışıyor.
+- **C++ çekirdeği:** JSON girdisinde `"lang": "tr"` (komut satırında `--lang tr`). Senaryo ve gövde adları ile hata nedenleri iki dilde. Türkçe çıktı önceki sürümle bayt bayt aynı (40 girdilik altın çıktı karşılaştırması); fizik değişmedi.
+- **Python ajanı:** hipotezler ve planlar iki dilde (`--lang tr`). Ayar kararları dile bağlı değil (testle doğrulandı).
+- **MCP (stdio) ve CI komut satırı:** varsayılan İngilizce; `AEROVERIFY_LANG=tr` ile Türkçe.
+- **Başlatıcı:** mesajlar sistem diline göre; `AEROVERIFY_LANG` ile seçilebiliyor. `AeroVerify.cmd` iki dilde yazıyor.
+- Altyapı: `mcp/i18n.ts` (istek başına dil, `L('English', 'Türkçe')`), `mcp/locales_tr.ts` (sabit metinlerin Türkçesi).
+
+### API değişiklikleri
+- Senaryo zorluk değerleri İngilizce: `low` / `medium` / `critical`.
+- Sadakat kıyaslaması sonucu: `HIGH` / `MEDIUM` / `LOW` / `NOT_RUN`.
+- Kopan köprü bağlantısının uçuş modu: `LINK_LOST`.
+
+### Belgeler ve testler (149 → 151)
+- **`INSTALL.md`**: kurulum rehberinin İngilizcesi. README ve KURULUM.md birbirine bağlantı veriyor.
+- 2 yeni test: çekirdek, ajan, senaryo kataloğu ve araç açıklamalarının iki dilde doğru döndüğünü, fiziğin dile göre değişmediğini denetliyor.
+
 ## 1.15.0: Yeni tasarım ve İngilizce/Türkçe arayüz
 
 ### Arayüz iki dilli

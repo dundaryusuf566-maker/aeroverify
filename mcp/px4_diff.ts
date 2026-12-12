@@ -3,6 +3,7 @@ import {
   normalizeAirframeType,
   type AirframeType,
 } from './ci_gate.ts';
+import { L } from './i18n.ts';
 
 export type ParamFormatKind = 'ardupilot' | 'px4';
 
@@ -318,15 +319,15 @@ export function compareFlightVersionSummaries(
     lowerIsBetter: boolean;
     epsilon: number;
   }> = [
-    { key: 'score', label: 'Doğrulama Skoru', unit: '/100', lowerIsBetter: false, epsilon: 0.5 },
-    { key: 'minBatteryV', label: 'Min Batarya Voltajı', unit: 'V', lowerIsBetter: false, epsilon: 0.05 },
-    { key: 'endSocPct', label: 'Kalan Batarya (SoC)', unit: '%', lowerIsBetter: false, epsilon: 0.5 },
-    { key: 'maxMotorSaturationPct', label: 'Maks Motor Doyumu', unit: '%', lowerIsBetter: true, epsilon: 0.5 },
-    { key: 'rollOvershootPct', label: 'Roll Aşımı (Overshoot)', unit: '%', lowerIsBetter: true, epsilon: 0.5 },
-    { key: 'maxEkfDriftM', label: 'Maks EKF Sapması', unit: 'm', lowerIsBetter: true, epsilon: 0.05 },
-    { key: 'maxAltitudeErrorM', label: 'Maks İrtifa Hatası', unit: 'm', lowerIsBetter: true, epsilon: 0.05 },
-    { key: 'nfzBreaches', label: 'NFZ İhlali', unit: '', lowerIsBetter: true, epsilon: 0.1 },
-    { key: 'crcIntegrityPct', label: 'MAVLink CRC Bütünlüğü', unit: '%', lowerIsBetter: false, epsilon: 0.1 },
+    { key: 'score', label: L('Verification score', 'Doğrulama Skoru'), unit: '/100', lowerIsBetter: false, epsilon: 0.5 },
+    { key: 'minBatteryV', label: L('Min battery voltage', 'Min Batarya Voltajı'), unit: 'V', lowerIsBetter: false, epsilon: 0.05 },
+    { key: 'endSocPct', label: L('Remaining battery (SoC)', 'Kalan Batarya (SoC)'), unit: '%', lowerIsBetter: false, epsilon: 0.5 },
+    { key: 'maxMotorSaturationPct', label: L('Max motor saturation', 'Maks Motor Doyumu'), unit: '%', lowerIsBetter: true, epsilon: 0.5 },
+    { key: 'rollOvershootPct', label: L('Roll overshoot', 'Roll Aşımı (Overshoot)'), unit: '%', lowerIsBetter: true, epsilon: 0.5 },
+    { key: 'maxEkfDriftM', label: L('Max EKF drift', 'Maks EKF Sapması'), unit: 'm', lowerIsBetter: true, epsilon: 0.05 },
+    { key: 'maxAltitudeErrorM', label: L('Max altitude error', 'Maks İrtifa Hatası'), unit: 'm', lowerIsBetter: true, epsilon: 0.05 },
+    { key: 'nfzBreaches', label: L('NFZ violations', 'NFZ İhlali'), unit: '', lowerIsBetter: true, epsilon: 0.1 },
+    { key: 'crcIntegrityPct', label: L('MAVLink CRC integrity', 'MAVLink CRC Bütünlüğü'), unit: '%', lowerIsBetter: false, epsilon: 0.1 },
   ];
 
   const metricDeltas: MetricDeltaRow[] = metricDefs.map((def) => {
@@ -368,33 +369,33 @@ export function compareFlightVersionSummaries(
 
   const summary =
     `${versionA.label} (${versionA.verdict} ${versionA.score}/100) vs ${versionB.label} (${versionB.verdict} ${versionB.score}/100): ` +
-    `${improvedCount} metrik iyileşti, ${regressedCount} metrik geriledi; ArduPilot'ta ${changedArdupilotCount}, PX4'te ${changedPx4Count} parametre farkı saptandı.`;
+    L(`${improvedCount} metrics improved, ${regressedCount} regressed; ${changedArdupilotCount} ArduPilot and ${changedPx4Count} PX4 parameter differences found.`, `${improvedCount} metrik iyileşti, ${regressedCount} metrik geriledi; ArduPilot'ta ${changedArdupilotCount}, PX4'te ${changedPx4Count} parametre farkı saptandı.`);
 
   const mdLines = [
-    `# AeroVerify Sürüm / Uçuş Fark (Diff) Raporu`,
+    L('# AeroVerify version / flight diff report', '# AeroVerify Sürüm / Uçuş Fark (Diff) Raporu'),
     ``,
-    `- **Tarih:** ${new Date().toISOString()}`,
-    `- **Baz (Sürüm A):** ${versionA.label} — ${versionA.airframeLabel} · ${versionA.scenarioId} (${versionA.verdict} ${versionA.score}/100)`,
-    `- **Aday (Sürüm B):** ${versionB.label} — ${versionB.airframeLabel} · ${versionB.scenarioId} (${versionB.verdict} ${versionB.score}/100)`,
-    `- **Genel Karar:** **${overallStatus}**`,
+    L(`- **Date:** ${new Date().toISOString()}`, `- **Tarih:** ${new Date().toISOString()}`),
+    L(`- **Base (version A):** ${versionA.label}, ${versionA.airframeLabel} · ${versionA.scenarioId} (${versionA.verdict} ${versionA.score}/100)`, `- **Baz (Sürüm A):** ${versionA.label} — ${versionA.airframeLabel} · ${versionA.scenarioId} (${versionA.verdict} ${versionA.score}/100)`),
+    L(`- **Candidate (version B):** ${versionB.label}, ${versionB.airframeLabel} · ${versionB.scenarioId} (${versionB.verdict} ${versionB.score}/100)`, `- **Aday (Sürüm B):** ${versionB.label} — ${versionB.airframeLabel} · ${versionB.scenarioId} (${versionB.verdict} ${versionB.score}/100)`),
+    L(`- **Overall verdict:** **${overallStatus}**`, `- **Genel Karar:** **${overallStatus}**`),
     ``,
-    `## Fiziksel KPI Farkları`,
-    `| Metrik | Sürüm A | Sürüm B | Fark (Δ) | Durum |`,
+    L('## Physical KPI differences', '## Fiziksel KPI Farkları'),
+    L('| Metric | Version A | Version B | Diff (Δ) | Status |', '| Metrik | Sürüm A | Sürüm B | Fark (Δ) | Durum |'),
     `| :--- | :---: | :---: | :---: | :---: |`,
     ...metricDeltas.map(
       (m) =>
         `| ${m.label} | ${m.before}${m.unit} | ${m.after}${m.unit} | ${m.delta > 0 ? '+' : ''}${m.delta}${m.unit} | ${m.status} |`
     ),
     ``,
-    `## Değişen PX4 Parametreleri (${changedPx4Count})`,
-    `| Parametre | Sürüm A | Sürüm B | Durum |`,
+    L(`## Changed PX4 parameters (${changedPx4Count})`, `## Değişen PX4 Parametreleri (${changedPx4Count})`),
+    L('| Parameter | Version A | Version B | Status |', '| Parametre | Sürüm A | Sürüm B | Durum |'),
     `| :--- | :---: | :---: | :---: |`,
     ...px4ParamDiffs
       .filter((p) => p.status !== 'UNCHANGED')
       .map((p) => `| \`${p.name}\` | ${p.before ?? '—'} | ${p.after ?? '—'} | ${p.status} |`),
     ``,
-    `## Değişen ArduPilot Parametreleri (${changedArdupilotCount})`,
-    `| Parametre | Sürüm A | Sürüm B | Durum |`,
+    L(`## Changed ArduPilot parameters (${changedArdupilotCount})`, `## Değişen ArduPilot Parametreleri (${changedArdupilotCount})`),
+    L('| Parameter | Version A | Version B | Status |', '| Parametre | Sürüm A | Sürüm B | Durum |'),
     `| :--- | :---: | :---: | :---: |`,
     ...ardupilotParamDiffs
       .filter((p) => p.status !== 'UNCHANGED')
@@ -532,11 +533,11 @@ export async function runCompareFlightVersions(
   const labelA =
     typeof rawInput.labelA === 'string' && rawInput.labelA.trim()
       ? rawInput.labelA.trim().slice(0, 60)
-      : `${getAirframeLabel(airframeA)} (${modeA === 'baseline' ? 'Taban' : 'Doğrulanmış'})`;
+      : `${getAirframeLabel(airframeA)} (${modeA === 'baseline' ? L('Baseline', 'Taban') : L('Verified', 'Doğrulanmış')})`;
   const labelB =
     typeof rawInput.labelB === 'string' && rawInput.labelB.trim()
       ? rawInput.labelB.trim().slice(0, 60)
-      : `${getAirframeLabel(airframeB)} (${modeB === 'baseline' ? 'Taban' : 'Doğrulanmış'})`;
+      : `${getAirframeLabel(airframeB)} (${modeB === 'baseline' ? L('Baseline', 'Taban') : L('Verified', 'Doğrulanmış')})`;
 
   const sameRun = airframeA === airframeB && scenarioA === scenarioB;
   const repA = await deps.runClosedLoopVerify({

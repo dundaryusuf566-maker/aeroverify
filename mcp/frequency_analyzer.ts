@@ -1,4 +1,5 @@
 import { AIRFRAME_PROFILES, normalizeAirframeType, type AirframeType } from './ci_gate.ts';
+import { L } from './i18n.ts';
 
 export type NotchMode = 'auto_harmonic' | 'manual' | 'disabled';
 
@@ -217,7 +218,7 @@ export function computeRealFftSpectrumDb(
 ): Array<{ freqHz: number; magDb: number; linearMag: number }> {
   const n = samples.length;
   if (n < 16 || (n & (n - 1)) !== 0) {
-    throw new Error(`FFT boyutu 2'nin kuvveti olmalıdır (alınan: ${n}).`);
+    throw new Error(L(`The FFT size must be a power of 2 (got ${n}).`, `FFT boyutu 2'nin kuvveti olmalıdır (alınan: ${n}).`));
   }
 
   const re = new Float64Array(n);
@@ -823,12 +824,12 @@ export function runFrequencyAndNotchAnalysis(
     const filtDb = filteredFft[cand.idx]?.magDb ?? cand.magDb;
     const label =
       Math.abs(cand.freqHz - trueMotorHz) < 9
-        ? '1× Motor Harmoniği (f₁)'
+        ? L('1× motor harmonic (f₁)', '1× Motor Harmoniği (f₁)')
         : Math.abs(cand.freqHz - trueHarmonic2Hz) < 12
-          ? '2× Pervane Harmoniği (2f₁)'
+          ? L('2× propeller harmonic (2f₁)', '2× Pervane Harmoniği (2f₁)')
           : Math.abs(cand.freqHz - frameResHz) < 9
-            ? 'Gövde Rezonansı'
-            : `Tepe #${peaks.length + 1}`;
+            ? L('Frame resonance', 'Gövde Rezonansı')
+            : L(`Peak #${peaks.length + 1}`, `Tepe #${peaks.length + 1}`);
     peaks.push({
       rank: peaks.length + 1,
       label,
@@ -908,49 +909,49 @@ export function runFrequencyAndNotchAnalysis(
   if (filteredMargins.phaseMarginDeg < 30) {
     score -= 42;
     recommendations.push(
-      `Faz marjı kritik düzeyde düşük (${filteredMargins.phaseMarginDeg}° < 30°): rateP/rateI kazancını azaltın veya çentik bant genişliğini daraltın.`
+      L(`Phase margin is critically low (${filteredMargins.phaseMarginDeg}° < 30°): lower rateP/rateI or narrow the notch bandwidth.`, `Faz marjı kritik düzeyde düşük (${filteredMargins.phaseMarginDeg}° < 30°): rateP/rateI kazancını azaltın veya çentik bant genişliğini daraltın.`)
     );
   } else if (filteredMargins.phaseMarginDeg < 45) {
     score -= 16;
     recommendations.push(
-      `Faz marjı sınırda (${filteredMargins.phaseMarginDeg}°; hedef ≥ 45°): D-terimi sönümlemesini artırın veya INS_GYRO_FILTER kesimini yükseltin.`
+      L(`Phase margin is marginal (${filteredMargins.phaseMarginDeg}°; target ≥ 45°): add D-term damping or raise the INS_GYRO_FILTER cutoff.`, `Faz marjı sınırda (${filteredMargins.phaseMarginDeg}°; hedef ≥ 45°): D-terimi sönümlemesini artırın veya INS_GYRO_FILTER kesimini yükseltin.`)
     );
   }
 
   if (filteredMargins.gainMarginDb < 3) {
     score -= 35;
     recommendations.push(
-      `Kazanç marjı yetersiz (${filteredMargins.gainMarginDb} dB < 3 dB): yüksek frekanslı salınım riski var, rateP kazancını %20 düşürün.`
+      L(`Gain margin is too small (${filteredMargins.gainMarginDb} dB < 3 dB): risk of high-frequency oscillation, lower rateP by 20%.`, `Kazanç marjı yetersiz (${filteredMargins.gainMarginDb} dB < 3 dB): yüksek frekanslı salınım riski var, rateP kazancını %20 düşürün.`)
     );
   } else if (filteredMargins.gainMarginDb < 6) {
     score -= 12;
     recommendations.push(
-      `Kazanç marjı orta (${filteredMargins.gainMarginDb} dB; hedef ≥ 6 dB): daha güvenli kararlılık için rateP azaltılabilir.`
+      L(`Gain margin is moderate (${filteredMargins.gainMarginDb} dB; target ≥ 6 dB): lowering rateP would add stability margin.`, `Kazanç marjı orta (${filteredMargins.gainMarginDb} dB; hedef ≥ 6 dB): daha güvenli kararlılık için rateP azaltılabilir.`)
     );
   }
 
   if (!enabled) {
     score -= 22;
     recommendations.push(
-      `Çentik filtre kapalı: ${peaks[0]?.freqHz ?? centerHz} Hz motor harmoniğinde ${rawGyroRmsDegS}°/s ham titreşim mevcut. Otomatik Harmonik Çentik modunu açın.`
+      L(`Notch filter is off: ${rawGyroRmsDegS}°/s raw vibration at the ${peaks[0]?.freqHz ?? centerHz} Hz motor harmonic. Turn on automatic harmonic notch mode.`, `Çentik filtre kapalı: ${peaks[0]?.freqHz ?? centerHz} Hz motor harmoniğinde ${rawGyroRmsDegS}°/s ham titreşim mevcut. Otomatik Harmonik Çentik modunu açın.`)
     );
   } else if (primaryPeakAttenuationDb < 14) {
     score -= 18;
     recommendations.push(
-      `Birincil motor tepe bastırması zayıf (${primaryPeakAttenuationDb} dB): merkez frekansı ${peaks[0]?.freqHz ?? centerHz} Hz değerine hizalayın.`
+      L(`Weak suppression of the primary motor peak (${primaryPeakAttenuationDb} dB): align the center frequency to ${peaks[0]?.freqHz ?? centerHz} Hz.`, `Birincil motor tepe bastırması zayıf (${primaryPeakAttenuationDb} dB): merkez frekansı ${peaks[0]?.freqHz ?? centerHz} Hz değerine hizalayın.`)
     );
   }
 
   if (notchPhaseCostDeg > 10) {
     score -= 10;
     recommendations.push(
-      `Çentik filtresi kesim frekansında ${notchPhaseCostDeg}° faz gecikmesi ekliyor: bant genişliğini (${bandwidthHz} Hz) daraltarak faz maliyetini düşürün.`
+      L(`The notch filter adds ${notchPhaseCostDeg}° of phase lag at crossover: narrow the bandwidth (${bandwidthHz} Hz) to cut the phase cost.`, `Çentik filtresi kesim frekansında ${notchPhaseCostDeg}° faz gecikmesi ekliyor: bant genişliğini (${bandwidthHz} Hz) daraltarak faz maliyetini düşürün.`)
     );
   }
 
   if (recommendations.length === 0) {
     recommendations.push(
-      `Bode kararlılık zarfı ve harmonik çentik bastırması uçuşa uygun (PM ${filteredMargins.phaseMarginDeg}°, GM ${filteredMargins.gainMarginDb} dB, ${primaryPeakAttenuationDb} dB tepe bastırma).`
+      L(`The Bode stability envelope and harmonic notch suppression are fit to fly (PM ${filteredMargins.phaseMarginDeg}°, GM ${filteredMargins.gainMarginDb} dB, ${primaryPeakAttenuationDb} dB peak suppression).`, `Bode kararlılık zarfı ve harmonik çentik bastırması uçuşa uygun (PM ${filteredMargins.phaseMarginDeg}°, GM ${filteredMargins.gainMarginDb} dB, ${primaryPeakAttenuationDb} dB tepe bastırma).`)
     );
   }
 
@@ -979,8 +980,8 @@ export function runFrequencyAndNotchAnalysis(
   const px4NotchParams = buildPx4NotchParams(notchConfig, airframeType, dyn.sysAutostart);
 
   const summary = enabled
-    ? `${airframeLabel} (${axis.toUpperCase()}): PM ${filteredMargins.phaseMarginDeg}° · GM ${filteredMargins.gainMarginDb} dB · ${centerHz} Hz (${harmonics}× harmonik) çentik filtresi tepe titreşimi ${primaryPeakAttenuationDb} dB bastırdı (Gyro RMS -%${rmsReductionPct}, faz maliyeti ${notchPhaseCostDeg}°).`
-    : `${airframeLabel} (${axis.toUpperCase()}): Çentik filtre devre dışı — PM ${filteredMargins.phaseMarginDeg}° · GM ${filteredMargins.gainMarginDb} dB · Ham Gyro RMS ${rawGyroRmsDegS}°/s (${peaks[0]?.freqHz ?? centerHz} Hz tepe).`;
+    ? L(`${airframeLabel} (${axis.toUpperCase()}): PM ${filteredMargins.phaseMarginDeg}° · GM ${filteredMargins.gainMarginDb} dB · the ${centerHz} Hz (${harmonics}× harmonic) notch filter cut peak vibration by ${primaryPeakAttenuationDb} dB (gyro RMS -${rmsReductionPct}%, phase cost ${notchPhaseCostDeg}°).`, `${airframeLabel} (${axis.toUpperCase()}): PM ${filteredMargins.phaseMarginDeg}° · GM ${filteredMargins.gainMarginDb} dB · ${centerHz} Hz (${harmonics}× harmonik) çentik filtresi tepe titreşimi ${primaryPeakAttenuationDb} dB bastırdı (Gyro RMS -%${rmsReductionPct}, faz maliyeti ${notchPhaseCostDeg}°).`)
+    : L(`${airframeLabel} (${axis.toUpperCase()}): notch filter disabled · PM ${filteredMargins.phaseMarginDeg}° · GM ${filteredMargins.gainMarginDb} dB · raw gyro RMS ${rawGyroRmsDegS}°/s (${peaks[0]?.freqHz ?? centerHz} Hz peak).`, `${airframeLabel} (${axis.toUpperCase()}): Çentik filtre devre dışı — PM ${filteredMargins.phaseMarginDeg}° · GM ${filteredMargins.gainMarginDb} dB · Ham Gyro RMS ${rawGyroRmsDegS}°/s (${peaks[0]?.freqHz ?? centerHz} Hz tepe).`);
 
   return {
     engine: 'AeroVerify Bode + 400Hz Radix-2 FFT Notch Analyzer',

@@ -699,7 +699,7 @@ test('MCP run_autonomous_pipeline executes 5-step log-to-release chain with stru
   assert.equal(pipe.artifacts.hasMonteCarlo, true);
   assert.equal(pipe.artifacts.hasCiGate, true);
   assert.ok(pipe.artifacts.ardupilotParams.includes('Q_ENABLE,1'));
-  assert.ok(pipe.artifacts.certificateMarkdown.includes('AeroVerify Otonom Çok Adımlı Doğrulama Sertifikası'));
+  assert.ok(pipe.artifacts.certificateMarkdown.includes('AeroVerify autonomous multi-step verification certificate'));
   assert.ok((pipe.artifacts.junitXml ?? '').includes('<testsuites'));
   assert.equal(pipe.overallStatus, 'PASS');
   assert.equal(pipe.releaseSignoff, 'RELEASE_READY');
@@ -828,7 +828,7 @@ test('MCP export_px4_params emits QGC 5-column TSV and compare_flight_versions c
   assert.ok(diff.changedArdupilotCount >= 3);
   assert.ok(diff.changedPx4Count >= 4);
   assert.equal(diff.metricDeltas.length, 9);
-  assert.ok(diff.markdownReport.includes('AeroVerify Sürüm / Uçuş Fark (Diff) Raporu'));
+  assert.ok(diff.markdownReport.includes('AeroVerify version / flight diff report'));
 });
 
 test('MCP analyze_frequency_and_notch computes Bode stability margins, 400 Hz FFT, and INS_HNTCH / IMU_GYRO_NF params', async () => {
@@ -1057,4 +1057,33 @@ test('CI gate workflow generator honours a sanitized projectDir (repo-root and s
   assert.ok(rootYaml.includes('cache-dependency-path: package-lock.json'));
   assert.ok(rootYaml.includes('--monte-carlo 8'));
   assert.ok(!rootYaml.includes('\t'), 'YAML must not contain tabs');
+});
+
+test('language: English by default, Turkish on request (kernel, agent, catalog and tool descriptions)', async () => {
+  const { withLang } = await import('./i18n.ts');
+  const call = (name: string, args: Record<string, unknown>) =>
+    handleMcpJsonRpc({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } });
+
+  const en = (await call('run_sitl_mission', { scenarioId: 'wind_energy_crisis' })) as any;
+  const enSummary = en.result.structuredContent.summary;
+  assert.match(enSummary.failureReasons.join(' '), /Battery voltage fell below the safe floor/);
+  assert.equal(en.result.structuredContent.scenarioName, 'Strong Headwind & Battery Voltage Sag');
+
+  const tr = (await withLang('tr', () => call('run_sitl_mission', { scenarioId: 'wind_energy_crisis' }))) as any;
+  assert.match(tr.result.structuredContent.summary.failureReasons.join(' '), /Batarya voltajı güvenli tabanın/);
+  assert.equal(tr.result.structuredContent.scenarioName, 'Şiddetli Karşı Rüzgar & Batarya Voltaj Düşümü');
+  // Same physics in both languages
+  assert.deepEqual(tr.result.structuredContent.metrics.minBatteryV, en.result.structuredContent.metrics.minBatteryV);
+
+  const agentTr = (await withLang('tr', () =>
+    call('run_closed_loop_verify', { scenario: { scenarioId: 'wind_energy_crisis' }, maxIterations: 2 }),
+  )) as any;
+  assert.match(String(agentTr.result.structuredContent.iterations[0].hypothesis), /Karşı rüzgar altında/);
+
+  const listEn = (await handleMcpJsonRpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' })) as any;
+  const listTr = (await withLang('tr', () => handleMcpJsonRpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' }))) as any;
+  const descEn = listEn.result.tools.find((t: any) => t.name === 'list_scenarios').description;
+  const descTr = listTr.result.tools.find((t: any) => t.name === 'list_scenarios').description;
+  assert.match(descEn, /^Lists the available/);
+  assert.match(descTr, /listeler\.$/);
 });

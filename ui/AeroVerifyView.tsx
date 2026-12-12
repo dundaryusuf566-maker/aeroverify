@@ -567,12 +567,12 @@ const SCENARIO_TEXT_EN: Record<string, { title: string; summary: string }> = {
 };
 
 const FALLBACK_SCENARIOS: AeroScenarioDescriptor[] = [
-  { id: 'wind_energy_crisis', name: 'Strong headwind & battery voltage sag', category: 'WIND_ENERGY', difficulty: 'Kritik', summary: '', faultSummary: '', passCriteria: [] },
-  { id: 'pid_oscillation_step', name: 'Aggressive PID oscillation & step response', category: 'PID', difficulty: 'Kritik', summary: '', faultSummary: '', passCriteria: [] },
-  { id: 'gps_denied_urban', name: 'GPS loss in an urban canyon', category: 'GPS_EKF', difficulty: 'Kritik', summary: '', faultSummary: '', passCriteria: [] },
-  { id: 'actuator_sensor_fault', name: 'Weak motor, barometer drift & compass interference', category: 'ACTUATOR_SENSOR', difficulty: 'Kritik', summary: '', faultSummary: '', passCriteria: [] },
-  { id: 'mission_geofence_rtl', name: 'Waypoint mission, geofence & no-fly zone', category: 'MISSION_GEOFENCE', difficulty: 'Kritik', summary: '', faultSummary: '', passCriteria: [] },
-  { id: 'nominal_hover', name: 'Nominal flight (reference)', category: 'NOMINAL', difficulty: 'Düşük', summary: '', faultSummary: '', passCriteria: [] },
+  { id: 'wind_energy_crisis', name: 'Strong headwind & battery voltage sag', category: 'WIND_ENERGY', difficulty: 'critical', summary: '', faultSummary: '', passCriteria: [] },
+  { id: 'pid_oscillation_step', name: 'Aggressive PID oscillation & step response', category: 'PID', difficulty: 'critical', summary: '', faultSummary: '', passCriteria: [] },
+  { id: 'gps_denied_urban', name: 'GPS loss in an urban canyon', category: 'GPS_EKF', difficulty: 'critical', summary: '', faultSummary: '', passCriteria: [] },
+  { id: 'actuator_sensor_fault', name: 'Weak motor, barometer drift & compass interference', category: 'ACTUATOR_SENSOR', difficulty: 'critical', summary: '', faultSummary: '', passCriteria: [] },
+  { id: 'mission_geofence_rtl', name: 'Waypoint mission, geofence & no-fly zone', category: 'MISSION_GEOFENCE', difficulty: 'critical', summary: '', faultSummary: '', passCriteria: [] },
+  { id: 'nominal_hover', name: 'Nominal flight (reference)', category: 'NOMINAL', difficulty: 'low', summary: '', faultSummary: '', passCriteria: [] },
 ];
 
 const TAB_GROUPS: ReadonlyArray<{
@@ -1108,6 +1108,22 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
       active = false;
     };
   }, [apiBase, runClosedLoop]);
+
+  // Texts made by the server (scenario summaries, diagnoses, verdict reasons) follow the console language:
+  // after a language switch reload the scenario list and redo the last verification in the new language.
+  const langRef = useRef(lang);
+  useEffect(() => {
+    if (langRef.current === lang) return;
+    langRef.current = lang;
+    void fetch(`${apiBase}/api/aeroverify/scenarios`)
+      .then((r) => (r.ok ? (r.json() as Promise<{ scenarios?: AeroScenarioDescriptor[] }>) : null))
+      .then((d) => {
+        if (d && Array.isArray(d.scenarios)) setScenarios(d.scenarios);
+      })
+      .catch(() => undefined);
+    if (report && !running) void runClosedLoop(selectedScenarioId, overrides);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang]);
 
   const telemetry = report?.bestRun.telemetry ?? [];
   const baselineTelemetry = report?.baselineTelemetry ?? [];
