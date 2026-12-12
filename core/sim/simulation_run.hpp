@@ -156,7 +156,9 @@ inline Simulation::Simulation(const ScenarioConfig& config)
     mass = fwp.massKg + cfg.payloadMassKg;
     const double firstN = cfg.waypoints.empty() ? cfg.targetNorthM : cfg.waypoints.front().northM;
     const double firstE = cfg.waypoints.empty() ? cfg.targetEastM : cfg.waypoints.front().eastM;
-    fws.heading = std::atan2(firstE - cfg.startEastM, firstN - cfg.startNorthM);
+    if (cfg.fixedWingCruiseMps > 0.0) fwp.cruiseAirspeed = cfg.fixedWingCruiseMps;
+    fws.heading = cfg.startHeadingDeg > -999.0 ? cfg.startHeadingDeg * kDegToRad
+                                                : std::atan2(firstE - cfg.startEastM, firstN - cfg.startNorthM);
     fws.airspeed = fwp.cruiseAirspeed;
     fws.throttle = clampVal(fwLevelThrottle(fwp, fws.airspeed, 0.0), 0.0, 1.0);
     fws.hDemand = cfg.startAltM;

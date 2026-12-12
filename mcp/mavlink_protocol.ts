@@ -288,6 +288,15 @@ export function decodeMavlinkV2Buffer(buf: Buffer): DecodedMavlinkFrame {
     // SERVO_OUTPUT_RAW (servo1..8 PWM in µs)
     const p = readPaddedPayload(payload, 21);
     decodedFields.servoPwm = Array.from({ length: 8 }, (_, i) => p.readUInt16LE(4 + i * 2));
+  } else if (msgid === 62) {
+    // NAV_CONTROLLER_OUTPUT: what the navigation controller asks the attitude controller for
+    const p = readPaddedPayload(payload, 26);
+    decodedFields.navRollDeg = Number(p.readFloatLE(0).toFixed(2));
+    decodedFields.navPitchDeg = Number(p.readFloatLE(4).toFixed(2));
+    decodedFields.altErrorM = Number(p.readFloatLE(8).toFixed(2));
+    decodedFields.airspeedErrorMps = Number(p.readFloatLE(12).toFixed(2));
+    decodedFields.xtrackErrorM = Number(p.readFloatLE(16).toFixed(2));
+    decodedFields.wpDistM = p.readUInt16LE(24);
   } else if (msgid === 74) {
     // VFR_HUD
     const p = readPaddedPayload(payload, 20);

@@ -112,6 +112,7 @@ test(
     assert.equal(s.ok, true, s.error);
     assert.ok((s.agreementPct ?? -1) >= 0);
     assert.ok(s.traces.real.length > 20 && s.traces.internal.length > 20);
-    assert.equal(s.real?.maxTiltDeg !== undefined && s.real.maxTiltDeg <= FIDELITY_SCENARIOS.nominal_hover.maxTiltDeg + 2, true, 'ArduCopter respects the lean limit');
+    const realTilt = s.real && 'maxTiltDeg' in s.real ? s.real.maxTiltDeg : undefined;
+    assert.equal(realTilt !== undefined && realTilt <= FIDELITY_SCENARIOS.nominal_hover.maxTiltDeg + 2, true, 'ArduCopter respects the lean limit');
   }
 );

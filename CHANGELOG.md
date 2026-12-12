@@ -1,5 +1,64 @@
 # Değişiklik Günlüğü
 
+## 1.18.0: Uçak için gerçek otopilot zinciri tamamlandı
+
+Sabit kanat için akış artık drondaki gibi baştan sona kapalı: simülasyon → ajanın ayarı → gerçek ArduPlane'de uçuş → model ile gerçeğin karşılaştırılması.
+
+### Gerçek ArduPlane uçuş testi (`mcp/plane_flight_test.ts`)
+- Araç tipi HEARTBEAT'ten otomatik algılanıyor: ArduCopter'da eski hover testi, ArduPlane'de yeni uçak testi çalışıyor.
+- Uçak testi: TAKEOFF moduyla kalkış (uçak zaten daire çiziyorsa onunla devam) → bekleme dairesi → irtifa basamağı → 500 m yeniden konumlanma → RTL. Uçak havada duramadığı için sonunda evin üstünde daire çizer halde bırakılıyor.
+- 10 kontrol:
+  - bekleme yarıçapı (AeroVerify tahminine göre)
+  - irtifa RMS hatası
+  - seyir hızını tutma
+  - stall payı
+  - kararlı yatış takibi (gerçek ile istenen yatış farkı, NAV_CONTROLLER_OUTPUT; yalnızca istenen yatış 2 s sabitken)
+  - yatış basamağı / ters dönüş süresi
+  - yatış sınırı
+  - irtifa basamağına ulaşma ve aşım
+  - güvenli dönüş (RTL)
+- Gerçek ArduPlane SITL'de AeroVerify ayarlarıyla da fabrika ayarlarıyla da **PASS, 100/100**:
+  - yarıçap 95,7 m (tahmin 96,2)
+  - irtifa RMS 0,20 m
+  - kararlı yatış takibi 0,36° (fabrika ayarlarıyla 0,41°)
+  - ters dönüş 0,9 s
+  - en düşük hava hızı 18,6 m/s
+- Yatış takibi ilk sürümde tek bir RMS değeriydi. Dönüş yönü değişirken istenen yatış bir anda 84° sıçradığı için sonuç düz uçuşun süresine göre 3,9° ile 10,5° arasında oynuyordu. Kontrol bu yüzden kararlı takip ve ters dönüş süresi olarak ikiye ayrıldı.
+
+### Ayar yükleme (`mcp/plane_gains.ts`)
+- Ajanın uçak için bulduğu ayardan yalnızca modelin gerçekten doğruladığı iki etki taşınıyor:
+  - yatış tepki hızı → `RLL2SRV_TCONST`
+  - sönümleme → `RLL_RATE_P`
+- Değerler mutlak değil, bağlı firmware'in kendi değerine oran olarak uygulanıyor. İlk denemede gerçek uçaklar için belgelenen 0,4–1,0 sınırı SITL'in 0,25 değerini ters yöne, 0,4'e itti; güvenlik sınırları bu yüzden genişletildi (0,1–2,0). ArduPlane SITL'in uçak modeli gerçek uçaklardan farklı değerler kullanıyor (`RLL2SRV_TCONST` 0,25, `RLL_RATE_P` 0,3); oran bu farkı koruyor.
+- Test bitince parametreler havada geri yükleniyor.
+- Uçak için dışa aktarılan `.param` artık ArduPlane'e özgü: drona ait ATC_/PSC_/WPNAV_/MOT_ satırları yok. Pil arızasında iniş yerine RTL var.
+
+### Uçak sadakat kıyaslaması (`mcp/plane_fidelity.ts`)
+- Dört senaryo, hem AeroVerify modelinde hem gerçek ArduPlane'de aynı hız, irtifa ve rüzgarla uçuruluyor:
+  - durgun havada bekleme dairesi
+  - 8 m/s batı rüzgarında bekleme dairesi
+  - 60 m tırmanma
+  - doğrulama: 18 m/s, 6 m/s güney rüzgarı (kalibrasyonda kullanılmadı)
+- Karşılaştırılan metrikler: yarıçap, yatış, yer hızı, gaz, irtifa saçılımı, tırmanma hızı ve süresi.
+- SITL gösterge hava hızı uçurur. Model aynı gerçek hava hızını uçsun diye, uçağın deniz seviyesine göre irtifasından ISA yoğunluğuyla dönüşüm yapılıyor.
+- Ortalamalar yalnızca tam turlar üzerinden alınıyor. Rüzgarda uçak yavaş tarafta daha uzun kaldığı için yarım tur sonucu kaydırıyordu.
+- Gerçek ArduPlane SITL'de sonuç: **%100 (HIGH)**, 31/31 metrik tolerans içinde. Kalibrasyonda kullanılmayan doğrulama senaryosu da %100 (yarıçap 93,0 / 93,5 m, yatış 24,2° / 23,9°, gaz %30,3 / %30,4).
+- Düzeltme: sunucu, çekirdeğe giden girdiden yeni `fixedWingCruiseMps` ve `startHeadingDeg` alanlarını siliyordu. İlk denemede model bu yüzden hep 22 m/s uçtu ve uyum %78'de kaldı.
+
+### Model düzeltmesi
+- Dolu pil sabit kanadın itkisini %12 fazla gösteriyordu (gaz tahmini 2–4 puan düşüktü). Artık yalnızca pil gerilimi düştüğünde itki azalıyor, dolu pil nominal itki veriyor. Çok rotorlu sonuçları değişmedi.
+
+### Arayüz
+- Gerçek otopilot sekmesinde araç seçimi (otomatik / ArduCopter / ArduPlane). Sol panelde sabit kanat seçiliyse ArduPlane seçili geliyor.
+- Uçak için bekleme irtifası, bekleme süresi ve irtifa basamağı alanları; grafikte kuzey konumu yerine yatış açısı.
+- Sadakat panelinde ArduCopter / ArduPlane seçimi ve uçak senaryoları.
+
+### Testler (159 → 162)
+- 3 yeni MCP testi:
+  - uçak parametre süzgeci ve kazanç oranları
+  - kayıtlı bir uçuştan metrikler ve kontroller
+  - modelin bekleme ve tırmanma sonuçlarının SITL ölçümleriyle uyumu
+
 ## 1.17.0: Sabit kanat, gerçek ArduPlane SITL'e göre kalibre edildi
 
 Sabit kanat gövdesi artık çok rotorlu gibi davranan yaklaşık bir model değil. Gerçek ArduPlane SITL'de ölçülen uçuşlara göre ayarlanmış, ayrı bir uçak modeli var.

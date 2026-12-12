@@ -23,7 +23,7 @@ export function getMcpErrorMessage(res: JsonRpcResponse): string | null {
 }
 export const MCP_SERVER_INFO = {
   name: 'aeroverify-mcp-control-plane',
-  version: '1.17.0',
+  version: '1.18.0',
 };
 
 

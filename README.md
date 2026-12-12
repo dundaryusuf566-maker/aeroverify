@@ -27,7 +27,7 @@ The console, the server messages, the kernel's verdict reasons and the agent's d
 | **MCP Control Plane & Bridges** | **TypeScript / Node.js** | **30 MCP tools + 3 MCP resources** (JSON-RPC 2.0, MCP `2024-11-05`…`2025-06-18` negotiated, HTTP & `stdio`), persistent disk-backed regression archive & historical diff, 3D terrain DEM/AGL/obstacle verifier, open-loop Bode + 400 Hz Radix-2 FFT harmonic notch designer, 2–5 UAV swarm deconfliction, 5-step autonomous pipeline, CI/CD release gate (`0`/`1` exit code + JUnit XML), **real ArduCopter SITL flight test & sim-to-firmware fidelity benchmark (Mission Planner, TCP)**, PX4/ArduPilot loopback UDP/TCP bridge, `.bin`/`.ulg`/`.tlog` binary log analyzer, parallel Monte Carlo P05/P50/P95 | **57 / 57** |
 | **Operator Console & 3D Visualization** | **React 19 + Three.js + SVG** | English/Turkish console with light & dark themes, a 3-step setup panel and narrow-screen layout; 7-tab engineering console, 3-mode WebGL 3D Replay (Single-UAV, Multi-UAV Swarm, 3D Terrain DEM & Obstacles with live LiDAR AGL beam), interactive 2D NED Mission/NFZ planner, Bode & FFT charts, Release Trend & Historical Diff viewer, AI agent workbench with slash commands; one-step launcher & portable package | **33 / 33** |
 
-> **Total Automated Test Coverage:** **159 / 159 passing tests** across C++20 (`55`), Python (`11`), MCP/HTTP/MAVLink control plane (`60`) and UI math + agent tooling + language support + launcher (`33`), plus 2 opt-in tests against a **real ArduCopter SITL** (`AEROVERIFY_SITL_TCP_PORT=5762`). MAVLink wire fixtures are cross-checked against **pymavlink**. CI runs the full suite on **Linux and Windows** (`.github/workflows/ci.yml`).
+> **Total Automated Test Coverage:** **162 / 162 passing tests** across C++20 (`55`), Python (`11`), MCP/HTTP/MAVLink control plane (`63`) and UI math + agent tooling + language support + launcher (`33`), plus 2 opt-in tests against a **real ArduCopter SITL** (`AEROVERIFY_SITL_TCP_PORT=5762`). MAVLink wire fixtures are cross-checked against **pymavlink**. CI runs the full suite on **Linux and Windows** (`.github/workflows/ci.yml`).
 
 ---
 
@@ -98,7 +98,7 @@ aeroverify/
 ├── vite.config.ts                   # Vite + Tailwind CSS v4 configuration
 ├── tsconfig.json                    # Standalone TypeScript config
 ├── .env.example                     # Optional host/token/runtime/Gemini settings (all optional)
-├── .github/workflows/ci.yml         # Linux + Windows CI: typecheck, 159 tests, build, CI gate
+├── .github/workflows/ci.yml         # Linux + Windows CI: typecheck, 162 tests, build, CI gate
 ├── AeroVerify.cmd                   # Windows: double-click to set up (winget) + start + open the browser
 ├── aeroverify.sh                    # Linux / macOS equivalent
 ├── INSTALL.md                       # Installation & troubleshooting guide
@@ -146,7 +146,11 @@ aeroverify/
 │   ├── audit_log.ts                 # Recent MCP call audit log
 │   ├── mavlink_link.ts              # Real-autopilot MAVLink v2 client (TCP/UDP stream parser, params, commands, modes)
 │   ├── ardupilot_flight_test.ts     # Automated ArduCopter SITL flight test + 4.7+ param renames/unit scaling
-│   ├── sitl_fidelity.ts             # Internal kernel ↔ real ArduCopter fidelity benchmark (SIM_* fault injection)
+│   ├── plane_flight_test.ts         # Automated ArduPlane SITL flight test (loiter, TECS step, turn, RTL)
+│   ├── plane_gains.ts               # AeroVerify → ArduPlane roll-gain ratios (RLL2SRV_TCONST, RLL_RATE_P)
+│   ├── plane_fidelity.ts            # Fixed-wing kernel ↔ real ArduPlane fidelity scenarios & metrics
+│   ├── plane_sitl_probe.ts          # ArduPlane SITL measurement flights used to calibrate the fixed-wing model
+│   ├── sitl_fidelity.ts             # Internal kernel ↔ real ArduCopter / ArduPlane fidelity benchmark
 │   ├── sitl_lock.ts                 # One real-SITL job at a time
 │   ├── runtime.ts                   # Kernel (.exe) & Python interpreter resolution, UTF-8 child env
 │   ├── stdio_server.ts              # Claude Desktop / Cursor / Gemini CLI stdio MCP server
@@ -184,7 +188,7 @@ aeroverify/
     ├── SwarmCoordinationPanel.tsx   # Swarm 2D/3D tactical map & pairwise separation matrix
     ├── CiGatePanel.tsx              # CI/CD release gate matrix & JUnit/Workflow downloads
     ├── Lazy3DPanels.tsx             # Code-split three.js panels (loaded only when a 3D view opens)
-    ├── ArduPilotFlightTestPanel.tsx # Real ArduCopter SITL flight test runner, checks, charts & report
+    ├── ArduPilotFlightTestPanel.tsx # Real ArduCopter / ArduPlane SITL flight test runner, checks, charts & report
     ├── SitlFidelityPanel.tsx        # Sim ↔ firmware fidelity: per-metric table, track overlay, findings
     ├── apiToken.ts                  # Optional Bearer token for non-localhost deployments
     ├── ui_math.test.ts              # 20 UI math & agent-tooling tests fed by real kernel reports
@@ -247,8 +251,8 @@ aeroverify/
 25. `record_release_snapshot` — Atomically persists a verified release snapshot (metrics + ArduPilot `.param` + PX4 `.params`) to `aeroverify/data/regression_archive.json`.
 26. `query_regression_archive` — Queries the persistent release store by airframe/scenario/verdict, returning chronological trend series, pass rate, OLS score slope, and automatic **Regression Alerts** (`NONE` / `WARN` / `CRITICAL`).
 27. `diff_archived_releases` — Compares any two historical releases (`A → B`) across 10 telemetry KPIs, ArduPilot/PX4 parameter diffs, and downloadable Markdown reports.
-28. `run_ardupilot_sitl_flight_test` — Flies a **real ArduCopter SITL** (Mission Planner SIMULATION or `sim_vehicle.py`) over loopback MAVLink: optionally uploads AeroVerify-verified gains, then GUIDED → ARM → TAKEOFF → hover → position step → LAND, measures altitude/attitude/drift/step metrics and restores the original parameters.
-29. `run_sitl_fidelity_benchmark` — Runs the same scenario in the internal C++20 kernel **and** in real ArduCopter SITL (wind, gusts, GPS loss, motor and baro faults injected through ArduPilot's own `SIM_*` parameters), compares 7 metrics with identical code and reports systematic model deviations.
+28. `run_ardupilot_sitl_flight_test` — Flies a **real ArduCopter or ArduPlane SITL** (Mission Planner SIMULATION or `sim_vehicle.py`, detected from the HEARTBEAT) over loopback MAVLink: optionally uploads AeroVerify-verified gains and restores the original parameters. ArduCopter: GUIDED → ARM → TAKEOFF → hover → position step → LAND. ArduPlane: TAKEOFF mode (or continues an aircraft already circling) → loiter → altitude step → 500 m reposition → RTL.
+29. `run_sitl_fidelity_benchmark` — Runs the same scenario in the internal C++20 kernel **and** in real ArduPilot SITL, compares the metrics with identical code and reports systematic model deviations. ArduCopter: wind, gusts, GPS loss, motor and baro faults injected through ArduPilot's own `SIM_*` parameters (7 metrics). ArduPlane: loiter in calm air and wind, a 60 m climb and a hold-out scenario (loiter radius, bank, ground speed, throttle, climb).
 
 ### Registered MCP Resources (`resources/list` / `resources/read`)
 - `aeroverify://scenarios/catalog` — 6-scenario verification catalog JSON.
@@ -304,8 +308,8 @@ Protocol notes: the server negotiates MCP `2024-11-05`, `2025-03-26` and `2025-0
 | `/api/aeroverify/tlog/export` & `/analyze` | `POST` | 8-byte timestamped `.tlog` export & Log-to-SITL diagnostics |
 | `/api/aeroverify/mavlink/command` | `POST` | Bidirectional `PARAM_SET` / `COMMAND_LONG` / `MISSION_ITEM_INT` |
 | `/api/aeroverify/udp/stream` | `POST` | Loopback-restricted (`127.0.0.1`) MAVLink v2 UDP publisher |
-| `/api/aeroverify/ardupilot/flight-test` | `POST` | Real ArduCopter SITL flight test (≈ 1–2 min, queued as a heavy job) |
-| `/api/aeroverify/ardupilot/fidelity` | `POST` | Internal kernel ↔ real ArduCopter fidelity benchmark (≈ 60–75 s per scenario) |
+| `/api/aeroverify/ardupilot/flight-test` | `POST` | Real ArduCopter (≈ 1–2 min) or ArduPlane (≈ 2–3 min) SITL flight test, queued as a heavy job |
+| `/api/aeroverify/ardupilot/fidelity` | `POST` | Internal kernel ↔ real ArduCopter / ArduPlane fidelity benchmark (≈ 1–1.5 min per scenario) |
 | `/api/aeroverify/brief` & `/agent-turn` | `POST` | Optional server-side Gemini airworthiness summary & grounded agent synthesis |
 
 ---
@@ -324,7 +328,7 @@ The launcher (`AeroVerify.cmd` / `sh aeroverify.sh` / `npm run launch`) does all
 ```bash
 npm install
 npm run build:core   # Compiles the C++20 400 Hz SITL kernel (-O3), cross-platform
-npm test             # C++20 (55) + Python (11) + MCP/HTTP/MAVLink (60) + UI/launcher (33) = 159 tests
+npm test             # C++20 (55) + Python (11) + MCP/HTTP/MAVLink (63) + UI/launcher (33) = 162 tests
 npm run dev          # Operator console on http://localhost:3001
 ```
 
@@ -337,7 +341,7 @@ Open `http://localhost:3001`. The header status chip turns green when the kernel
 | `npm run build:core` | Builds `core/bin/sitl_kernel[.exe]` + test binary (incremental; `--force` / `npm run clean:core`) |
 | `npm run test:core` | Builds and runs the 50 C++20 kernel tests |
 | `npm run test:agent` | Runs the 11 Python agent tests with the auto-detected interpreter |
-| `npm run test:mcp` | 57 MCP / HTTP / MAVLink / fidelity / archive / terrain / frequency tests (+ 2 real SITL tests on ports N and N+1 when `AEROVERIFY_SITL_TCP_PORT` is set) |
+| `npm run test:mcp` | 63 MCP / HTTP / MAVLink / fidelity / archive / terrain / frequency tests (+ 2 real SITL tests on ports N and N+1 when `AEROVERIFY_SITL_TCP_PORT` is set) |
 | `npm run test:ui` | 20 UI math & agent-tooling tests using real kernel reports + 5 language tests + 8 launcher tests |
 | `npm test` (`test:all`) | Everything above, in order |
 | `npm run typecheck` | `tsc` strict type-check of UI, MCP, scripts and server |
@@ -402,6 +406,26 @@ Measured on ArduCopter 4.8.0-dev SITL (default quad), before and after the 1.13.
 Remaining, still within tolerance: the internal model over-predicts peak tilt by ~2–4° (attitude overshoot) and motor command by up to ~12 points. The 1.12.0 run also had a benchmark bug: SITL's default `SIM_WIND_T=0` scales wind by √(alt/60 m), silently halving the scenario wind at 15–22 m; the benchmark now sets the altitude-independent profile. `mcp/fidelity_reference.json` stores the real measurements and a CI test fails if a physics change pushes agreement below 85 %.
 
 Safety rules: loopback only; **SITL-only interlock** (the vehicle must expose `SIM_*` parameters, so a real flight controller forwarded to localhost is refused); the test refuses to start if the vehicle is already armed; only tuning parameters (`ATC_*`, `PSC_*`, `WPNAV_*`/`WP_SPD*`, `ANGLE_MAX`, …) may be changed; an error after arming always commands `LAND`; the fidelity benchmark restores every `SIM_*`/tuning parameter, always re-enables GPS and reverses the accumulated barometer drift.
+
+### Fixed-wing: real ArduPlane flight test and fidelity
+
+With **SIMULATION → Plane** in Mission Planner, the same two tools detect ArduPlane from the HEARTBEAT and switch to fixed-wing procedures (a plane cannot hover, so nothing lands on the spot):
+
+- **Flight test:** TAKEOFF mode (or the aircraft already circling) → loiter → altitude step → 500 m reposition → RTL. 10 checks: loiter radius against AeroVerify's prediction, altitude RMS, cruise airspeed hold, stall margin, steady roll tracking (actual − demanded bank from `NAV_CONTROLLER_OUTPUT`, only where the demand has been steady for 2 s), bank step / reversal time, bank limit, altitude-step rise and overshoot, safe return. The aircraft is left circling home and the gains are restored in the air.
+- **Gains:** only the two effects the fixed-wing model verifies are carried over: roll bandwidth → `RLL2SRV_TCONST` and damping → `RLL_RATE_P`, applied as **ratios of the connected firmware's own values** (ArduPlane SITL's plane model ships `RLL2SRV_TCONST` 0.25 / `RLL_RATE_P` 0.3, unlike a real airframe).
+- **Fidelity:** loiter in calm air, loiter in an 8 m/s crosswind, a 60 m climb and a hold-out scenario at 18 m/s in a 6 m/s southerly wind that was not used for calibration. SITL flies equivalent airspeed; the kernel gets the same true airspeed via ISA density at the aircraft's real altitude above sea level. Means are taken over whole laps only.
+
+Measured on ArduPlane SITL (default plane, Mission Planner), AeroVerify 1.18.0:
+
+| Scenario | Agreement | Kernel vs. ArduPlane |
+| :--- | :---: | :--- |
+| `plane_loiter_calm` | **100 %** | radius 96.2 vs 95.9 m · bank 36.3 vs 36.3° · throttle 45.1 vs 45.0 % |
+| `plane_loiter_wind` | **100 %** | radius 96.7 vs 97.4 m · bank 17.0–53.5 vs 16.5–54.3° · ground speed 14.7–30.7 vs 14.6–31.4 m/s |
+| `plane_climb` | **100 %** | climb 4.62 vs 4.60 m/s · 90 % in 13.4 vs 14.9 s · throttle 59.5 vs 59.3 % |
+| `holdout_plane_slow_wind` *(not used for calibration)* | **100 %** | radius 93.0 vs 93.5 m · bank 24.2 vs 23.9° · throttle 30.3 vs 30.4 % |
+| **Overall** | **100 % (HIGH)** | 31 / 31 metrics within tolerance |
+
+The flight test passed **100/100** on the same aircraft both with the AeroVerify-tuned gains (`RLL2SRV_TCONST` 0.25 → 0.233, `RLL_RATE_P` 0.30 → 0.317) and with the firmware defaults: loiter radius 95.7 m (predicted 96.2), altitude RMS 0.20 m, steady roll tracking 0.36° vs 0.41° RMS, lowest airspeed 18.6 m/s (stall 10), bank reversal 0.9 s.
 
 **ArduPilot 4.7+ parameter renames are handled automatically**, including unit changes: `PSC_POSZ_P → PSC_D_POS_P`, `PSC_VELXY_P → PSC_NE_VEL_P`, `ANGLE_MAX` (cdeg) → `ATC_ANGLE_MAX` (deg), `WPNAV_SPEED` (cm/s) → `WP_SPD` (m/s), and the reverse for older firmware.
 

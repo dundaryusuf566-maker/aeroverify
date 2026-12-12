@@ -10,6 +10,8 @@ import {
   runArduPilotFlightTest,
 } from './ardupilot_flight_test.ts';
 import { FIDELITY_SCENARIOS, runSitlFidelityBenchmark } from './sitl_fidelity.ts';
+import { PLANE_FIDELITY_SCENARIOS } from './plane_fidelity.ts';
+import { detectArduPilotVehicleClass, planeGainRatiosFromPid, runArduPlaneFlightTest } from './plane_flight_test.ts';
 import {
   executeBidirectionalMavlinkCommand,
   MAX_TLOG_BYTES,
@@ -474,42 +476,75 @@ export async function executeMcpTool(
 
     case 'run_ardupilot_sitl_flight_test': {
       if (isFlightTestRunning()) throw new Error(L('An ArduPilot flight test is already running.', 'Zaten çalışan bir ArduPilot uçuş testi var.'));
-      const source = String(args.paramSource ?? 'none');
-      let params: Record<string, number> = {};
-      let paramOrigin = L('Firmware default gains (no parameter changes)', 'Varsayılan firmware kazançları (parametre değişikliği yok)');
-      if (source === 'closed_loop') {
-        const scenarioId = typeof args.scenarioId === 'string' ? args.scenarioId : 'pid_oscillation_step';
-        const verify = await runClosedLoopVerification({ scenario: { scenarioId, airframeType: 'quadcopter_x' } });
-        params = filterTunableParams(parseArduPilotParamText(String(verify.ardupilotParams ?? ''))).accepted;
-        paramOrigin = L(`AeroVerify closed-loop gains (${scenarioId}: ${verify.initialVerdict} → ${verify.finalVerdict})`, `AeroVerify kapalı döngü (${scenarioId}: ${verify.initialVerdict} → ${verify.finalVerdict}) kazançları`);
-      } else if (source === 'custom') {
-        const fromText = typeof args.paramText === 'string' ? parseArduPilotParamText(args.paramText.slice(0, 20_000)) : {};
-        const fromObj = args.params && typeof args.params === 'object' && !Array.isArray(args.params) ? (args.params as Record<string, number>) : {};
-        params = { ...fromText, ...fromObj };
-        paramOrigin = L('Custom parameter set', 'Özel parametre seti');
-      }
+      const transport = args.transport === 'udp' ? 'udp' : 'tcp';
+      const host = typeof args.host === 'string' ? args.host : '127.0.0.1';
       // A SITL TCP serial port accepts one client: free it if the live bridge is holding it
       const ftPort = typeof args.port === 'number' ? args.port : 5762;
       const bridge = getExternalSitlBridgeStatus();
       if (bridge.connected && bridge.profile === 'ardupilot_tcp' && bridge.targetPort === ftPort) {
         disconnectExternalSitlBridge();
       }
-      const report: FlightTestReport = await runArduPilotFlightTest({
-        transport: args.transport === 'udp' ? 'udp' : 'tcp',
-        host: typeof args.host === 'string' ? args.host : '127.0.0.1',
-        port: typeof args.port === 'number' ? args.port : undefined,
-        takeoffAltM: typeof args.takeoffAltM === 'number' ? args.takeoffAltM : undefined,
-        hoverS: typeof args.hoverS === 'number' ? args.hoverS : undefined,
-        stepNorthM: typeof args.stepNorthM === 'number' ? args.stepNorthM : undefined,
-        params,
-        restoreParams: args.restoreParams !== false,
-      });
+      // ArduCopter (hover test) or ArduPlane (loiter test): asked for, or read from the vehicle's HEARTBEAT
+      let vehicleClass: 'copter' | 'plane' = args.vehicle === 'plane' ? 'plane' : 'copter';
+      if (args.vehicle !== 'plane' && args.vehicle !== 'copter') {
+        const detected = await detectArduPilotVehicleClass({ transport, host, port: typeof args.port === 'number' ? args.port : undefined });
+        vehicleClass = detected === 'plane' ? 'plane' : 'copter';
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      const source = String(args.paramSource ?? 'none');
+      let params: Record<string, number> = {};
+      let gainRatios: Record<string, number> = {};
+      let paramOrigin = L('Firmware default gains (no parameter changes)', 'Varsayılan firmware kazançları (parametre değişikliği yok)');
+      if (source === 'closed_loop') {
+        const scenarioId = typeof args.scenarioId === 'string' ? args.scenarioId : 'pid_oscillation_step';
+        const airframeType = vehicleClass === 'plane' ? 'fixed_wing' : 'quadcopter_x';
+        const verify = await runClosedLoopVerification({ scenario: { scenarioId, airframeType } });
+        if (vehicleClass === 'plane') {
+          const best = (verify.bestRun ?? {}) as Record<string, unknown>;
+          gainRatios = planeGainRatiosFromPid((best.pid ?? {}) as Record<string, unknown>);
+        } else {
+          params = filterTunableParams(parseArduPilotParamText(String(verify.ardupilotParams ?? ''))).accepted;
+        }
+        paramOrigin = L(
+          `AeroVerify closed-loop gains (${airframeType}, ${scenarioId}: ${verify.initialVerdict} → ${verify.finalVerdict})`,
+          `AeroVerify kapalı döngü kazançları (${airframeType}, ${scenarioId}: ${verify.initialVerdict} → ${verify.finalVerdict})`
+        );
+      } else if (source === 'custom') {
+        const fromText = typeof args.paramText === 'string' ? parseArduPilotParamText(args.paramText.slice(0, 20_000)) : {};
+        const fromObj = args.params && typeof args.params === 'object' && !Array.isArray(args.params) ? (args.params as Record<string, number>) : {};
+        params = { ...fromText, ...fromObj };
+        paramOrigin = L('Custom parameter set', 'Özel parametre seti');
+      }
+      const num = (k: string) => (typeof args[k] === 'number' ? (args[k] as number) : undefined);
+      const report: FlightTestReport =
+        vehicleClass === 'plane'
+          ? await runArduPlaneFlightTest({
+              transport,
+              host,
+              port: num('port'),
+              takeoffAltM: num('takeoffAltM'),
+              loiterS: num('loiterS') ?? num('hoverS'),
+              stepAltM: num('stepAltM'),
+              params,
+              gainRatios,
+              restoreParams: args.restoreParams !== false,
+            })
+          : await runArduPilotFlightTest({
+              transport,
+              host,
+              port: num('port'),
+              takeoffAltM: num('takeoffAltM'),
+              hoverS: num('hoverS'),
+              stepNorthM: num('stepNorthM'),
+              params,
+              restoreParams: args.restoreParams !== false,
+            });
       return { ...report, paramOrigin } as unknown as Record<string, unknown>;
     }
 
     case 'run_sitl_fidelity_benchmark': {
       const scenarios = Array.isArray(args.scenarios)
-        ? (args.scenarios as unknown[]).map(String).filter((id) => id in FIDELITY_SCENARIOS).slice(0, 4)
+        ? (args.scenarios as unknown[]).map(String).filter((id) => id in FIDELITY_SCENARIOS || id in PLANE_FIDELITY_SCENARIOS).slice(0, 5)
         : undefined;
       const port = typeof args.port === 'number' ? args.port : 5762;
       const bridge = getExternalSitlBridgeStatus();

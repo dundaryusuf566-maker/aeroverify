@@ -515,7 +515,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'run_ardupilot_sitl_flight_test',
     description:
-      'Runs an automatic flight test on REAL ArduCopter SITL (Mission Planner SIMULATION / sim_vehicle.py) over loopback MAVLink only: optionally loads the AeroVerify closed-loop gains, flies GUIDED → ARM → TAKEOFF → hover → position step → LAND, measures altitude/attitude/drift/step metrics and restores the parameters.',
+      'Runs an automatic flight test on REAL ArduPilot SITL (Mission Planner SIMULATION / sim_vehicle.py) over loopback MAVLink only, optionally with the AeroVerify closed-loop gains, and restores the parameters. ArduCopter: GUIDED → ARM → TAKEOFF → hover → position step → LAND (altitude/attitude/drift/step metrics). ArduPlane: TAKEOFF mode (or continues an aircraft already circling) → loiter → altitude step → 500 m reposition → RTL (loiter radius, airspeed, stall margin, roll tracking, bank limit, TECS step); the aircraft is left circling home.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -524,17 +524,25 @@ export const MCP_TOOLS: McpToolDefinition[] = [
           type: 'integer',
           description: 'TCP: SITL MAVLink port (default 5762; Mission Planner uses 5760). UDP: listen port (e.g. 14550)',
         },
-        takeoffAltM: { type: 'number', minimum: 2, maximum: 30, default: 10 },
+        vehicle: {
+          type: 'string',
+          enum: ['auto', 'copter', 'plane'],
+          default: 'auto',
+          description: 'auto: read the vehicle type from the HEARTBEAT (ArduCopter → hover test, ArduPlane → loiter test)',
+        },
+        takeoffAltM: { type: 'number', minimum: 2, maximum: 120, default: 10, description: 'Copter: 2–30 m (default 10). Plane: loiter altitude 30–120 m (default 50)' },
         hoverS: { type: 'number', minimum: 3, maximum: 60, default: 8 },
-        stepNorthM: { type: 'number', minimum: 0, maximum: 20, default: 5, description: '0 = no step test' },
+        stepNorthM: { type: 'number', minimum: 0, maximum: 20, default: 5, description: 'Copter: north position step, 0 = none' },
+        loiterS: { type: 'number', minimum: 15, maximum: 90, default: 30, description: 'Plane: measured loiter time' },
+        stepAltM: { type: 'number', minimum: 0, maximum: 40, default: 20, description: 'Plane: altitude step, 0 = none' },
         paramSource: {
           type: 'string',
           enum: ['none', 'closed_loop', 'custom'],
           default: 'none',
-          description: 'closed_loop: loads the AeroVerify verified gains of the selected scenario',
+          description: 'closed_loop: loads the AeroVerify verified gains of the selected scenario (plane: as ratios of the firmware roll gains)',
         },
         scenarioId: { type: 'string', description: 'Scenario for paramSource=closed_loop (default pid_oscillation_step)' },
-        params: { type: 'object', description: 'paramSource=custom: { "ATC_RAT_RLL_P": 0.15, ... }' },
+        params: { type: 'object', description: 'paramSource=custom: { "ATC_RAT_RLL_P": 0.15, ... } or ArduPlane { "RLL_RATE_P": 0.1 }' },
         paramText: { type: 'string', description: 'paramSource=custom: ArduPilot .param text (NAME,VALUE lines)' },
         restoreParams: { type: 'boolean', default: true },
       },
@@ -543,14 +551,27 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'run_sitl_fidelity_benchmark',
     description:
-      'Simulator ↔ real firmware fidelity comparison: runs the selected scenarios both in the AeroVerify C++20 kernel and in REAL ArduCopter SITL (wind, gusts, GPS loss, motor and barometer faults via SIM_* parameters) with the same profile, compares 7 metrics with the same function and reports systematic model deviations. Each scenario is ≈ 60–75 s of real-time flight.',
+      'Simulator ↔ real firmware fidelity comparison: runs the selected scenarios both in the AeroVerify C++20 kernel and in REAL ArduPilot SITL with the same profile, compares the metrics with the same function and reports systematic model deviations. ArduCopter: wind, gusts, GPS loss, motor and barometer faults via SIM_* parameters, 7 metrics, ≈ 60–75 s per scenario. ArduPlane (detected automatically): loiter in calm air and in wind, a 60 m climb and a hold-out scenario at 18 m/s; loiter radius, bank, ground speed, throttle and climb metrics, ≈ 1–1.5 min per scenario.',
     inputSchema: {
       type: 'object',
       properties: {
         scenarios: {
           type: 'array',
-          items: { type: 'string', enum: ['nominal_hover', 'wind_energy_crisis', 'gps_denied_urban', 'actuator_sensor_fault'] },
-          description: 'Leave empty to run all 4 scenarios (≈ 5 min)',
+          items: {
+            type: 'string',
+            enum: [
+              'nominal_hover',
+              'wind_energy_crisis',
+              'gps_denied_urban',
+              'actuator_sensor_fault',
+              'holdout_crosswind',
+              'plane_loiter_calm',
+              'plane_loiter_wind',
+              'plane_climb',
+              'holdout_plane_slow_wind',
+            ],
+          },
+          description: 'Leave empty to run every scenario of the connected firmware',
         },
         port: { type: 'integer', description: 'ArduPilot SITL TCP port (default 5762)' },
       },

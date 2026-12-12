@@ -35,6 +35,7 @@ interface FidelityReportView {
   ok: boolean;
   overallAgreementPct: number | null;
   verdict: string;
+  vehicleClass?: 'copter' | 'plane';
   connection: string;
   findings: string[];
   scenarios: ScenarioResult[];
@@ -43,11 +44,17 @@ interface FidelityReportView {
 
 const FIDELITY_VERDICT: Record<string, string> = { HIGH: 'High', MEDIUM: 'Medium', LOW: 'Low', NOT_RUN: 'Not run' };
 
-const SCENARIOS = [
+const COPTER_SCENARIOS = [
   { id: 'nominal_hover', label: 'Nominal flight' },
   { id: 'wind_energy_crisis', label: 'Strong wind + gusts' },
   { id: 'gps_denied_urban', label: 'GPS outage' },
   { id: 'actuator_sensor_fault', label: 'Motor + barometer fault' },
+];
+const PLANE_SCENARIOS = [
+  { id: 'plane_loiter_calm', label: 'Loiter, calm air' },
+  { id: 'plane_loiter_wind', label: 'Loiter in 8 m/s wind' },
+  { id: 'plane_climb', label: '60 m climb' },
+  { id: 'holdout_plane_slow_wind', label: 'Validation: 18 m/s in wind' },
 ];
 
 const pctTone = (pct: number | null) =>
@@ -85,14 +92,26 @@ const TrackOverlay: React.FC<{ internal: Trace[]; real: Trace[] }> = ({ internal
   );
 };
 
-export const SitlFidelityPanel: React.FC<{ apiBase: string }> = ({ apiBase }) => {
+export const SitlFidelityPanel: React.FC<{ apiBase: string; airframeType?: string }> = ({ apiBase, airframeType }) => {
+  // Fixed-wing selected on the left → ArduPlane scenarios; otherwise ArduCopter
+  const [vehicle, setVehicle] = useState<'copter' | 'plane'>(airframeType === 'fixed_wing' ? 'plane' : 'copter');
+  const SCENARIOS = vehicle === 'plane' ? PLANE_SCENARIOS : COPTER_SCENARIOS;
   const [selected, setSelected] = useState<string[]>(SCENARIOS.map((s) => s.id));
+  React.useEffect(() => {
+    const v = airframeType === 'fixed_wing' ? 'plane' : 'copter';
+    setVehicle(v);
+    setSelected((v === 'plane' ? PLANE_SCENARIOS : COPTER_SCENARIOS).map((s) => s.id));
+  }, [airframeType]);
+  const switchVehicle = (v: 'copter' | 'plane') => {
+    setVehicle(v);
+    setSelected((v === 'plane' ? PLANE_SCENARIOS : COPTER_SCENARIOS).map((s) => s.id));
+  };
   const [port, setPort] = useState(5762);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<FidelityReportView | null>(null);
 
-  const etaMin = useMemo(() => Math.max(1, Math.round(selected.length * 1.2)), [selected.length]);
+  const etaMin = useMemo(() => Math.max(1, Math.round(selected.length * (vehicle === 'plane' ? 1.6 : 1.2))), [selected.length, vehicle]);
 
   const toggle = (id: string) => setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
@@ -137,11 +156,31 @@ export const SitlFidelityPanel: React.FC<{ apiBase: string }> = ({ apiBase }) =>
           <span>{t('Simulator ↔ real firmware fidelity')}</span>
         </h3>
         <p className="text-xs text-ink-500 dark:text-ink-400 mt-0.5 max-w-3xl">
-          {t('Runs the same scenario in the AeroVerify kernel and in real ArduCopter SITL (wind, gusts, GPS loss and motor/barometer faults via ArduPilot\'s own')} <code className="font-mono text-[12px]">SIM_*</code> {t('parameters) and compares 7 metrics the same way. It measures how close the internal model is to reality. All SIM and tuning parameters are restored at the end.')}
+          {vehicle === 'plane' ? (
+            t('Flies the same loiter and climb in the AeroVerify fixed-wing model and in real ArduPlane SITL (same airspeed, altitude and wind) and compares loiter radius, bank, ground speed, throttle and climb the same way. The validation scenario was not used for calibration. The aircraft is left circling home.')
+          ) : (
+            <>
+              {t('Runs the same scenario in the AeroVerify kernel and in real ArduCopter SITL (wind, gusts, GPS loss and motor/barometer faults via ArduPilot\'s own')} <code className="font-mono text-[12px]">SIM_*</code> {t('parameters) and compares 7 metrics the same way. It measures how close the internal model is to reality. All SIM and tuning parameters are restored at the end.')}
+            </>
+          )}
         </p>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-[12px]">
+        <div role="group" aria-label={t('Vehicle')} className="inline-flex rounded border border-ink-200 dark:border-ink-700 overflow-hidden">
+          {(['copter', 'plane'] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              disabled={busy}
+              aria-pressed={vehicle === v}
+              onClick={() => switchVehicle(v)}
+              className={`px-2 py-1 font-mono ${vehicle === v ? 'bg-ink-900 text-white dark:bg-white dark:text-ink-900' : 'text-ink-600 dark:text-ink-400'}`}
+            >
+              {v === 'plane' ? 'ArduPlane' : 'ArduCopter'}
+            </button>
+          ))}
+        </div>
         {SCENARIOS.map((s) => (
           <label
             key={s.id}
@@ -220,7 +259,7 @@ export const SitlFidelityPanel: React.FC<{ apiBase: string }> = ({ apiBase }) =>
                         <tr className="text-ink-500">
                           <th className="text-left font-normal">{t('Metric')}</th>
                           <th className="text-right font-normal">{t('Internal model')}</th>
-                          <th className="text-right font-normal">ArduCopter</th>
+                          <th className="text-right font-normal">{report.vehicleClass === 'plane' ? 'ArduPlane' : 'ArduCopter'}</th>
                           <th className="w-5" />
                         </tr>
                       </thead>
@@ -249,7 +288,7 @@ export const SitlFidelityPanel: React.FC<{ apiBase: string }> = ({ apiBase }) =>
                       <TrackOverlay internal={s.traces.internal} real={s.traces.real} />
                       <figcaption className="text-ink-500">
                         <span className="text-brand-600 dark:text-brand-400">{t('- - internal model')}</span> ·{' '}
-                        <span className="text-amber-600 dark:text-amber-400">{t('— real ArduCopter')}</span>
+                        <span className="text-amber-600 dark:text-amber-400">{report.vehicleClass === 'plane' ? t('— real ArduPlane') : t('— real ArduCopter')}</span>
                       </figcaption>
                     </figure>
                     {(s.notMapped.length > 0 || s.events.length > 0) && (

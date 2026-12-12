@@ -16,6 +16,19 @@ import { applyParamWithAlternates, assertSimulatorVehicle } from './ardupilot_fl
 import { DEFAULT_MESSAGE_RATES_HZ, MAV_CMD, MavlinkLink } from './mavlink_link.ts';
 import { acquireSitlLock, releaseSitlLock } from './sitl_lock.ts';
 import { L } from './i18n.ts';
+import {
+  comparePlaneMetrics,
+  computePlaneMetrics,
+  eas2tas,
+  finishPlaneSession,
+  flyPlaneScenarioOnSitl,
+  PLANE_FIDELITY_SCENARIOS,
+  PLANE_FIDELITY_TOLERANCES,
+  planeKernelInputFor,
+  planeKernelTrack,
+  preparePlaneSession,
+  type PlaneFidelityMetrics,
+} from './plane_fidelity.ts';
 
 const LOCK_NAME = 'Simulator ↔ firmware fidelity comparison';
 
@@ -518,9 +531,11 @@ export interface ScenarioFidelity {
   label: string;
   ok: boolean;
   error?: string;
-  internal: FidelityMetrics | null;
-  real: FidelityMetrics | null;
+  internal: FidelityMetrics | PlaneFidelityMetrics | null;
+  real: FidelityMetrics | PlaneFidelityMetrics | null;
   comparisons: MetricComparison[];
+  /** True for scenarios that were NOT used to calibrate the model. */
+  holdout?: boolean;
   agreementPct: number | null;
   events: string[];
   notMapped: string[];
@@ -534,6 +549,8 @@ export interface FidelityReport {
   ok: boolean;
   overallAgreementPct: number | null;
   verdict: 'HIGH' | 'MEDIUM' | 'LOW' | 'NOT_RUN';
+  /** Firmware the comparison ran against. */
+  vehicleClass?: 'copter' | 'plane';
   connection: string;
   scenarios: ScenarioFidelity[];
   findings: string[];
@@ -552,6 +569,74 @@ function downsample<T extends { t: number; n: number; e: number; alt: number }>(
   return xs.filter((_, i) => i % stride === 0).map((s) => ({ t: round(s.t), n: round(s.n), e: round(s.e), alt: round(s.alt) }));
 }
 
+/** ArduPlane branch: kernel (fixed_wing) vs real ArduPlane SITL, one shared flight. */
+async function runPlaneScenarios(
+  link: MavlinkLink,
+  ids: string[],
+  kernelRunner: KernelRunner,
+  results: ScenarioFidelity[],
+  addConnection: (text: string) => void
+): Promise<void> {
+  const setupEvents: string[] = [];
+  const session = await preparePlaneSession(link, setupEvents);
+  const cruise = await link.getParam('AIRSPEED_CRUISE', 800);
+  addConnection(L(' · ArduPlane', ' · ArduPlane'));
+  try {
+    for (const id of ids) {
+      const sc = PLANE_FIDELITY_SCENARIOS[id];
+      const events: string[] = results.length === 0 ? [...setupEvents] : [];
+      const entry: ScenarioFidelity = {
+        scenarioId: id,
+        label: L(sc.label, PLANE_SCENARIO_TR[id] ?? sc.label),
+        ok: false,
+        internal: null,
+        real: null,
+        comparisons: [],
+        agreementPct: null,
+        events,
+        notMapped: sc.notMapped,
+        holdout: sc.holdout,
+        traces: { internal: [], real: [] },
+      };
+      try {
+        const realTrack = await flyPlaneScenarioOnSitl(session, sc, events);
+        entry.real = computePlaneMetrics(realTrack, sc, 0);
+        // SITL flies equivalent airspeed: the kernel gets the same TRUE airspeed at this altitude
+        const factor = session.altMslM !== null ? eas2tas(session.altMslM) : 1;
+        events.push(
+          L(
+            `Kernel true airspeed ${(sc.airspeedMps * factor).toFixed(2)} m/s (EAS→TAS ×${factor.toFixed(3)} at ${Math.round(session.altMslM ?? 0)} m above sea level)`,
+            `Çekirdek gerçek hava hızı ${(sc.airspeedMps * factor).toFixed(2)} m/s (deniz seviyesinden ${Math.round(session.altMslM ?? 0)} m'de EAS→TAS ×${factor.toFixed(3)})`
+          )
+        );
+        const kernel = await kernelRunner(planeKernelInputFor(sc, factor));
+        const internalTrack = planeKernelTrack((kernel.telemetry as Array<Record<string, unknown>>) ?? []);
+        entry.internal = computePlaneMetrics(internalTrack, sc, sc.kernelSettleS);
+        entry.comparisons = comparePlaneMetrics(entry.internal, entry.real);
+        const scored = entry.comparisons.filter((c) => c.agree !== null);
+        entry.agreementPct = scored.length ? Math.round((scored.filter((c) => c.agree).length / scored.length) * 100) : null;
+        const win = (xs: typeof realTrack, t0: number) =>
+          downsample(xs.filter((p) => p.t >= t0 && p.t <= t0 + sc.measureS).map((p) => ({ t: p.t - t0, n: p.n, e: p.e, alt: p.alt })));
+        entry.traces = { internal: win(internalTrack, sc.kernelSettleS), real: win(realTrack, 0) };
+        entry.ok = true;
+      } catch (err) {
+        entry.error = err instanceof Error ? err.message : String(err);
+      }
+      results.push(entry);
+      if (!link.isOpen) break;
+    }
+  } finally {
+    if (link.isOpen) await finishPlaneSession(session, cruise, results[results.length - 1]?.events ?? []);
+  }
+}
+
+const PLANE_SCENARIO_TR: Record<string, string> = {
+  plane_loiter_calm: 'Sabit kanat: 22 m/s, durgun havada bekleme dairesi',
+  plane_loiter_wind: 'Sabit kanat: 22 m/s, 8 m/s batı rüzgarında bekleme dairesi',
+  plane_climb: 'Sabit kanat: daire çizerken 60 m tırmanma (TECS)',
+  holdout_plane_slow_wind: 'Doğrulama (kalibrasyonda kullanılmadı): 18 m/s, 6 m/s güney rüzgarında bekleme dairesi',
+};
+
 export async function runSitlFidelityBenchmark(options: {
   scenarios?: string[];
   port?: number;
@@ -560,8 +645,14 @@ export async function runSitlFidelityBenchmark(options: {
   /** Optional hook receiving the full-rate tracks (for calibration work / offline analysis). */
   onTracks?: (scenarioId: string, internal: TrackSample[], real: TrackSample[]) => void;
 }): Promise<FidelityReport> {
-  const ids = (options.scenarios?.length ? options.scenarios : Object.keys(FIDELITY_SCENARIOS)).filter((id) => id in FIDELITY_SCENARIOS);
-  if (ids.length === 0) throw new Error(L(`Supported scenarios: ${Object.keys(FIDELITY_SCENARIOS).join(', ')}`, `Desteklenen senaryolar: ${Object.keys(FIDELITY_SCENARIOS).join(', ')}`));
+  const requested = options.scenarios?.length ? options.scenarios : [];
+  const unknown = requested.filter((id) => !(id in FIDELITY_SCENARIOS) && !(id in PLANE_FIDELITY_SCENARIOS));
+  if (unknown.length) {
+    const all = [...Object.keys(FIDELITY_SCENARIOS), ...Object.keys(PLANE_FIDELITY_SCENARIOS)].join(', ');
+    throw new Error(L(`Supported scenarios: ${all}`, `Desteklenen senaryolar: ${all}`));
+  }
+  let ids = requested.length ? requested : Object.keys(FIDELITY_SCENARIOS);
+  let vehicleClass: 'copter' | 'plane' = 'copter';
   acquireSitlLock(LOCK_NAME);
   const results: ScenarioFidelity[] = [];
   let link: MavlinkLink | null = null;
@@ -572,9 +663,21 @@ export async function runSitlFidelityBenchmark(options: {
     connection = `TCP ${link.host}:${link.port}`;
     const vehicle = await link.waitForHeartbeat(10_000);
     link.startHeartbeat();
-    if (vehicle.autopilot !== 'ARDUPILOT' || !vehicle.isMultirotor) throw new Error(L('This comparison needs ArduCopter SITL.', 'Bu kıyaslama ArduCopter SITL gerektirir.'));
-    if (vehicle.armed) throw new Error(L('The vehicle is already armed; not started for safety.', 'Araç zaten ARM durumda; güvenlik nedeniyle başlatılmadı.'));
+    if (vehicle.autopilot !== 'ARDUPILOT' || (!vehicle.isMultirotor && !vehicle.isFixedWing)) {
+      throw new Error(L('This comparison needs ArduCopter or ArduPlane SITL.', 'Bu kıyaslama ArduCopter veya ArduPlane SITL gerektirir.'));
+    }
+    vehicleClass = vehicle.isFixedWing ? 'plane' : 'copter';
+    // Scenario set follows the connected firmware: plane scenarios for ArduPlane, copter scenarios for ArduCopter
+    const planeIds = ids.filter((id) => id in PLANE_FIDELITY_SCENARIOS);
+    const copterIds = ids.filter((id) => id in FIDELITY_SCENARIOS);
+    if (vehicleClass === 'plane') ids = planeIds.length ? planeIds : Object.keys(PLANE_FIDELITY_SCENARIOS);
+    else if (copterIds.length) ids = copterIds;
+    else throw new Error(L('The selected scenarios are for ArduPlane, but ArduCopter is connected.', 'Seçilen senaryolar ArduPlane için, ama bağlı araç ArduCopter.'));
     await assertSimulatorVehicle(link);
+    if (vehicleClass === 'plane') {
+      await runPlaneScenarios(link, ids, options.kernelRunner, results, (c) => (connection += c));
+    } else {
+    if (vehicle.armed) throw new Error(L('The vehicle is already armed; not started for safety.', 'Araç zaten ARM durumda; güvenlik nedeniyle başlatılmadı.'));
     await link.setMessageRates({ ...DEFAULT_MESSAGE_RATES_HZ, 108: 10 }); // + SIM_STATE ground truth
     const truthSeen = await link.waitFor((f) => f.msgid === 108, 2500);
     connection += truthSeen ? L(' · true position: SIM_STATE', ' · gerçek konum: SIM_STATE') : L(' · no true position (EKF estimate used)', ' · gerçek konum yok (EKF tahmini kullanıldı)');
@@ -597,14 +700,16 @@ export async function runSitlFidelityBenchmark(options: {
       try {
         const kernel = await options.kernelRunner(kernelInputFor(sc));
         const internalTrack = kernelTelemetryToTrack((kernel.telemetry as Array<Record<string, unknown>>) ?? [], sc);
-        entry.internal = computeTrackMetrics(internalTrack, sc);
+        const internalMetrics = computeTrackMetrics(internalTrack, sc);
+        entry.internal = internalMetrics;
         entry.traces.internal = downsample(internalTrack);
 
         const realTrack = await flyScenarioOnSitl(link, sc, events);
-        entry.real = computeTrackMetrics(realTrack, sc);
+        const realMetrics = computeTrackMetrics(realTrack, sc);
+        entry.real = realMetrics;
         entry.traces.real = downsample(realTrack);
         options.onTracks?.(id, internalTrack, realTrack);
-        entry.comparisons = compareMetrics(entry.internal, entry.real);
+        entry.comparisons = compareMetrics(internalMetrics, realMetrics);
         const scored = entry.comparisons.filter((c) => c.agree !== null);
         entry.agreementPct = scored.length ? Math.round((scored.filter((c) => c.agree).length / scored.length) * 100) : null;
         entry.ok = true;
@@ -613,6 +718,7 @@ export async function runSitlFidelityBenchmark(options: {
       }
       results.push(entry);
       if (!link.isOpen) break;
+    }
     }
   } catch (err) {
     results.push({
@@ -640,7 +746,9 @@ export async function runSitlFidelityBenchmark(options: {
 
   // Systematic findings: metrics that disagree in the same direction across scenarios
   const findings: string[] = [];
-  for (const tol of FIDELITY_TOLERANCES) {
+  const tolTable: Array<{ key: string; label: string }> =
+    vehicleClass === 'plane' ? PLANE_FIDELITY_TOLERANCES : FIDELITY_TOLERANCES;
+  for (const tol of tolTable) {
     const deltas = done
       .map((r) => r.comparisons.find((c) => c.key === tol.key))
       .filter((c): c is MetricComparison => Boolean(c && c.agree === false && c.delta !== null));
@@ -652,11 +760,13 @@ export async function runSitlFidelityBenchmark(options: {
   }
   for (const r of done) {
     const failsafeFamily = (m: string) => (/LAND/.test(m) ? 'LAND' : /RTL/.test(m) ? 'RTL' : 'NAV');
+    if (vehicleClass === 'plane') break;
     if (r.internal && r.real && /LAND|RTL/.test(r.real.finalMode) && failsafeFamily(r.internal.finalMode) !== failsafeFamily(r.real.finalMode)) {
       findings.push(L(`${r.scenarioId}: real ArduCopter switched to ${r.real.finalMode} failsafe mode; the internal model does not model this behaviour (${r.internal.finalMode}).`, `${r.scenarioId}: gerçek ArduCopter ${r.real.finalMode} failsafe moduna geçti; iç model bu davranışı modellemiyor (${r.internal.finalMode}).`));
     }
   }
 
+  const fw = vehicleClass === 'plane' ? 'ArduPlane' : 'ArduCopter';
   const md: string[] = [
     L('# AeroVerify · simulator ↔ real firmware fidelity report', '# AeroVerify · Simülatör ↔ Gerçek Firmware Sadakat Raporu'),
     '',
@@ -665,18 +775,18 @@ export async function runSitlFidelityBenchmark(options: {
       L(`**Overall agreement:** ${overall ?? '—'}% (${verdictText(verdict)}) · **Connection:** ${connection}`, `**Genel uyum:** ${overall ?? '—'}% (${verdictText(verdict)}) · **Bağlantı:** ${connection}`),
     ),
     '',
-    L('Each scenario ran both in the AeroVerify C++20 kernel and in real ArduCopter SITL with the same start, goal, wind, limits and fault timing; the metrics were computed by the same function.', 'Her senaryo hem AeroVerify iç C++20 çekirdeğinde hem gerçek ArduCopter SITL\'de aynı başlangıç, hedef, rüzgâr, sınır ve arıza zamanlamasıyla koşturuldu; metrikler aynı fonksiyonla hesaplandı.'),
+    L(`Each scenario ran both in the AeroVerify C++20 kernel and in real ${fw} SITL with the same start, goal, wind, limits and fault timing; the metrics were computed by the same function.`, `Her senaryo hem AeroVerify iç C++20 çekirdeğinde hem gerçek ${fw} SITL'de aynı başlangıç, hedef, rüzgâr, sınır ve arıza zamanlamasıyla koşturuldu; metrikler aynı fonksiyonla hesaplandı.`),
   ];
-  if (findings.length) md.push('', '## Bulgular', '', ...findings.map((f) => `- ${f}`));
+  if (findings.length) md.push('', L('## Findings', '## Bulgular'), '', ...findings.map((f) => `- ${f}`));
   for (const r of results) {
     md.push('', `## ${r.scenarioId} — ${r.label}`, '');
     if (!r.ok) {
       md.push(L(`Could not run: ${r.error ?? '-'}`, `Çalıştırılamadı: ${r.error ?? '-'}`));
       continue;
     }
-    md.push(L(`Agreement: **${r.agreementPct}%**`, `Uyum: **${r.agreementPct}%**`), '', L('| Metric | Internal model | Real ArduCopter | Difference | Agreement |', '| Metrik | İç model | Gerçek ArduCopter | Fark | Uyum |'), '| :--- | ---: | ---: | ---: | :---: |');
+    md.push(L(`Agreement: **${r.agreementPct}%**`, `Uyum: **${r.agreementPct}%**`), '', L(`| Metric | Internal model | Real ${fw} | Difference | Agreement |`, `| Metrik | İç model | Gerçek ${fw} | Fark | Uyum |`), '| :--- | ---: | ---: | ---: | :---: |');
     for (const c of r.comparisons) md.push(`| ${c.label} (${c.unit}) | ${c.internal ?? '—'} | ${c.real ?? '—'} | ${c.delta ?? '—'} | ${c.agree ? '✓' : '✗'} |`);
-    md.push(`| Son mod | ${r.internal?.finalMode} | ${r.real?.finalMode} | | |`);
+    md.push(L(`| Last mode | ${r.internal?.finalMode} | ${r.real?.finalMode} | | |`, `| Son mod | ${r.internal?.finalMode} | ${r.real?.finalMode} | | |`));
     if (r.notMapped.length) md.push('', L(`Unmatched items (also off in the internal model for a fair comparison): ${r.notMapped.join('; ')}`, `Eşlenemeyen öğeler (adil kıyas için iç modelde de kapalı): ${r.notMapped.join('; ')}`));
     if (r.events.length) md.push('', ...r.events.map((e) => `- ${e}`));
   }
@@ -685,6 +795,7 @@ export async function runSitlFidelityBenchmark(options: {
     ok: done.length > 0,
     overallAgreementPct: overall,
     verdict,
+    vehicleClass,
     connection,
     scenarios: results,
     findings,

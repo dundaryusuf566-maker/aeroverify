@@ -82,6 +82,11 @@ struct ScenarioConfig {
   double targetEastM = 0.0;
   double targetAltM = 20.0;
 
+  // Fixed-wing only: AIRSPEED_CRUISE override (0 = model default 22 m/s) and an optional initial heading
+  // (degrees from north; -999 = head for the first target). Used by the ArduPlane fidelity benchmark.
+  double fixedWingCruiseMps = 0.0;
+  double startHeadingDeg = -999.0;
+
   // Optional attitude step response test
   double stepRollDeg = 0.0;
   double stepStartS = 3.0;

@@ -132,6 +132,9 @@ export function sanitizeScenarioInput(raw: Record<string, unknown>): Record<stri
     'windShearMpsPer10m',
     'geofenceRadiusM',
     'geofenceMaxAltM',
+    // fixed-wing only (ArduPlane fidelity benchmark): true cruise airspeed and initial heading
+    'fixedWingCruiseMps',
+    'startHeadingDeg',
   ];
 
   for (const key of numericKeys) {

@@ -4,6 +4,7 @@
  */
 import { crc16Mcrf4xx, CRC_EXTRA_TABLE, MSG_NAME_TABLE } from './mavlink_protocol.ts';
 import { normalizeAirframeType } from './ci_gate.ts';
+import { ARDUPLANE_ROLL_DEFAULTS, clampPlaneParam, planeGainRatiosFromPid } from './plane_gains.ts';
 
 export function inspectMavlinkHexFrame(hexInput: string): Record<string, unknown> {
   const cleaned = String(hexInput ?? '').replace(/\s+/g, '').toUpperCase();
@@ -48,6 +49,52 @@ export function inspectMavlinkHexFrame(hexInput: string): Record<string, unknown
   };
 }
 
+/**
+ * ArduPlane .param text for the fixed-wing airframe: its own roll controller and failsafe codes, no copter
+ * ATC_/PSC_/WPNAV_/MOT_ lines. Same output as agent/ardupilot_export.py.
+ */
+function formatArduPlaneParams(
+  args: { scenarioId?: string; verdict?: string; score?: number; iterations?: number },
+  pid: Record<string, unknown>,
+  battAct: number,
+  optflow: boolean,
+  rangefinder: boolean
+): string {
+  const ratios = planeGainRatiosFromPid(pid);
+  const fence = ['CLAMP_RTL', 'AVOID_AND_CLAMP'].includes(String(pid.geofenceAction ?? 'NONE').toUpperCase());
+  const gate = Number(pid.ekfInnovationGate);
+  const battV = Number(pid.batteryFailsafeV);
+  return (
+    [
+      '# AeroVerify Closed-Loop Verified ArduPilot Parameters',
+      `# Airframe: fixed_wing | Scenario: ${args.scenarioId ?? 'custom'} | Verdict: ${args.verdict ?? 'VERIFIED'} | Score: ${args.score ?? 100}/100 | Iterations: ${args.iterations ?? 1}`,
+      '# Generated via AeroVerify MCP Control Plane',
+      // Values the fixed-wing model was calibrated with against ArduPlane SITL (core/sim/fixed_wing.hpp)
+      'AIRSPEED_CRUISE,22',
+      'AIRSPEED_MIN,10',
+      'AIRSPEED_MAX,30',
+      'ROLL_LIMIT_DEG,65',
+      'TECS_CLMB_MAX,5',
+      'TECS_SINK_MAX,5',
+      'WP_LOITER_RAD,80',
+      'WP_RADIUS,50',
+      'NAVL1_PERIOD,15',
+      '# Roll gains = ArduPlane defaults x AeroVerify ratio (bandwidth -> RLL2SRV_TCONST, damping -> RLL_RATE_P)',
+      ...Object.entries(ARDUPLANE_ROLL_DEFAULTS).map(([name, base]) => `${name},${clampPlaneParam(name, base * (ratios[name] ?? 1)).toFixed(4)}`),
+      `BATT_LOW_VOLT,${(Number.isFinite(battV) ? battV : 13.4).toFixed(2)}`,
+      // ArduPlane BATT_FS_LOW_ACT: 0 none, 1 RTL (a plane cannot land on the spot: LAND -> RTL)
+      `BATT_FS_LOW_ACT,${battAct === 0 ? 0 : 1}`,
+      `FLOW_TYPE,${optflow ? 1 : 0}`,
+      `EK3_VEL_I_GATE,${Math.round((Number.isFinite(gate) ? gate : 3.5) * 100)}`,
+      `RNGFND1_TYPE,${rangefinder ? 1 : 0}`,
+      `EK3_SRC1_POSZ,${rangefinder ? 2 : 1}`,
+      `FENCE_ENABLE,${fence ? 1 : 0}`,
+      `FENCE_TYPE,${fence ? 7 : 0}`,
+      `FENCE_ACTION,${fence ? 1 : 0}`,
+    ].join('\n') + '\n'
+  );
+}
+
 export function formatArdupilotParamsTs(args: {
   pid: Record<string, unknown>;
   scenarioId?: string;
@@ -80,18 +127,7 @@ export function formatArdupilotParamsTs(args: {
   if (af === 'hexacopter_heavy') {
     frameLines.push('FRAME_CLASS,2', 'FRAME_TYPE,1', 'MOT_THST_EXPO,0.68');
   } else if (af === 'fixed_wing') {
-    // Values the fixed-wing model was calibrated with against ArduPlane SITL (core/sim/fixed_wing.hpp)
-    frameLines.push(
-      'AIRSPEED_CRUISE,22',
-      'AIRSPEED_MIN,10',
-      'AIRSPEED_MAX,30',
-      'ROLL_LIMIT_DEG,65',
-      'TECS_CLMB_MAX,5',
-      'TECS_SINK_MAX,5',
-      'WP_LOITER_RAD,80',
-      'WP_RADIUS,50',
-      'NAVL1_PERIOD,15'
-    );
+    return formatArduPlaneParams(args, pid, battAct, optflow, rangefinder);
   } else if (af === 'vtol_quadplane') {
     frameLines.push('Q_ENABLE,1', 'Q_FRAME_CLASS,1', 'Q_FRAME_TYPE,1', 'Q_TRANSITION_MS,5000', 'AIRSPEED_CRUISE,13.5');
   } else {

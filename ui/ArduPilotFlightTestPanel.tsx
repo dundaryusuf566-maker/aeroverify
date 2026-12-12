@@ -20,6 +20,7 @@ interface FlightTestReportView {
   metrics: Record<string, number | boolean | null> | null;
   samples: Array<{ t: number; alt: number; n: number; e: number; roll: number; pitch: number; phase: string }>;
   markdown: string;
+  vehicleClass?: 'copter' | 'plane';
 }
 
 const SCENARIOS = [
@@ -38,8 +39,21 @@ const VERDICT_TONE: Record<FlightTestReportView['verdict'], string> = {
 const inputCls =
   'w-full px-2 py-1.5 rounded border border-ink-200 dark:border-ink-700 bg-ink-50 dark:bg-ink-950 font-mono text-[12px] text-ink-900 dark:text-ink-100';
 
-export const ArduPilotFlightTestPanel: React.FC<{ apiBase: string; onRefreshAudit?: () => void }> = ({ apiBase, onRefreshAudit }) => {
+export const ArduPilotFlightTestPanel: React.FC<{ apiBase: string; onRefreshAudit?: () => void; airframeType?: string }> = ({
+  apiBase,
+  onRefreshAudit,
+  airframeType,
+}) => {
   const [port, setPort] = useState(5762);
+  // Fixed-wing selected on the left → ArduPlane test; anything else → ArduCopter (auto reads the HEARTBEAT)
+  const [vehicle, setVehicle] = useState<'auto' | 'copter' | 'plane'>(airframeType === 'fixed_wing' ? 'plane' : 'auto');
+  React.useEffect(() => {
+    setVehicle(airframeType === 'fixed_wing' ? 'plane' : 'auto');
+  }, [airframeType]);
+  const [planeAltM, setPlaneAltM] = useState(50);
+  const [loiterS, setLoiterS] = useState(30);
+  const [stepAltM, setStepAltM] = useState(20);
+  const plane = vehicle === 'plane';
   const [takeoffAltM, setTakeoffAltM] = useState(10);
   const [hoverS, setHoverS] = useState(8);
   const [stepNorthM, setStepNorthM] = useState(5);
@@ -62,9 +76,12 @@ export const ArduPilotFlightTestPanel: React.FC<{ apiBase: string; onRefreshAudi
         body: JSON.stringify({
           transport: 'tcp',
           port,
-          takeoffAltM,
+          vehicle,
+          takeoffAltM: plane ? planeAltM : takeoffAltM,
           hoverS,
           stepNorthM,
+          loiterS,
+          stepAltM,
           paramSource,
           scenarioId,
           paramText: paramSource === 'custom' ? paramText : undefined,
@@ -89,11 +106,17 @@ export const ArduPilotFlightTestPanel: React.FC<{ apiBase: string; onRefreshAudi
     const altMax = Math.max(1, ...s.map((p) => p.alt));
     const nMin = Math.min(0, ...s.map((p) => p.n));
     const nMax = Math.max(1, ...s.map((p) => p.n));
+    const isPlane = report.vehicleClass === 'plane';
+    const bankMax = Math.max(10, ...s.map((p) => Math.abs(p.roll)));
     return {
       tMax,
       altMax,
+      isPlane,
       alt: buildSvgPolyline(s.map((p) => ({ x: p.t, y: p.alt })), 0, tMax, 0, altMax * 1.1, 560, 150),
-      north: buildSvgPolyline(s.map((p) => ({ x: p.t, y: p.n })), 0, tMax, nMin, nMax * 1.1, 560, 150),
+      // Copter: north position (step response). Plane: bank angle (loiter, turn entry)
+      second: isPlane
+        ? buildSvgPolyline(s.map((p) => ({ x: p.t, y: p.roll })), 0, tMax, -bankMax * 1.1, bankMax * 1.1, 560, 150)
+        : buildSvgPolyline(s.map((p) => ({ x: p.t, y: p.n })), 0, tMax, nMin, nMax * 1.1, 560, 150),
     };
   }, [report]);
 
@@ -117,19 +140,54 @@ export const ArduPilotFlightTestPanel: React.FC<{ apiBase: string; onRefreshAudi
         <div>
           <h3 className="text-sm font-semibold text-ink-900 dark:text-ink-100 inline-flex items-center gap-1.5">
             <PlaneTakeoff className="w-4 h-4 text-brand-600 dark:text-brand-400" aria-hidden="true" />
-            <span>{t('Real ArduCopter SITL flight test')}</span>
+            <span>{plane ? t('Real ArduPlane SITL flight test') : t('Real ArduCopter SITL flight test')}</span>
           </h3>
           <p className="text-xs text-ink-500 dark:text-ink-400 mt-0.5 max-w-3xl">
-            {t('Loads the gains AeroVerify verified into real ArduPilot firmware and flies it automatically: GUIDED → ARM → takeoff → hover → position step → LAND. In Mission Planner, start Multirotor from the')} <strong>SIMULATION</strong> {t('tab; Mission Planner uses 5760, AeroVerify connects to port')} <code className="font-mono text-[12px]">5762</code> {t('(or 5763).')}
+            {plane ? (
+              <>
+                {t('Loads the gains AeroVerify verified into real ArduPlane and flies it automatically: TAKEOFF mode (or the aircraft already circling) → loiter → altitude step → 500 m reposition → RTL. A plane cannot hover, so it is left circling home. In Mission Planner, start Plane from the')}{' '}
+                <strong>SIMULATION</strong> {t('tab; AeroVerify connects to port')} <code className="font-mono text-[12px]">5762</code> {t('(or 5763).')}
+              </>
+            ) : (
+              <>
+                {t('Loads the gains AeroVerify verified into real ArduPilot firmware and flies it automatically: GUIDED → ARM → takeoff → hover → position step → LAND. In Mission Planner, start Multirotor from the')}{' '}
+                <strong>SIMULATION</strong> {t('tab; Mission Planner uses 5760, AeroVerify connects to port')} <code className="font-mono text-[12px]">5762</code> {t('(or 5763).')}
+              </>
+            )}
           </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-[12px]">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-2 text-[12px]">
+        <label className="space-y-1">
+          <span className="text-ink-500">{t('Vehicle')}</span>
+          <select value={vehicle} disabled={busy} onChange={(e) => setVehicle(e.target.value as typeof vehicle)} className={inputCls}>
+            <option value="auto">{t('Detect automatically')}</option>
+            <option value="copter">ArduCopter</option>
+            <option value="plane">ArduPlane</option>
+          </select>
+        </label>
         <label className="space-y-1">
           <span className="text-ink-500">{t('SITL TCP port')}</span>
           <input type="number" min={1024} max={65535} value={port} disabled={busy} onChange={(e) => setPort(Number(e.target.value) || 5762)} className={inputCls} />
         </label>
+        {plane ? (
+          <>
+            <label className="space-y-1">
+              <span className="text-ink-500">{t('Loiter altitude (m)')}</span>
+              <input type="number" min={30} max={120} value={planeAltM} disabled={busy} onChange={(e) => setPlaneAltM(Number(e.target.value) || 50)} className={inputCls} />
+            </label>
+            <label className="space-y-1">
+              <span className="text-ink-500">{t('Loiter time (s)')}</span>
+              <input type="number" min={15} max={90} value={loiterS} disabled={busy} onChange={(e) => setLoiterS(Number(e.target.value) || 30)} className={inputCls} />
+            </label>
+            <label className="space-y-1">
+              <span className="text-ink-500">{t('Altitude step (m, 0 = none)')}</span>
+              <input type="number" min={0} max={40} value={stepAltM} disabled={busy} onChange={(e) => setStepAltM(Math.max(0, Number(e.target.value) || 0))} className={inputCls} />
+            </label>
+          </>
+        ) : (
+          <>
         <label className="space-y-1">
           <span className="text-ink-500">{t('Takeoff altitude (m)')}</span>
           <input type="number" min={2} max={30} value={takeoffAltM} disabled={busy} onChange={(e) => setTakeoffAltM(Number(e.target.value) || 10)} className={inputCls} />
@@ -142,6 +200,8 @@ export const ArduPilotFlightTestPanel: React.FC<{ apiBase: string; onRefreshAudi
           <span className="text-ink-500">{t('North step (m, 0 = none)')}</span>
           <input type="number" min={0} max={20} value={stepNorthM} disabled={busy} onChange={(e) => setStepNorthM(Math.max(0, Number(e.target.value) || 0))} className={inputCls} />
         </label>
+          </>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[12px]">
@@ -167,7 +227,9 @@ export const ArduPilotFlightTestPanel: React.FC<{ apiBase: string; onRefreshAudi
         )}
         {paramSource === 'custom' && (
           <label className="space-y-1 md:col-span-2">
-            <span className="text-ink-500">{t('NAME,VALUE lines (only ATC_ / PSC_ / WPNAV_ / ANGLE_MAX…)')}</span>
+            <span className="text-ink-500">
+              {plane ? t('NAME,VALUE lines (only RLL_RATE_ / PTCH_RATE_ / RLL2SRV_ / TECS_ / NAVL1_…)') : t('NAME,VALUE lines (only ATC_ / PSC_ / WPNAV_ / ANGLE_MAX…)')}
+            </span>
             <textarea rows={3} value={paramText} disabled={busy} onChange={(e) => setParamText(e.target.value)} className={inputCls} />
           </label>
         )}
@@ -186,7 +248,7 @@ export const ArduPilotFlightTestPanel: React.FC<{ apiBase: string; onRefreshAudi
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white disabled:opacity-60 cursor-pointer"
         >
           {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <PlaneTakeoff className="w-3.5 h-3.5" aria-hidden="true" />}
-          <span>{busy ? t('Flying… (≈ 1–2 min)') : t('Start flight test')}</span>
+          <span>{busy ? (plane ? t('Flying… (≈ 3–4 min)') : t('Flying… (≈ 1–2 min)')) : t('Start flight test')}</span>
         </button>
         {busy && <span className="text-ink-500" role="status">{t('You can watch the vehicle live on the Mission Planner map.')}</span>}
       </div>
@@ -231,7 +293,12 @@ export const ArduPilotFlightTestPanel: React.FC<{ apiBase: string; onRefreshAudi
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
               {[
                 { key: 'alt', title: t('Altitude (m)'), points: chart.alt, color: 'stroke-brand-500' },
-                { key: 'north', title: t('North position (m): step response'), points: chart.north, color: 'stroke-amber-500' },
+                {
+                  key: 'second',
+                  title: chart.isPlane ? t('Bank angle (°)') : t('North position (m): step response'),
+                  points: chart.second,
+                  color: 'stroke-amber-500',
+                },
               ].map((c) => (
                 <figure key={c.key} className="rounded border border-ink-200 dark:border-ink-800 p-2">
                   <figcaption className="text-[12px] text-ink-500 mb-1">

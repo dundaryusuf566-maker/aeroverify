@@ -44,13 +44,14 @@ inline void Simulation::updateControlFixedWing(double t) {
                                std::pow(clampVal(5.2 / std::max(0.5, cfg.pid.rollP), 0.25, 4.0), 0.25),
                            0.08, 1.6);
 
-  // Thrust available: battery derating × faulted motor (single propeller)
+  // Thrust available: battery derating × faulted motor (single propeller). A full pack gives the nominal
+  // thrust the model was calibrated with (ArduPlane SITL thrust does not rise with pack voltage); only sag derates.
   double eff = 1.0;
   if (motorFaultNow) {
     eff = cfg.pid.motorCompensationEnabled ? std::min(1.0, motorEff[cfg.motorFaultIdx] + 0.10)
                                            : motorEff[cfg.motorFaultIdx];
   }
-  fwIn.thrustScale = thrustDerate * eff;
+  fwIn.thrustScale = std::min(1.0, thrustDerate) * eff;
 
   fwIn.bankOverride = false;
   if (inStepWindow) {

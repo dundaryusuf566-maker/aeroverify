@@ -246,6 +246,9 @@ export interface TelemetrySample {
   airspeedMps?: number;
   groundspeedMps?: number;
   climbMps?: number;
+  /** NAV_CONTROLLER_OUTPUT (#62): bank/pitch the navigation controller demands. */
+  navRollDeg?: number;
+  navPitchDeg?: number;
   servoPwm?: number[];
   gpsFix?: number;
   satellites?: number;
@@ -460,6 +463,10 @@ export class MavlinkLink extends EventEmitter {
         break;
       case 36:
         this.latest.servoPwm = f.servoPwm as number[];
+        break;
+      case 62:
+        this.latest.navRollDeg = Number(f.navRollDeg);
+        this.latest.navPitchDeg = Number(f.navPitchDeg);
         break;
       case 74:
         this.latest.throttlePct = Number(f.throttlePct);

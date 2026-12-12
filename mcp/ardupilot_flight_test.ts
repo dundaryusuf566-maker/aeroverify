@@ -83,6 +83,10 @@ export interface FlightTestReport {
   params: ParamChange[];
   paramsRestored: boolean;
   metrics: FlightTestMetrics | null;
+  /** 'copter' (ArduCopter hover test) or 'plane' (ArduPlane loiter test, see plane_flight_test.ts). */
+  vehicleClass?: 'copter' | 'plane';
+  /** Fixed-wing metrics (plane tests only). */
+  planeMetrics?: import('./plane_flight_test.ts').PlaneFlightMetrics | null;
   checks: FlightTestCheck[];
   samples: Array<{ t: number; alt: number; n: number; e: number; roll: number; pitch: number; phase: string }>;
   abortReason?: string;
@@ -617,6 +621,7 @@ function buildReport(input: {
     params: input.params,
     paramsRestored: input.paramsRestored,
     metrics,
+    vehicleClass: 'copter',
     checks,
     samples,
     abortReason: input.abortReason,

@@ -35,6 +35,13 @@ inline ScenarioConfig parseConfigFromJson(const std::string& rawJson) {
   sc.targetEastM = clampVal(root.get("targetEastM").asDouble(sc.targetEastM), -3000.0, 3000.0);
   sc.targetAltM = clampVal(root.get("targetAltM").asDouble(sc.targetAltM), 2.0, 150.0);
 
+  sc.fixedWingCruiseMps = root.get("fixedWingCruiseMps").asDouble(0.0) > 0.0
+                              ? clampVal(root.get("fixedWingCruiseMps").asDouble(0.0), 12.0, 30.0)
+                              : 0.0;
+  {
+    const double hdg = root.get("startHeadingDeg").asDouble(-999.0);
+    sc.startHeadingDeg = (hdg >= -360.0 && hdg <= 360.0) ? hdg : -999.0;
+  }
   sc.stepRollDeg = clampVal(root.get("stepRollDeg").asDouble(sc.stepRollDeg), -35.0, 35.0);
   sc.stepStartS = clampVal(root.get("stepStartS").asDouble(sc.stepStartS), 0.5, 40.0);
   sc.stepDurationS = clampVal(root.get("stepDurationS").asDouble(sc.stepDurationS), 0.5, 20.0);

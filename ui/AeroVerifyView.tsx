@@ -1984,6 +1984,7 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                 {/* Real ArduCopter firmware-in-the-loop flight test (Mission Planner SITL over TCP) */}
                 <ArduPilotFlightTestPanel
                   apiBase={apiBase}
+                  airframeType={selectedAirframe}
                   onRefreshAudit={() => {
                     void fetch(`${apiBase}/api/aeroverify/status`)
                       .then((r) => r.json())
@@ -1994,7 +1995,7 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                   }}
                 />
                 {/* Internal kernel vs real ArduCopter fidelity benchmark */}
-                <SitlFidelityPanel apiBase={apiBase} />
+                <SitlFidelityPanel apiBase={apiBase} airframeType={selectedAirframe} />
                 <ExternalSitlAndLogsPanel
                   apiBase={apiBase}
                   activeReport={report}
