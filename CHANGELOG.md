@@ -1,5 +1,30 @@
 # Değişiklik Günlüğü
 
+## 1.14.0: Tek adımda kurulum ve kurulumsuz taşınabilir paket
+
+### Kullanıcılar için: taşınabilir paket
+- `AeroVerify-<sürüm>-windows-x64.zip` indirilip açıldıktan sonra **`AeroVerify.cmd`** çift tıklanıyor. Node.js, Python ve derleyici gerekmiyor.
+- Paketin içinde şunlar var: sunucunun esbuild ile tek dosyaya paketlenmiş hâli, Node.js, CPython'un Windows gömülü (embeddable) dağıtımı, derlenmiş C++ çekirdeği ve arayüz.
+- `npm run package -- --smoke` paketi oluşturuyor. Ardından paketi kaynak klasörden bağımsız başlatıp arayüzü, C++ çekirdeğini ve Python ajanını deniyor.
+- `.github/workflows/release.yml`: `v*` etiketi gönderildiğinde Windows ve Linux paketlerini üretip GitHub Releases'a ekliyor.
+
+### Geliştiriciler için: tek adımda başlatıcı
+- **`AeroVerify.cmd`** (Windows) ve **`aeroverify.sh`** (Linux/macOS) eklendi. Node.js yoksa `winget` ile kurmayı öneriyor.
+- **`scripts/aeroverify.mjs`** eksik Python'u ve C++ derleyicisini (WinLibs; MSYS2 gerekmez) `winget` ile kurmayı öneriyor ve kurulumdan sonra PATH'i yeniliyor.
+- `npm ci`, çekirdek ve arayüz derlemesini yalnızca kaynak değiştiyse çalıştırıyor.
+- İlk açılışta masaüstü kısayolu öneriyor, sunucuyu başlatıyor ve tarayıcıyı açıyor.
+- AeroVerify zaten açıksa yalnızca tarayıcıyı açıyor. Port doluysa sonraki boş portu seçiyor.
+- `doctor` komutu hiçbir şeyi değiştirmeden eksikleri raporluyor.
+- `npm run launch`, `npm run setup` ve `npm run doctor` komutları eklendi. `--yes` seçeneği onay sormadan kuruyor.
+
+### Düzeltmeler
+- Sunucu arayüz klasörünü kendi konumuna göre değil proje köküne göre buluyor (paketlenmiş sunucu için gerekliydi).
+- Python ajanı kardeş modüllerini izole yorumlayıcıda da (gömülü Python) bulabiliyor.
+
+### Belgeler ve testler (136 → 144)
+- **`KURULUM.md`**: adım adım kurulum ve sorun giderme rehberi. README'ye "Install in one step" bölümü eklendi.
+- 8 başlatıcı testi eklendi: sürüm ayrıştırma, Windows PATH yenileme, WinLibs ve Python yolları, `.env` okuma, paket algılama, `doctor`.
+
 ## 1.13.1: Büyük dosyalar bölündü (davranış değişikliği yok)
 
 ### Neden

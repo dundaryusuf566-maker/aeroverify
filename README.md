@@ -4,6 +4,16 @@
 
 Instead of generating unverified text, AeroVerify executes real closed-loop verification inside a compiled **400 Hz 6-DoF RK4 multi-physics SITL kernel**, synthesizes and validates genuine **bidirectional MAVLink v2** binary packets (`0xFD`, X.25 CRC-16/MCRF4XX), diagnoses physical failure modes, converges PID/failsafe parameters across four airframes (**Quadcopter X4**, **Hexacopter H6 Heavy**, **Fixed-Wing**, **VTOL QuadPlane**), and exports SITL-verified **ArduPilot `.param`**, **QGroundControl PX4 `.params` (TSV)**, **QGC `WPL 110` (`.waypoints`)**, **`.tlog`**, **JUnit XML**, and **GitHub Actions CI/CD** artifacts.
 
+## Install in one step
+
+| You want to… | Do this |
+| :--- | :--- |
+| **Use it** (nothing installed) | Download `AeroVerify-<version>-windows-x64.zip` from **Releases**, extract, double-click **`AeroVerify.cmd`**. Node.js, Python, the kernel and the UI are inside. |
+| **Develop it** (Windows) | `git clone` → double-click **`AeroVerify.cmd`**. Missing Node.js / Python / C++ compiler are offered via `winget`, then it builds, starts and opens the browser. |
+| **Develop it** (Linux / macOS) | `git clone` → `sh aeroverify.sh` |
+
+Step-by-step guide in Turkish, troubleshooting and how to build the portable package: **[KURULUM.md](KURULUM.md)**.
+
 ---
 
 ## Highlights & Capabilities
@@ -13,9 +23,9 @@ Instead of generating unverified text, AeroVerify executes real closed-loop veri
 | **Multi-Physics SITL & MAVLink v2 Kernel** | **C++20** (`g++ -O3`) | 400 Hz RK4 6-DoF dynamics, 4 airframes (`MAV_TYPE 2/13/1/22`), cascaded PID + AirMode, Dryden wind/gust/shear, LiPo sag, GPS/EKF2-Lite, motor/baro/compass faults, multi-waypoint + cylindrical geofence/NFZ avoidance, 16-message MAVLink v2 binary codec | **50 / 50** |
 | **Closed-Loop Verification Agent** | **Python 3.10+** | 6 deterministic failure scenarios, root-cause diagnosis, iterative PID/failsafe convergence, independent Python MAVLink CRC-16/MCRF4XX verification, airframe-specific ArduPilot `.param` generation | **10 / 10** |
 | **MCP Control Plane & Bridges** | **TypeScript / Node.js** | **29 MCP tools + 3 MCP resources** (JSON-RPC 2.0, MCP `2024-11-05`…`2025-06-18` negotiated, HTTP & `stdio`), persistent disk-backed regression archive & historical diff, 3D terrain DEM/AGL/obstacle verifier, open-loop Bode + 400 Hz Radix-2 FFT harmonic notch designer, 2–5 UAV swarm deconfliction, 5-step autonomous pipeline, CI/CD release gate (`0`/`1` exit code + JUnit XML), **real ArduCopter SITL flight test & sim-to-firmware fidelity benchmark (Mission Planner, TCP)**, PX4/ArduPilot loopback UDP/TCP bridge, `.bin`/`.ulg`/`.tlog` binary log analyzer, parallel Monte Carlo P05/P50/P95 | **56 / 56** |
-| **Operator Console & 3D Visualization** | **React 19 + Three.js + SVG** | 7-tab engineering console, 3-mode WebGL 3D Replay (Single-UAV, Multi-UAV Swarm, 3D Terrain DEM & Obstacles with live LiDAR AGL beam), interactive 2D NED Mission/NFZ planner, Bode & FFT charts, Release Trend & Historical Diff viewer, AI agent workbench with slash commands | **20 / 20** |
+| **Operator Console & 3D Visualization** | **React 19 + Three.js + SVG** | 7-tab engineering console, 3-mode WebGL 3D Replay (Single-UAV, Multi-UAV Swarm, 3D Terrain DEM & Obstacles with live LiDAR AGL beam), interactive 2D NED Mission/NFZ planner, Bode & FFT charts, Release Trend & Historical Diff viewer, AI agent workbench with slash commands; one-step launcher & portable package | **28 / 28** |
 
-> **Total Automated Test Coverage:** **136 / 136 passing tests** across C++20 (`50`), Python (`10`), MCP/HTTP/MAVLink control plane (`56`) and UI math + agent tooling (`20`), plus 2 opt-in tests against a **real ArduCopter SITL** (`AEROVERIFY_SITL_TCP_PORT=5762`). MAVLink wire fixtures are cross-checked against **pymavlink**. CI runs the full suite on **Linux and Windows** (`.github/workflows/ci.yml`).
+> **Total Automated Test Coverage:** **144 / 144 passing tests** across C++20 (`50`), Python (`10`), MCP/HTTP/MAVLink control plane (`56`) and UI math + agent tooling + launcher (`28`), plus 2 opt-in tests against a **real ArduCopter SITL** (`AEROVERIFY_SITL_TCP_PORT=5762`). MAVLink wire fixtures are cross-checked against **pymavlink**. CI runs the full suite on **Linux and Windows** (`.github/workflows/ci.yml`).
 
 ---
 
@@ -86,8 +96,14 @@ aeroverify/
 ├── vite.config.ts                   # Vite + Tailwind CSS v4 configuration
 ├── tsconfig.json                    # Standalone TypeScript config
 ├── .env.example                     # Optional host/token/runtime/Gemini settings (all optional)
-├── .github/workflows/ci.yml         # Linux + Windows CI: typecheck, 136 tests, build, CI gate
+├── .github/workflows/ci.yml         # Linux + Windows CI: typecheck, 144 tests, build, CI gate
+├── AeroVerify.cmd                   # Windows: double-click to set up (winget) + start + open the browser
+├── aeroverify.sh                    # Linux / macOS equivalent
+├── KURULUM.md                       # Installation & troubleshooting guide (Turkish)
+├── .github/workflows/release.yml    # Tag v* → portable Windows/Linux packages on GitHub Releases
 ├── scripts/
+│   ├── aeroverify.mjs               # Launcher: setup / start / doctor / shortcut (Node built-ins only)
+│   ├── package.mjs                  # Portable package: esbuild server bundle + Node + embeddable Python + smoke test
 │   ├── build-core.mjs               # Cross-platform C++20 kernel build (no make needed; Windows-safe)
 │   └── test-agent.ts                # Cross-platform Python test runner (python3 / python / py -3)
 ├── core/                            # C++20 400 Hz SITL & MAVLink v2 kernel
@@ -293,8 +309,10 @@ Protocol notes: the server negotiates MCP `2024-11-05`, `2025-03-26` and `2025-0
 
 ## Quick Start & Testing
 
+The launcher (`AeroVerify.cmd` / `sh aeroverify.sh` / `npm run launch`) does all of the below for you; the manual steps are here for reference.
+
 ### Prerequisites
-- **Node.js 20+** and **npm**
+- **Node.js 20.6+** and **npm**
 - **A C++20 compiler**: `g++` 10+ or `clang++` 12+ (`make` is *not* required)
 - **Python 3.10+** (standard library only — zero pip dependencies required)
 
@@ -303,7 +321,7 @@ Protocol notes: the server negotiates MCP `2024-11-05`, `2025-03-26` and `2025-0
 ```bash
 npm install
 npm run build:core   # Compiles the C++20 400 Hz SITL kernel (-O3), cross-platform
-npm test             # C++20 (50) + Python (10) + MCP/HTTP/MAVLink (56) + UI (20) = 136 tests
+npm test             # C++20 (50) + Python (10) + MCP/HTTP/MAVLink (56) + UI/launcher (28) = 144 tests
 npm run dev          # Operator console on http://localhost:3001
 ```
 
@@ -317,19 +335,19 @@ Open `http://localhost:3001`. The header status chip turns green when the kernel
 | `npm run test:core` | Builds and runs the 50 C++20 kernel tests |
 | `npm run test:agent` | Runs the 10 Python agent tests with the auto-detected interpreter |
 | `npm run test:mcp` | 56 MCP / HTTP / MAVLink / fidelity / archive / terrain / frequency tests (+ 2 real SITL tests on ports N and N+1 when `AEROVERIFY_SITL_TCP_PORT` is set) |
-| `npm run test:ui` | 20 UI math & agent-tooling tests using real kernel reports |
+| `npm run test:ui` | 20 UI math & agent-tooling tests using real kernel reports + 8 launcher tests |
 | `npm test` (`test:all`) | Everything above, in order |
 | `npm run typecheck` | `tsc` strict type-check of UI, MCP, scripts and server |
 | `npm run check` | typecheck + all tests + production build (what CI runs) |
 | `npm run ci:gate -- --help` | Multi-airframe release gate (exit `0`/`1`, JUnit XML, optional workflow YAML) |
 | `npm run mcp:stdio` | stdio MCP server for Claude Desktop / Cursor / Gemini CLI |
 | `npm run build` / `npm start` | Production bundle (three.js code-split) / serve it |
+| `npm run launch` / `npm run setup` / `npm run doctor` | One-step launcher: set up what is missing, start, open the browser / only set up / only report |
+| `npm run package -- --smoke` | Portable, install-free package for this OS in `release/` (bundled Node + embeddable Python on Windows), smoke-tested from its own folder |
 
 ### Windows Setup
 
-1. Install **Node.js 20+** (nodejs.org) and **Python 3.10+** (python.org — tick *“Add python.exe to PATH”*).
-2. Install a C++20 compiler, e.g. **MSYS2** → `pacman -S mingw-w64-ucrt-x86_64-gcc`, then add `C:\msys64\ucrt64\bin` to `PATH`.
-3. In PowerShell: `npm install`, `npm run build:core`, `npm test`, `npm run dev`.
+Double-click `AeroVerify.cmd`: it offers to install whatever is missing with `winget` (`OpenJS.NodeJS.LTS`, `Python.Python.3.12`, `BrechtSanders.WinLibs.POSIX.UCRT` — no MSYS2 needed), then runs `npm ci`, builds the kernel and the UI only when their sources changed, offers a desktop shortcut and opens the browser. Manual route: install Node.js 20.6+, Python 3.10+ (tick *“Add python.exe to PATH”*) and a C++20 compiler (WinLibs or MSYS2 `mingw-w64-ucrt-x86_64-gcc`), then `npm install`, `npm run build:core`, `npm test`, `npm run dev`.
 
 The build script produces `sitl_kernel.exe` (statically linked, so it runs outside the MSYS2 shell), the server and the Python agent detect it automatically, the interpreter is resolved as `python` → `py -3` → `python3`, and all Python↔Node pipes are forced to UTF-8 so Turkish text is never garbled by the console code page. Override detection with `AEROVERIFY_PYTHON` / `AEROVERIFY_KERNEL` when needed.
 

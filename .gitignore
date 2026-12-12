@@ -24,3 +24,5 @@ aeroverify-junit.xml
 Thumbs.db
 .vscode/
 .idea/
+release/
+.aeroverify-launcher.json

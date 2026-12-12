@@ -1,6 +1,6 @@
 {
   "name": "aeroverify-hybrid",
-  "version": "1.13.1",
+  "version": "1.14.0",
   "private": true,
   "type": "module",
   "description": "Closed-Loop Multi-Physics MAVLink/SITL Verification Agent + MCP Control Plane (C++20 + Python 3.11 + TypeScript + React)",
@@ -10,7 +10,7 @@
     "test:core": "node scripts/build-core.mjs --test",
     "test:agent": "tsx scripts/test-agent.ts",
     "test:mcp": "tsx --test mcp/control_plane.test.ts mcp/frequency_analyzer.test.ts mcp/terrain_obstacle.test.ts mcp/regression_archive.test.ts mcp/http_server.test.ts mcp/mavlink_link.test.ts mcp/sitl_fidelity.test.ts",
-    "test:ui": "tsx --test ui/ui_math.test.ts",
+    "test:ui": "tsx --test ui/ui_math.test.ts scripts/aeroverify.test.mjs",
     "test:all": "npm run test:core && npm run test:agent && npm run test:mcp && npm run test:ui",
     "test": "npm run test:all",
     "typecheck": "tsc -p .",
@@ -19,7 +19,11 @@
     "mcp:stdio": "tsx mcp/stdio_server.ts",
     "dev": "tsx server.ts",
     "build": "vite build",
-    "start": "tsx server.ts --production"
+    "start": "tsx server.ts --production",
+    "setup": "node scripts/aeroverify.mjs setup",
+    "doctor": "node scripts/aeroverify.mjs doctor",
+    "launch": "node scripts/aeroverify.mjs start",
+    "package": "node scripts/package.mjs"
   },
   "dependencies": {
     "@google/genai": "^1.30.0",
@@ -39,6 +43,7 @@
     "@types/react-dom": "^19.0.0",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^4.4.1",
+    "esbuild": "^0.28.2",
     "tailwindcss": "^4.1.4",
     "typescript": "^5.8.2",
     "vite": "^6.2.0"

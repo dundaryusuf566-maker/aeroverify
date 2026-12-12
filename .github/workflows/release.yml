@@ -1,0 +1,56 @@
+# Builds the portable, install-free AeroVerify packages and attaches them to a GitHub Release.
+# Trigger: push a version tag (git tag v1.14.0 && git push origin v1.14.0) or run it manually.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    name: package (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Kernel tests
+        run: npm run test:core
+
+      # Builds kernel + UI, bundles the server, adds Node (and on Windows the embeddable Python),
+      # then starts the package from its own folder and exercises UI, kernel and Python agent.
+      - name: Build portable package (+ smoke test)
+        run: npm run package -- --smoke
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AeroVerify-${{ matrix.os }}
+          path: |
+            release/*.zip
+            release/*.tar.gz
+          if-no-files-found: error
+
+      - name: Attach to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/*.zip
+            release/*.tar.gz
+          generate_release_notes: true

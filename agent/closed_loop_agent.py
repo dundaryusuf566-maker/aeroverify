@@ -21,6 +21,12 @@ try:
     from .ardupilot_export import generate_ardupilot_params
     from .mavlink_inspector import audit_mavlink_stream
 except ImportError:
+    # Run as a script: make the sibling modules importable even under an isolated interpreter
+    # (the portable package ships Python's embeddable distribution, whose ._pth file does not add
+    # the script directory to sys.path).
+    _AGENT_DIR = str(Path(__file__).resolve().parent)
+    if _AGENT_DIR not in sys.path:
+        sys.path.insert(0, _AGENT_DIR)
     from ardupilot_export import generate_ardupilot_params
     from mavlink_inspector import audit_mavlink_stream
 

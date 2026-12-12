@@ -28,8 +28,7 @@ import {
   type MissionWaypointInput,
   type TelemetryExportSample,
 } from './mcp/control_plane.ts';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+import { AEROVERIFY_ROOT } from './mcp/runtime.ts';
 
 // ---------------------------------------------------------------------------
 // Configuration (all optional – see .env.example)
@@ -512,13 +511,14 @@ export async function createApp(httpServer?: http.Server): Promise<express.Expre
   if (!IS_PRODUCTION) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      root: __dirname,
+      root: AEROVERIFY_ROOT,
       server: { middlewareMode: true, hmr: httpServer ? { server: httpServer } : false },
       appType: 'spa',
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(__dirname, 'dist');
+    // AEROVERIFY_ROOT (not __dirname) so the bundled server of the portable package finds the UI too
+    const distDir = path.resolve(AEROVERIFY_ROOT, 'dist');
     app.use(express.static(distDir, { index: false, maxAge: '1h' }));
     app.get('*', (_req, res) => {
       const idx = path.join(distDir, 'index.html');
