@@ -43,12 +43,19 @@ inline void Simulation::updatePowerAndFailsafes(double t) {
   }
   wingLiftN = wingLiftUnload * mass * kGravity;
 
+  if (fixedWing) {
+    // Single pusher/puller motor: avionics + propulsion current, quadratic in throttle (≈ 8 A cruise, 32 A full)
+    const double u = clampVal(fws.throttle, 0.0, 1.0);
+    currentA = 2.0 + 30.0 * u * u;
+    wingLiftN = 0.0;
+  } else {
   double sumMotorPower = 0.0;
   for (int i = 0; i < 4; ++i) {
     const double u = clampVal(st.motor[i], 0.0, 1.0);
     sumMotorPower += (1.1 + 11.4 * u * u * u) * (1.0 + 0.018 * airSpeedRel);
   }
   currentA = 2.0 + sumMotorPower * af.powerDrawScale;  // Avionics + airframe-scaled propulsion draw
+  }
   const double voc = cfg.batteryCells * lipoCellVoc(soc);
   batteryV = std::max(cfg.batteryCells * 2.5, voc - currentA * cfg.internalResistanceOhm);
 

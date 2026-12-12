@@ -13,6 +13,7 @@
 #include "sim_flight_mode.hpp"
 #include "sim_control.hpp"
 #include "sim_dynamics.hpp"
+#include "sim_fixed_wing.hpp"
 #include "sim_telemetry.hpp"
 #include "sim_termination.hpp"
 
@@ -149,6 +150,28 @@ inline Simulation::Simulation(const ScenarioConfig& config)
   nfzAvoidLogged = false;
   report.metrics.waypointsTotal = static_cast<int>(cfg.waypoints.size());
 
+  // Fixed-wing: start in level cruise flight at AIRSPEED_CRUISE, heading for the first target
+  fixedWing = (af.id == "fixed_wing");
+  if (fixedWing) {
+    mass = fwp.massKg + cfg.payloadMassKg;
+    const double firstN = cfg.waypoints.empty() ? cfg.targetNorthM : cfg.waypoints.front().northM;
+    const double firstE = cfg.waypoints.empty() ? cfg.targetEastM : cfg.waypoints.front().eastM;
+    fws.heading = std::atan2(firstE - cfg.startEastM, firstN - cfg.startNorthM);
+    fws.airspeed = fwp.cruiseAirspeed;
+    fws.throttle = clampVal(fwLevelThrottle(fwp, fws.airspeed, 0.0), 0.0, 1.0);
+    fws.hDemand = cfg.startAltM;
+    st.yaw = fws.heading;
+    st.roll = 0.0;
+    st.pitch = fwp.trimPitchDeg * kDegToRad;
+    st.vn = fws.airspeed * std::cos(fws.heading) + cfg.windNorthMps;
+    st.ve = fws.airspeed * std::sin(fws.heading) + cfg.windEastMps;
+    st.vd = 0.0;
+    st.p = st.q = st.r = 0.0;
+    st.motor = {fws.throttle, 0.0, 0.0, 0.0};
+    rollCmdFilt = 0.0;
+    pitchCmdFilt = st.pitch;
+  }
+
   pushEvent(0.0, "INFO", "ARMED", "SITL " + af.label + " armed; MAVLink v2 stream active");
   if (!cfg.waypoints.empty()) {
     pushMissionFrame(
@@ -253,6 +276,11 @@ inline void Simulation::finalizeMetrics() {
   const double goalN = cfg.waypoints.empty() ? cfg.targetNorthM : cfg.waypoints.back().northM;
   const double goalE = cfg.waypoints.empty() ? cfg.targetEastM : cfg.waypoints.back().eastM;
   report.metrics.finalGoalDistM = std::hypot(goalN - st.n, goalE - st.e);
+  if (fixedWing) {
+    // A fixed-wing "holds" a point by circling it: count the distance outside its loiter circle
+    const double onStationM = fwLoiterRadius(fwp.loiterRadiusM, fws.airspeed) + 25.0;
+    report.metrics.finalGoalDistM = std::max(0.0, report.metrics.finalGoalDistM - onStationM);
+  }
   report.metrics.maxHorizontalErrorM = std::max(report.metrics.maxEkfDriftM,
                                                 (std::fabs(goalN - cfg.startNorthM) < 0.1 && cfg.waypoints.empty())
                                                     ? std::hypot(st.n - goalN, st.e - goalE)

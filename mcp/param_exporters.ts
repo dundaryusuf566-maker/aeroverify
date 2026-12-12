@@ -80,7 +80,18 @@ export function formatArdupilotParamsTs(args: {
   if (af === 'hexacopter_heavy') {
     frameLines.push('FRAME_CLASS,2', 'FRAME_TYPE,1', 'MOT_THST_EXPO,0.68');
   } else if (af === 'fixed_wing') {
-    frameLines.push('AIRSPEED_CRUISE,14.5', 'AIRSPEED_MIN,9.0', 'LIM_ROLL_CD,3800', 'TECS_CLMB_MAX,5.0');
+    // Values the fixed-wing model was calibrated with against ArduPlane SITL (core/sim/fixed_wing.hpp)
+    frameLines.push(
+      'AIRSPEED_CRUISE,22',
+      'AIRSPEED_MIN,10',
+      'AIRSPEED_MAX,30',
+      'ROLL_LIMIT_DEG,65',
+      'TECS_CLMB_MAX,5',
+      'TECS_SINK_MAX,5',
+      'WP_LOITER_RAD,80',
+      'WP_RADIUS,50',
+      'NAVL1_PERIOD,15'
+    );
   } else if (af === 'vtol_quadplane') {
     frameLines.push('Q_ENABLE,1', 'Q_FRAME_CLASS,1', 'Q_FRAME_TYPE,1', 'Q_TRANSITION_MS,5000', 'AIRSPEED_CRUISE,13.5');
   } else {

@@ -1,5 +1,42 @@
 # Değişiklik Günlüğü
 
+## 1.17.0: Sabit kanat, gerçek ArduPlane SITL'e göre kalibre edildi
+
+Sabit kanat gövdesi artık çok rotorlu gibi davranan yaklaşık bir model değil. Gerçek ArduPlane SITL'de ölçülen uçuşlara göre ayarlanmış, ayrı bir uçak modeli var.
+
+### Yeni uçak modeli (`core/sim/fixed_wing.hpp`)
+- Koordineli dönüş yapan nokta kütle modeli: L1 seyrüsefer (NAVL1_PERIOD 15), TECS irtifa/hız kontrolü, yatış hız sınırı, gaz gecikmesi, enerji denklemiyle hava hızı.
+- Uçak havada duramaz: hedefe varınca saat yönünde daire çizer (WP_LOITER_RAD 80). Ara yol noktalarında daire çizmez, 50 m yatay ve 8 m dikey yarıçapta noktayı yakalayıp bir sonrakine geçer.
+- Çok rotorlu senaryolar uçak için ölçekleniyor: mesafeler ×10, geofence ×14, süre ×2,5 (en çok 120 s).
+- Uçağa özgü arıza tepkileri: düşük pilde iniş yerine eve dönüş (RTL); GPS ve EKF arızasında iniş yerine daire (`GPS_LOSS_CIRCLE`, `EKF_FAILSAFE_CIRCLE`).
+- Uçuş yasağı bölgesi için yeni kaçınma: rota bölgeye 30 m'den fazla yaklaşırsa geofence içinde kalan taraftan bir sapma noktası seçiliyor.
+- Kütle 2,25 → 2,00 kg (SITL uçağıyla aynı). Akım modeli gaza göre.
+- Çok rotorlu ve VTOL çıktıları değişmedi: 33 altın girdi önceki sürümle bayt bayt aynı.
+
+### Kalibrasyon (`calibration/arduplane_sitl_reference.json`)
+- Yeni MCP aracı **`probe_arduplane_sitl`** (araç sayısı 29 → 30). Mission Planner veya `sim_vehicle.py` ile açılmış bir ArduPlane SITL'e bağlanıp ölçüm uçuşu yapıyor:
+  - `takeoff_wind`: kalkış, bacak uçuşu, rüzgarsız ve 8 m/s yan rüzgarlı daire.
+  - `performance`: 16/22/28 m/s'de düz daire, tırmanma ve alçalma.
+- Modelin SITL'e göre farkı:
+  - 16/22/28 m/s düz dairede yarıçap ±0,4 m, yatış ±0,2°, gaz ±0,1 puan.
+  - Tırmanma ve alçalma hızı 4,75 m/s; SITL'de 4,7 m/s.
+  - 8 m/s yan rüzgarda yarıçap 96 m; SITL'de 97,6 m.
+- MAVLink köprüsü uçağı tanıyor: ArduPlane uçuş modu tablosu, `COMMAND_INT` / `DO_REPOSITION`, VFR_HUD hava hızı.
+- Parametre dışa aktarımı ve PX4 karşılaştırması gerçek ArduPlane değerlerini kullanıyor: AIRSPEED_CRUISE 22, AIRSPEED_MIN 10, AIRSPEED_MAX 30, ROLL_LIMIT_DEG 65, TECS_CLMB_MAX 5, TECS_SINK_MAX 5, WP_LOITER_RAD 80, WP_RADIUS 50, NAVL1_PERIOD 15.
+
+### Arayüz
+- Sabit kanatta motor göstergesi dört çubuk yerine tek **Gaz** çubuğu.
+- Sabit kanat seçildiğinde senaryonun neden büyütüldüğünü anlatan kısa not.
+
+### Testler (151 → 159)
+- C++: 5 yeni uçak testi, SITL ölçümlerine karşı denetleniyor:
+  - üç hızda daire
+  - yan rüzgarda daire
+  - seyir gazı ve tırmanma sınırı
+  - uçağın asla havada durmaması
+  - 4/4 yol noktası, uçuş yasağı bölgesi ve geofence ihlali olmadan
+- MCP: 3 yeni test (çember uydurma, faz özeti, uçak mod tablosu).
+
 ## 1.16.0: Sunucu, çekirdek ve ajan da iki dilli
 
 Artık yalnızca arayüz değil, sunucunun ürettiği her metin de İngilizce (varsayılan) ve Türkçe.

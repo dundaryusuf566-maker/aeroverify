@@ -2,6 +2,7 @@
 
 // Preset verification scenarios.
 
+#include <algorithm>
 #include <string>
 #include "types.hpp"
 
@@ -16,6 +17,33 @@ inline std::string scenarioNameTr(const std::string& id, const std::string& engl
   if (id == "mission_geofence_rtl") return "Çoklu Waypoint Görevi, Geofence & Yasak Bölge Kaçınması";
   if (id == "nominal_hover") return "Nominal Uçuş & Referans Doğrulama";
   return englishName;
+}
+
+// Preset geometry is sized for multirotors (tens of metres). A fixed-wing cruising at 22 m/s with a ≈ 96 m
+// loiter circle needs the same mission stretched: horizontal distances × 10 (geofence × 14, so the turns at
+// the outer waypoints fit inside it) and the flight time × 2.5. Fault timings (gusts, GPS loss, motor/sensor
+// faults, roll step) stay as they are.
+constexpr double kFixedWingDistanceScale = 10.0;
+constexpr double kFixedWingFenceScale = 14.0;
+constexpr double kFixedWingTimeScale = 2.5;
+
+inline void scaleScenarioForFixedWing(ScenarioConfig& sc) {
+  const double k = kFixedWingDistanceScale;
+  sc.startNorthM *= k;
+  sc.startEastM *= k;
+  sc.targetNorthM *= k;
+  sc.targetEastM *= k;
+  for (auto& wp : sc.waypoints) {
+    wp.northM *= k;
+    wp.eastM *= k;
+  }
+  for (auto& z : sc.noFlyZones) {
+    z.centerNorthM *= k;
+    z.centerEastM *= k;
+    z.radiusM *= k;
+  }
+  sc.geofenceRadiusM *= kFixedWingFenceScale;
+  sc.durationS = std::min(120.0, sc.durationS * kFixedWingTimeScale);
 }
 
 inline ScenarioConfig presetScenario(const std::string& id) {

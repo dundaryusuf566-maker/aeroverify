@@ -52,6 +52,7 @@ import {
 } from './param_exporters.ts';
 import { runClosedLoopVerification, runSingleSitlMission } from './kernel_runner.ts';
 import { runMonteCarloStress } from './monte_carlo.ts';
+import { runArduPlaneSitlProbe } from './plane_sitl_probe.ts';
 import { L } from './i18n.ts';
 
 export async function executeCiVerificationGate(
@@ -520,6 +521,21 @@ export async function executeMcpTool(
         port,
         host: typeof args.host === 'string' ? args.host : '127.0.0.1',
         kernelRunner: runSingleSitlMission,
+      });
+      return report as unknown as Record<string, unknown>;
+    }
+
+    case 'probe_arduplane_sitl': {
+      const port = typeof args.port === 'number' ? args.port : 5762;
+      const bridge = getExternalSitlBridgeStatus();
+      if (bridge.connected && bridge.profile === 'ardupilot_tcp' && bridge.targetPort === port) {
+        disconnectExternalSitlBridge();
+      }
+      const report = await runArduPlaneSitlProbe({
+        port,
+        host: typeof args.host === 'string' ? args.host : '127.0.0.1',
+        windMps: typeof args.windMps === 'number' ? args.windMps : undefined,
+        profile: args.profile === 'performance' ? 'performance' : 'takeoff_wind',
       });
       return report as unknown as Record<string, unknown>;
     }

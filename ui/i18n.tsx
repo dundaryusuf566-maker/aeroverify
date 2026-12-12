@@ -62,6 +62,10 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = lang;
+    document.title =
+      lang === 'tr'
+        ? 'AeroVerify — MAVLink / SITL Kapalı Döngü Doğrulama & MCP Kontrol Düzlemi'
+        : 'AeroVerify — MAVLink / SITL Closed-Loop Verification & MCP Control Plane';
     try {
       window.localStorage.setItem(LANG_STORAGE_KEY, lang);
     } catch {

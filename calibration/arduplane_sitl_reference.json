@@ -1,0 +1,40 @@
+{
+  "description": "Reference flight measurements of REAL ArduPlane SITL used to calibrate the AeroVerify fixed-wing model (core/sim/fixed_wing.hpp). Recorded with the MCP tool probe_arduplane_sitl (mcp/plane_sitl_probe.ts); positions and speeds are SITL ground truth (SIM_STATE).",
+  "recordedIso": "2026-12-12T16:29:13Z",
+  "source": "Mission Planner SIMULATION → Plane (default ArduPlane SITL 'plane' model), TCP 127.0.0.1:5762, MAV_TYPE 1",
+  "params": {
+    "AIRSPEED_CRUISE": 22,
+    "AIRSPEED_MIN": 10,
+    "AIRSPEED_MAX": 30,
+    "ARSPD_USE": 1,
+    "TRIM_THROTTLE": 50,
+    "THR_MAX": 100,
+    "ROLL_LIMIT_DEG": 65,
+    "PTCH_LIM_MAX_DEG": 25,
+    "PTCH_LIM_MIN_DEG": -20,
+    "TECS_CLMB_MAX": 5,
+    "TECS_SINK_MIN": 2,
+    "TECS_SINK_MAX": 5,
+    "TECS_TIME_CONST": 5,
+    "NAVL1_PERIOD": 15,
+    "WP_LOITER_RAD": 80,
+    "WP_RADIUS": 50,
+    "TKOFF_ALT": 50,
+    "Q_ENABLE": 0
+  },
+  "levelLoiter": [
+    { "airspeedCmd": 16, "groundSpeedMps": 16.45, "throttlePct": 23.9, "bankDeg": 22.1, "radiusM": 90.9, "pitchDeg": -1.4, "altStdM": 0.24 },
+    { "airspeedCmd": 22, "groundSpeedMps": 22.82, "throttlePct": 45.5, "bankDeg": 36.7, "radiusM": 96.0, "pitchDeg": -1.5, "altStdM": 0.48 },
+    { "airspeedCmd": 28, "groundSpeedMps": 29.0, "throttlePct": 73.3, "bankDeg": 48.6, "radiusM": 101.7, "pitchDeg": -1.4, "altStdM": 0.79 }
+  ],
+  "climbInLoiter": { "fromAltM": 83, "toAltM": 150, "durationS": 17.5, "steadyClimbMps": 4.7, "steadyThrottlePct": 59, "pitchDeg": 10.4, "airspeedMps": 22.2 },
+  "sinkInLoiter": { "fromAltM": 160, "toAltM": 90, "durationS": 18.0, "steadySinkMps": 4.72, "steadyThrottlePct": 30, "pitchDeg": -14.0, "airspeedMps": 22.25 },
+  "loiterInWind": { "windMps": 8, "windFromDeg": 270, "radiusM": 97.6, "radiusStdM": 1.2, "groundSpeedMinMps": 14.5, "groundSpeedMaxMps": 32.2, "bankMinDeg": 15.2, "bankMaxDeg": 59.8, "throttlePct": 45.3 },
+  "takeoff": { "mode": "TAKEOFF", "groundRollToLiftoffS": 2.8, "liftoffSpeedMps": 19.4, "peakClimbMps": 9.7, "throttlePct": 100 },
+  "derived": {
+    "turnEfficiency": 0.744,
+    "turnEfficiencyNote": "lateral acceleration V²/R divided by g·tan(bank): 0.747 / 0.742 / 0.743 at 16 / 22 / 28 m/s",
+    "throttleVsSpeed": "throttle ∝ V² within 0.1 pp: drag D = 0.02433·V² + 26.5·n²/V² N with 28 N thrust per unit throttle and 2.0 kg",
+    "loiterRadiusFit": "R = 0.959·WP_LOITER_RAD + 0.86·V  (±0.3 m)"
+  }
+}

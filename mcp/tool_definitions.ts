@@ -556,4 +556,21 @@ export const MCP_TOOLS: McpToolDefinition[] = [
       },
     },
   },
+  {
+    name: 'probe_arduplane_sitl',
+    description:
+      'Flies REAL ArduPlane SITL through a fixed calibration profile (takeoff → 500 m leg with climb → 45 s loiter → 500 m leg in a steady crosswind → 45 s loiter → RTL) and records cruise airspeed, climb rate, bank angle, loiter radius, wind crab and throttle. These are the reference numbers for the fixed-wing model. SITL and loopback only; ≈ 4–5 min of real-time flight; the aircraft is left circling home in RTL.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        port: { type: 'integer', description: 'ArduPlane SITL TCP port (default 5762)' },
+        windMps: { type: 'number', description: 'Steady wind for the second leg, m/s (default 8, max 15)' },
+        profile: {
+          type: 'string',
+          enum: ['takeoff_wind', 'performance'],
+          description: 'takeoff_wind (default) or performance: loiter at 16/22/28 m/s, climb and descend 80 m (may start from an aircraft already circling)',
+        },
+      },
+    },
+  },
 ];

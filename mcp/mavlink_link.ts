@@ -74,10 +74,46 @@ export const ARDUCOPTER_MODE_IDS: Record<string, number> = Object.fromEntries(
   Object.entries(ARDUCOPTER_MODES).map(([id, name]) => [name, Number(id)])
 );
 
+/** ArduPlane custom_mode numbers (fixed-wing and QuadPlane). */
+export const ARDUPLANE_MODES: Record<number, string> = {
+  0: 'MANUAL',
+  1: 'CIRCLE',
+  2: 'STABILIZE',
+  3: 'TRAINING',
+  4: 'ACRO',
+  5: 'FBWA',
+  6: 'FBWB',
+  7: 'CRUISE',
+  8: 'AUTOTUNE',
+  10: 'AUTO',
+  11: 'RTL',
+  12: 'LOITER',
+  13: 'TAKEOFF',
+  14: 'AVOID_ADSB',
+  15: 'GUIDED',
+  17: 'QSTABILIZE',
+  18: 'QHOVER',
+  19: 'QLOITER',
+  20: 'QLAND',
+  21: 'QRTL',
+  22: 'QAUTOTUNE',
+  23: 'QACRO',
+  24: 'THERMAL',
+  25: 'LOITER_ALT_QLAND',
+};
+
+export const ARDUPLANE_MODE_IDS: Record<string, number> = Object.fromEntries(
+  Object.entries(ARDUPLANE_MODES).map(([id, name]) => [name, Number(id)])
+);
+
+/** MAV_TYPE values ArduPlane reports: fixed wing (1) and the VTOL family (19–25). */
+const FIXED_WING_TYPES = new Set([1, 19, 20, 21, 22, 23, 24, 25]);
+
 const MULTIROTOR_TYPES = new Set([2, 3, 4, 13, 14, 15]); // quad, coax, heli, hexa, octo, tri
 
 export const MAV_CMD = {
   NAV_TAKEOFF: 22,
+  DO_REPOSITION: 192,
   DO_SET_MODE: 176,
   COMPONENT_ARM_DISARM: 400,
   SET_MESSAGE_INTERVAL: 511,
@@ -184,6 +220,8 @@ export interface VehicleState {
   autopilot: 'ARDUPILOT' | 'PX4' | 'UNKNOWN';
   mavType: number | null;
   isMultirotor: boolean;
+  /** ArduPlane vehicle (fixed wing or QuadPlane). */
+  isFixedWing: boolean;
   armed: boolean;
   customMode: number | null;
   modeName: string;
@@ -205,6 +243,9 @@ export interface TelemetrySample {
   batteryV?: number;
   currentA?: number;
   throttlePct?: number;
+  airspeedMps?: number;
+  groundspeedMps?: number;
+  climbMps?: number;
   servoPwm?: number[];
   gpsFix?: number;
   satellites?: number;
@@ -249,6 +290,7 @@ export class MavlinkLink extends EventEmitter {
     autopilot: 'UNKNOWN',
     mavType: null,
     isMultirotor: false,
+    isFixedWing: false,
     armed: false,
     customMode: null,
     modeName: 'UNKNOWN',
@@ -376,12 +418,15 @@ export class MavlinkLink extends EventEmitter {
       this.vehicle.autopilot = autopilotId === 3 ? 'ARDUPILOT' : autopilotId === 12 ? 'PX4' : 'UNKNOWN';
       this.vehicle.mavType = Number(f.mavType);
       this.vehicle.isMultirotor = MULTIROTOR_TYPES.has(Number(f.mavType));
+      this.vehicle.isFixedWing = FIXED_WING_TYPES.has(Number(f.mavType));
       this.vehicle.armed = Boolean(f.armed);
       this.vehicle.customMode = Number(f.customMode);
       this.vehicle.modeName =
-        this.vehicle.autopilot === 'ARDUPILOT' && this.vehicle.isMultirotor
-          ? (ARDUCOPTER_MODES[Number(f.customMode)] ?? `MODE_${f.customMode}`)
-          : `MODE_${f.customMode}`;
+        this.vehicle.autopilot !== 'ARDUPILOT'
+          ? `MODE_${f.customMode}`
+          : ((this.vehicle.isFixedWing ? ARDUPLANE_MODES : this.vehicle.isMultirotor ? ARDUCOPTER_MODES : {})[
+              Number(f.customMode)
+            ] ?? `MODE_${f.customMode}`);
       this.vehicle.systemStatus = Number(f.systemStatus);
       this.vehicle.lastHeartbeatMs = t;
       return;
@@ -418,6 +463,9 @@ export class MavlinkLink extends EventEmitter {
         break;
       case 74:
         this.latest.throttlePct = Number(f.throttlePct);
+        this.latest.airspeedMps = Number(f.airspeedMps);
+        this.latest.groundspeedMps = Number(f.groundspeedMps);
+        this.latest.climbMps = Number(f.climbMps);
         break;
       case 108:
         this.latest.truth = {
@@ -562,6 +610,39 @@ export class MavlinkLink extends EventEmitter {
     return { result, resultName: MAV_RESULT[result] ?? `RESULT_${result}`, acked: true };
   }
 
+  /**
+   * COMMAND_INT (#75) → COMMAND_ACK. Used for commands with a global position (e.g. DO_REPOSITION):
+   * x/y are latitude/longitude in degrees, z is altitude in metres in the given MAV_FRAME.
+   */
+  async commandInt(
+    commandId: number,
+    params: number[],
+    latDeg: number,
+    lonDeg: number,
+    altM: number,
+    frame = 6, // MAV_FRAME_GLOBAL_RELATIVE_ALT_INT
+    timeoutMs = 2500
+  ): Promise<{ result: number; resultName: string; acked: boolean }> {
+    const { sys, comp } = this.target();
+    const p = Buffer.alloc(35);
+    for (let i = 0; i < 4; i++) p.writeFloatLE(Number.isFinite(params[i]) ? params[i] : 0, i * 4);
+    p.writeInt32LE(Math.round(latDeg * 1e7), 16);
+    p.writeInt32LE(Math.round(lonDeg * 1e7), 20);
+    p.writeFloatLE(altM, 24);
+    p.writeUInt16LE(commandId, 28);
+    p[30] = sys;
+    p[31] = comp;
+    p[32] = frame;
+    p[33] = 0;
+    p[34] = 0;
+    const ackPromise = this.waitFor((f) => f.msgid === 77 && Number(f.decodedFields.command) === commandId, timeoutMs);
+    this.send(75, p, { command: commandId, params, latDeg, lonDeg, altM });
+    const ack = await ackPromise;
+    if (!ack) return { result: -1, resultName: 'NO_ACK', acked: false };
+    const result = Number(ack.decodedFields.result);
+    return { result, resultName: MAV_RESULT[result] ?? `RESULT_${result}`, acked: true };
+  }
+
   async setMessageRates(ratesHz: Record<number, number> = DEFAULT_MESSAGE_RATES_HZ): Promise<number> {
     let accepted = 0;
     for (const [msgid, hz] of Object.entries(ratesHz)) {
@@ -618,8 +699,9 @@ export class MavlinkLink extends EventEmitter {
   }
 
   async setMode(modeName: string, timeoutMs = 4000): Promise<void> {
-    const mode = ARDUCOPTER_MODE_IDS[modeName.toUpperCase()];
-    if (mode === undefined) throw new Error(L(`Unknown ArduCopter mode: ${modeName}`, `Bilinmeyen ArduCopter modu: ${modeName}`));
+    const table = this.vehicle.isFixedWing ? ARDUPLANE_MODE_IDS : ARDUCOPTER_MODE_IDS;
+    const mode = table[modeName.toUpperCase()];
+    if (mode === undefined) throw new Error(L(`Unknown flight mode for this vehicle: ${modeName}`, `Bu araç için bilinmeyen uçuş modu: ${modeName}`));
     const ack = await this.command(MAV_CMD.DO_SET_MODE, [1, mode]);
     if (ack.acked && ack.result !== 0) throw new Error(L(`Switch to ${modeName} mode was rejected (${ack.resultName}).`, `${modeName} moduna geçiş reddedildi (${ack.resultName}).`));
     const ok = await this.waitFor((f) => f.msgid === 0 && Number(f.decodedFields.customMode) === mode && f.sysid === this.vehicle.sysid, timeoutMs);

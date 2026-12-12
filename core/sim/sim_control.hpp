@@ -14,6 +14,10 @@ namespace aeroverify::sim {
 
 // Stage 5 — guidance, attitude/rate control and mixing
 inline void Simulation::updateControl(double t) {
+  if (fixedWing) {
+    updateControlFixedWing(t);
+    return;
+  }
   // 4) Cascaded PID Flight Controller
   rollCmdRad = 0.0;
   pitchCmdRad = 0.0;

@@ -40,7 +40,10 @@ inline void Simulation::integrateDynamics(double t) {
     }
   }
 
-  // 5) 4th-Order Runge-Kutta (RK4) 6-DoF Integration
+  // 5) 4th-Order Runge-Kutta (RK4) 6-DoF Integration (fixed-wing: point-mass energy model)
+  if (fixedWing) {
+    integrateFixedWing(t);
+  } else {
   auto deriv = [&](const State6Dof& s) -> State6Dof {
     State6Dof ds;
     std::array<double, 4> thrust{};
@@ -137,6 +140,7 @@ inline void Simulation::integrateDynamics(double t) {
   st.r = clampVal(st.r + (dt / 6.0) * (k1.r + 2.0 * k2.r + 2.0 * k3.r + k4.r), -12.0, 12.0);
   for (int i = 0; i < 4; ++i) {
     st.motor[i] = clampVal(st.motor[i] + (dt / 6.0) * (k1.motor[i] + 2.0 * k2.motor[i] + 2.0 * k3.motor[i] + k4.motor[i]), 0.0, 1.0);
+  }
   }
 
   // Ground-truth Geofence & No-Fly Zone containment audit

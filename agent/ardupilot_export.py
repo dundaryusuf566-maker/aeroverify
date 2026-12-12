@@ -73,10 +73,16 @@ def generate_ardupilot_params(
         ])
     elif af == "fixed_wing":
         lines.extend([
-            "AIRSPEED_CRUISE,14.5",
-            "AIRSPEED_MIN,9.5",
-            f"LIM_ROLL_CD,{min(4500, max(2500, angle_max_cdeg))}",
-            "TECS_CLMB_MAX,4.5",
+            # Values the fixed-wing model was calibrated with against ArduPlane SITL (core/sim/fixed_wing.hpp)
+            "AIRSPEED_CRUISE,22",
+            "AIRSPEED_MIN,10",
+            "AIRSPEED_MAX,30",
+            "ROLL_LIMIT_DEG,65",
+            "TECS_CLMB_MAX,5",
+            "TECS_SINK_MAX,5",
+            "WP_LOITER_RAD,80",
+            "WP_RADIUS,50",
+            "NAVL1_PERIOD,15",
         ])
     elif af == "vtol_quadplane":
         lines.extend([

@@ -157,10 +157,13 @@ export function buildPx4ParamsFromReport(
 
   if (af === 'fixed_wing') {
     lines.push(
-      row('FW_AIRSPD_TRIM', '14.5000', 9),
-      row('FW_AIRSPD_MIN', '9.5000', 9),
-      row('FW_R_LIM', Math.min(50, Math.max(25, maxTiltDeg)).toFixed(2), 9),
-      row('FW_T_CLMB_MAX', '4.5000', 9)
+      row('FW_AIRSPD_TRIM', '22.0000', 9),
+      row('FW_AIRSPD_MIN', '10.0000', 9),
+      row('FW_R_LIM', '50.0000', 9),
+      row('FW_T_CLMB_MAX', '5.0000', 9),
+      row('FW_T_SINK_MAX', '5.0000', 9),
+      row('NAV_LOITER_RAD', '80.0000', 9),
+      row('NAV_ACC_RAD', '50.0000', 9)
     );
   } else if (af === 'vtol_quadplane') {
     lines.push(

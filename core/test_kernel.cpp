@@ -18,6 +18,35 @@ static void check(bool cond, const std::string& label) {
   std::cout << "[PASS] " << label << "\n";
 }
 
+// Fixed-wing model flown in isolation: circle a point at airspeed v (optional wind) and average the last 60 s.
+struct FwLoiterResult {
+  double radius = 0, bank = 0, throttlePct = 0, gsMin = 1e9, gsMax = 0;
+};
+static FwLoiterResult fwLoiter(double v, double windE = 0.0) {
+  sim::FixedWingParams p;
+  sim::FixedWingState s;
+  s.airspeed = v;
+  s.hDemand = 80.0;
+  double n = -120.0, e = 0.0, h = 80.0, sumR = 0, sumB = 0, sumT = 0;
+  int count = 0;
+  const double dt = 0.005;
+  FwLoiterResult r;
+  for (int i = 0; i < static_cast<int>(150.0 / dt); ++i) {
+    sim::FixedWingInputs in;
+    in.posN = n; in.posE = e; in.alt = h; in.windE = windE; in.targetAlt = 80.0; in.targetAirspeed = v;
+    in.massKg = p.massKg; in.rollOmega = p.rollOmegaNom; in.rollZeta = p.rollZetaNom;
+    const auto o = sim::fixedWingStep(s, p, in, dt);
+    n += o.vn * dt; e += o.ve * dt; h -= o.vd * dt;
+    if (i * dt > 90.0) {
+      sumR += std::hypot(n, e); sumB += s.bank * sim::kRadToDeg; sumT += s.throttle * 100.0; count++;
+      const double gs = std::hypot(o.vn, o.ve);
+      r.gsMin = std::min(r.gsMin, gs); r.gsMax = std::max(r.gsMax, gs);
+    }
+  }
+  r.radius = sumR / count; r.bank = sumB / count; r.throttlePct = sumT / count;
+  return r;
+}
+
 int main() {
   // 1. MAVLink v2 binary encoding, trailing-zero truncation, and CRC-16/X.25 round-trip
   {
@@ -225,7 +254,7 @@ int main() {
     auto fwRep = sim::runSimulation(fwCfg);
     auto quadRep = sim::runSimulation(quadCfg);
     check(fwRep.config.airframeType == "fixed_wing" && fwRep.metrics.minBatteryV > quadRep.metrics.minBatteryV,
-          "Fixed-wing aerodynamic wing lift unloading reduces cruise current and preserves higher battery voltage");
+          "Fixed-wing cruise on wing lift draws less current and preserves a higher battery voltage than a quad");
 
     auto hexaCfg = sim::parseConfigFromJson(R"({"scenarioId":"actuator_sensor_fault","airframeType":"hexacopter_heavy"})");
     auto hexaRep = sim::runSimulation(hexaCfg);
@@ -249,7 +278,7 @@ int main() {
     auto huge = sim::parseConfigFromJson(
         R"({"scenarioId":"nominal_hover","seed":1e300,"batteryCells":-9e99,"motorFaultIdx":4e18,"durationS":1e9,"telemetryHz":-5})");
     check(huge.batteryCells >= 3 && huge.batteryCells <= 6 && huge.motorFaultIdx >= -1 && huge.motorFaultIdx <= 3 &&
-              huge.durationS <= 60.0 && huge.telemetryHz >= 2.0 && huge.seed >= 1,
+              huge.durationS <= 120.0 && huge.telemetryHz >= 2.0 && huge.seed >= 1,
           "Out-of-range numeric overrides are clamped to safe physical bounds");
 
     auto garbage = sim::parseConfigFromJson(R"({"scenarioId":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]],"pid":"x"})");
@@ -258,6 +287,40 @@ int main() {
 
     auto truncated = sim::parseConfigFromJson(R"({"scenarioId":"wind_energy_crisis","windNorthMps":)");
     check(!truncated.scenarioId.empty(), "Truncated JSON document is handled without crashing");
+  }
+
+  // 13. Fixed-wing model against REAL ArduPlane SITL measurements (calibration/arduplane_sitl_reference.json)
+  {
+    struct Ref { double v, radius, bank, thr; };
+    bool ok = true;
+    for (const Ref& ref : {Ref{16.45, 90.9, 22.1, 23.9}, Ref{22.82, 96.0, 36.7, 45.5}, Ref{29.0, 101.7, 48.6, 73.3}}) {
+      const auto r = fwLoiter(ref.v);
+      ok = ok && std::fabs(r.radius - ref.radius) < 3.0 && std::fabs(r.bank - ref.bank) < 2.0 &&
+           std::fabs(r.throttlePct - ref.thr) < 3.0;
+    }
+    check(ok, "Fixed-wing loiter at 16/22/28 m/s matches ArduPlane SITL radius (±3 m), bank (±2°) and throttle (±3 pp)");
+
+    const auto w = fwLoiter(22.0, 8.0);
+    check(w.radius > 92.0 && w.radius < 102.0 && w.gsMin > 12.5 && w.gsMin < 16.5 && w.gsMax > 28.5 && w.gsMax < 33.0,
+          "Fixed-wing loiter in an 8 m/s crosswind keeps its circle while ground speed swings 14–32 m/s like ArduPlane");
+
+    sim::FixedWingParams p;
+    const double cruiseThr = sim::fwLevelThrottle(p, 22.82, 0.0) * 100.0;
+    check(cruiseThr > 40.0 && cruiseThr < 46.0 && p.climbMaxMps > 4.5 && p.climbMaxMps < 5.0,
+          "Fixed-wing straight cruise throttle and TECS climb limit sit in the measured ArduPlane envelope");
+
+    auto fw = sim::runSimulation(sim::parseConfigFromJson(R"({"scenarioId":"nominal_hover","airframeType":"fixed_wing"})"));
+    double minGs = 1e9;
+    for (const auto& smp : fw.telemetry) minGs = std::min(minGs, smp.speedMps);
+    const double toTarget = std::hypot(fw.telemetry.back().northM - fw.config.targetNorthM,
+                                       fw.telemetry.back().eastM - fw.config.targetEastM);
+    check(fw.passed && minGs > 15.0 && toTarget > 60.0 && toTarget < 130.0 && fw.config.targetNorthM > 250.0,
+          "Fixed-wing never hovers: it keeps flying (> 15 m/s) and circles the stretched target instead of stopping on it");
+
+    auto mission = sim::runSimulation(sim::parseConfigFromJson(
+        R"({"scenarioId":"mission_geofence_rtl","airframeType":"fixed_wing","pid":{"geofenceAction":"AVOID_AND_CLAMP"}})"));
+    check(mission.metrics.waypointsReached == 4 && !mission.metrics.noFlyZoneBreached && !mission.metrics.geofenceBreached,
+          "Fixed-wing mission flies through all 4 waypoints and detours around the no-fly zone inside the fence");
   }
 
   std::cout << "\nALL " << testsRun << " C++20 SITL & MAVLINK V2 KERNEL TESTS PASSED!\n";

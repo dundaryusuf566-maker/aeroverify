@@ -31,6 +31,7 @@ export const CRC_EXTRA_TABLE: Record<number, number> = {
   73: 38,   // MISSION_ITEM_INT
   47: 153,  // MISSION_ACK
   74: 20,   // VFR_HUD
+  75: 158,  // COMMAND_INT
   76: 152,  // COMMAND_LONG
   77: 143,  // COMMAND_ACK
   84: 143,  // SET_POSITION_TARGET_LOCAL_NED
@@ -65,6 +66,7 @@ export const MSG_NAME_TABLE: Record<number, string> = {
   73: 'MISSION_ITEM_INT',
   47: 'MISSION_ACK',
   74: 'VFR_HUD',
+  75: 'COMMAND_INT',
   76: 'COMMAND_LONG',
   77: 'COMMAND_ACK',
   84: 'SET_POSITION_TARGET_LOCAL_NED',
@@ -289,6 +291,7 @@ export function decodeMavlinkV2Buffer(buf: Buffer): DecodedMavlinkFrame {
   } else if (msgid === 74) {
     // VFR_HUD
     const p = readPaddedPayload(payload, 20);
+    decodedFields.airspeedMps = Number(p.readFloatLE(0).toFixed(2));
     decodedFields.groundspeedMps = Number(p.readFloatLE(4).toFixed(2));
     decodedFields.altM = Number(p.readFloatLE(8).toFixed(2));
     decodedFields.climbMps = Number(p.readFloatLE(12).toFixed(2));

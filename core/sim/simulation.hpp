@@ -11,6 +11,7 @@
 #include "../json_lite.hpp"
 #include "../mavlink_v2.hpp"
 #include "airframe.hpp"
+#include "fixed_wing.hpp"
 #include "math.hpp"
 #include "types.hpp"
 
@@ -32,6 +33,9 @@ class Simulation {
   void updateFlightMode(double t);
   void updateControl(double t);
   void integrateDynamics(double t);
+  // Fixed-wing variants (core/sim/sim_fixed_wing.hpp)
+  void updateControlFixedWing(double t);
+  void integrateFixedWing(double t);
   void emitTelemetry(int step, double t);
   bool checkTermination(double t);
   void finalizeMetrics();
@@ -120,6 +124,17 @@ class Simulation {
   bool fenceBreachLogged{};
   bool nfzBreachLogged{};
   bool nfzAvoidLogged{};
+
+  // ---- fixed-wing model (airframe fixed_wing)
+  bool fixedWing{};
+  FixedWingParams fwp{};
+  FixedWingState fws{};
+  FixedWingInputs fwIn{};
+  bool wpCaptured{};
+  int fwDetourLeg{-2};
+  bool fwDetourActive{};
+  double fwDetourN{};
+  double fwDetourE{};
 
   // ---- per-step quantities shared between stages
   double windN{};

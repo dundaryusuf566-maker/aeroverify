@@ -22,15 +22,17 @@ inline ScenarioConfig parseConfigFromJson(const std::string& rawJson) {
   if (root.has("airframeType")) {
     sc.airframeType = normalizeAirframeType(root.get("airframeType").asString("quadcopter_x"));
   }
-  sc.durationS = clampVal(root.get("durationS").asDouble(sc.durationS), 4.0, 60.0);
+  // Preset geometry is stretched for a fixed-wing; values given explicitly below are taken as they are.
+  if (sc.airframeType == "fixed_wing") scaleScenarioForFixedWing(sc);
+  sc.durationS = clampVal(root.get("durationS").asDouble(sc.durationS), 4.0, 120.0);
   sc.telemetryHz = clampVal(root.get("telemetryHz").asDouble(sc.telemetryHz), 2.0, 25.0);
   sc.seed = static_cast<uint64_t>(std::max(1, root.get("seed").asInt(static_cast<int>(sc.seed))));
 
-  sc.startNorthM = clampVal(root.get("startNorthM").asDouble(sc.startNorthM), -500.0, 500.0);
-  sc.startEastM = clampVal(root.get("startEastM").asDouble(sc.startEastM), -500.0, 500.0);
+  sc.startNorthM = clampVal(root.get("startNorthM").asDouble(sc.startNorthM), -3000.0, 3000.0);
+  sc.startEastM = clampVal(root.get("startEastM").asDouble(sc.startEastM), -3000.0, 3000.0);
   sc.startAltM = clampVal(root.get("startAltM").asDouble(sc.startAltM), 2.0, 150.0);
-  sc.targetNorthM = clampVal(root.get("targetNorthM").asDouble(sc.targetNorthM), -500.0, 500.0);
-  sc.targetEastM = clampVal(root.get("targetEastM").asDouble(sc.targetEastM), -500.0, 500.0);
+  sc.targetNorthM = clampVal(root.get("targetNorthM").asDouble(sc.targetNorthM), -3000.0, 3000.0);
+  sc.targetEastM = clampVal(root.get("targetEastM").asDouble(sc.targetEastM), -3000.0, 3000.0);
   sc.targetAltM = clampVal(root.get("targetAltM").asDouble(sc.targetAltM), 2.0, 150.0);
 
   sc.stepRollDeg = clampVal(root.get("stepRollDeg").asDouble(sc.stepRollDeg), -35.0, 35.0);
@@ -67,7 +69,7 @@ inline ScenarioConfig parseConfigFromJson(const std::string& rawJson) {
   sc.windShearMpsPer10m = clampVal(root.get("windShearMpsPer10m").asDouble(sc.windShearMpsPer10m), 0.0, 6.0);
 
   if (root.has("geofenceRadiusM")) {
-    sc.geofenceRadiusM = clampVal(root.get("geofenceRadiusM").asDouble(sc.geofenceRadiusM), 0.0, 500.0);
+    sc.geofenceRadiusM = clampVal(root.get("geofenceRadiusM").asDouble(sc.geofenceRadiusM), 0.0, 3000.0);
   }
   if (root.has("geofenceMaxAltM")) {
     sc.geofenceMaxAltM = clampVal(root.get("geofenceMaxAltM").asDouble(sc.geofenceMaxAltM), 0.0, 150.0);
@@ -80,8 +82,8 @@ inline ScenarioConfig parseConfigFromJson(const std::string& rawJson) {
       for (size_t i = 0; i < lim; ++i) {
         const json::Value& item = wps.arrVal[i];
         Waypoint wp;
-        wp.northM = clampVal(item.get("northM").asDouble(0.0), -400.0, 400.0);
-        wp.eastM = clampVal(item.get("eastM").asDouble(0.0), -400.0, 400.0);
+        wp.northM = clampVal(item.get("northM").asDouble(0.0), -3000.0, 3000.0);
+        wp.eastM = clampVal(item.get("eastM").asDouble(0.0), -3000.0, 3000.0);
         wp.altM = clampVal(item.get("altM").asDouble(20.0), 4.0, 140.0);
         wp.holdS = clampVal(item.get("holdS").asDouble(0.0), 0.0, 10.0);
         sc.waypoints.push_back(wp);
@@ -96,9 +98,9 @@ inline ScenarioConfig parseConfigFromJson(const std::string& rawJson) {
       for (size_t i = 0; i < lim; ++i) {
         const json::Value& item = nfzs.arrVal[i];
         NoFlyZone z;
-        z.centerNorthM = clampVal(item.get("centerNorthM").asDouble(0.0), -400.0, 400.0);
-        z.centerEastM = clampVal(item.get("centerEastM").asDouble(0.0), -400.0, 400.0);
-        z.radiusM = clampVal(item.get("radiusM").asDouble(8.0), 2.0, 80.0);
+        z.centerNorthM = clampVal(item.get("centerNorthM").asDouble(0.0), -3000.0, 3000.0);
+        z.centerEastM = clampVal(item.get("centerEastM").asDouble(0.0), -3000.0, 3000.0);
+        z.radiusM = clampVal(item.get("radiusM").asDouble(8.0), 2.0, 500.0);
         sc.noFlyZones.push_back(z);
       }
     }

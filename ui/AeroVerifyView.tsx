@@ -75,15 +75,17 @@ function verdictGlyph(verdict: string): { glyph: string; toneClass: string } {
 
 interface AttitudeHudProps {
   sample: AeroTelemetrySample | null;
+  fixedWing?: boolean;
 }
 
-const AttitudeHud: React.FC<AttitudeHudProps> = ({ sample }) => {
+const AttitudeHud: React.FC<AttitudeHudProps> = ({ sample, fixedWing = false }) => {
   const { t } = useI18n();
   const roll = sample?.roll ?? 0;
   const pitch = sample?.pitch ?? 0;
   const yaw = sample?.yaw ?? 0;
   const pitchShift = Math.max(-42, Math.min(42, pitch * 2.1));
-  const motors = sample?.m ?? [0.46, 0.46, 0.46, 0.46];
+  // A fixed-wing has one propeller: show its throttle as a single bar
+  const motors = fixedWing ? [sample?.m?.[0] ?? 0.45] : (sample?.m ?? [0.46, 0.46, 0.46, 0.46]);
 
   return (
     <div className="flex flex-col gap-3">
@@ -196,12 +198,12 @@ const AttitudeHud: React.FC<AttitudeHudProps> = ({ sample }) => {
           {/* 4-Motor Normalized Output Bars */}
           <div className="pt-2 border-t border-ink-200 dark:border-ink-800">
             <div className="flex items-center justify-between text-[12px] text-ink-500 dark:text-ink-400 mb-1.5">
-              <span>{t('Motor output (M1–M4)')}</span>
+              <span>{fixedWing ? t('Throttle') : t('Motor output (M1–M4)')}</span>
               <span className="font-mono tabular-nums whitespace-nowrap">
                 {t('Saturation')} {(sample?.sat ?? 0).toFixed(1)}%
               </span>
             </div>
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className={`grid gap-1.5 ${fixedWing ? 'grid-cols-1' : 'grid-cols-4'}`}>
               {motors.map((u, idx) => {
                 const pct = Math.max(0, Math.min(100, u * 100));
                 const high = pct >= 90;
@@ -216,7 +218,7 @@ const AttitudeHud: React.FC<AttitudeHudProps> = ({ sample }) => {
                       />
                     </div>
                     <div className="text-center font-mono tabular-nums text-[12px] text-ink-500 dark:text-ink-400">
-                      M{idx + 1} {pct.toFixed(0)}%
+                      {fixedWing ? '' : `M${idx + 1} `}{pct.toFixed(0)}%
                     </div>
                   </div>
                 );
@@ -1620,6 +1622,11 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                   {scenarioSummary(selectedDescriptor.id, selectedDescriptor.summary)}
                 </p>
               )}
+              {selectedAirframe === 'fixed_wing' && (
+                <p className="text-xs leading-relaxed text-ink-500 dark:text-ink-400">
+                  {t('A fixed-wing cannot hover: it flies the same scenario stretched to its turning circle (distances ×10, flight time ×2.5) and circles the target.')}
+                </p>
+              )}
             </li>
 
             {/* 3 · Conditions */}
@@ -1800,7 +1807,7 @@ export const AeroVerifyView: React.FC<AeroVerifyViewProps> = ({
                 {/* Hero Visualization Split: Attitude HUD + 2D NED Trajectory */}
                 <section className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                   <div className="p-4 rounded-xl border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900">
-                    <AttitudeHud sample={activeSample} />
+                    <AttitudeHud sample={activeSample} fixedWing={(report?.airframeType ?? selectedAirframe) === 'fixed_wing'} />
                   </div>
                   <div className="p-4 rounded-xl border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900">
                     <TrajectoryMap

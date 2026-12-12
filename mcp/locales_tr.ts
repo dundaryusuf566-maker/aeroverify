@@ -162,4 +162,8 @@ export const TR_STATIC: Record<string, string> = {
   "LNG storage silo B": "LNG Depo Silosu B",
   "SITL scenario ids to test": "Test edilecek SITL senaryo kimlikleri",
   "ArduPilot flight test": "ArduPilot uçuş testi",
+  "Flies REAL ArduPlane SITL through a fixed calibration profile (takeoff → 500 m leg with climb → 45 s loiter → 500 m leg in a steady crosswind → 45 s loiter → RTL) and records cruise airspeed, climb rate, bank angle, loiter radius, wind crab and throttle. These are the reference numbers for the fixed-wing model. SITL and loopback only; ≈ 4–5 min of real-time flight; the aircraft is left circling home in RTL.": "GERÇEK ArduPlane SITL'i sabit bir kalibrasyon profiliyle uçurur (kalkış → tırmanışlı 500 m bacak → 45 s tur → sabit yan rüzgarda 500 m bacak → 45 s tur → RTL) ve seyir hava hızı, tırmanma hızı, yatış açısı, tur yarıçapı, rüzgar düzeltmesi ve gazı kaydeder. Sabit kanat modelinin referans değerleri bunlardır. Yalnızca SITL ve yerel döngü; ≈ 4–5 dk gerçek zamanlı uçuş; uçak RTL'de evin üstünde daire çizer halde bırakılır.",
+  "ArduPlane SITL TCP port (default 5762)": "ArduPlane SITL TCP portu (varsayılan 5762)",
+  "Steady wind for the second leg, m/s (default 8, max 15)": "İkinci bacaktaki sabit rüzgar, m/s (varsayılan 8, en çok 15)",
+  "takeoff_wind (default) or performance: loiter at 16/22/28 m/s, climb and descend 80 m (may start from an aircraft already circling)": "takeoff_wind (varsayılan) veya performance: 16/22/28 m/s hızlarda tur, 80 m tırmanış ve alçalma (havada daire çizen uçakla başlayabilir)",
 };

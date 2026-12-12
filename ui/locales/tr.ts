@@ -931,4 +931,7 @@ export const TR: Record<string, string> = {
   'Limit ≤ 2.5 m': 'Sınır ≤ 2.5 m',
   '● Proven': '● KANIT',
   'Not run': 'Çalıştırılamadı',
+  Throttle: 'Gaz',
+  'A fixed-wing cannot hover: it flies the same scenario stretched to its turning circle (distances ×10, flight time ×2.5) and circles the target.':
+    'Sabit kanat havada duramaz: aynı senaryoyu dönüş çemberine göre büyütülmüş olarak uçar (mesafeler ×10, süre ×2.5) ve hedefin etrafında daire çizer.',
 };

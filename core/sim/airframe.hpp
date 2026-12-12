@@ -57,8 +57,10 @@ inline AirframeSpec resolveAirframeSpecEn(const std::string& rawType) {
   }
   if (id == "fixed_wing") {
     return {
+        // Fixed-wing flight itself is simulated by core/sim/fixed_wing.hpp (calibrated against ArduPlane SITL);
+        // the rotor-style constants below only feed shared bookkeeping.
         "fixed_wing", "Fixed-Wing UAV", 1 /*MAV_TYPE_FIXED_WING*/, 1,
-        2.25, 0.040, 0.050, 0.080, 0.235, 0.034, 0.014, 0.090,
+        2.00, 0.040, 0.050, 0.080, 0.235, 0.034, 0.014, 0.090,
         13.2, 0.85, 0.88, 0.56, 4.0, 0.72, 1.38, 1.20,
     };
   }
