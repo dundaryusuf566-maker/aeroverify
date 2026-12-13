@@ -74,6 +74,14 @@ function LanguageSwitch() {
 function Shell() {
   const { t } = useI18n();
   const [dark, setDark] = useState(initialDarkMode);
+  // The hosted online demo (AEROVERIFY_PUBLIC_DEMO=1) says which features need a local install
+  const [publicDemo, setPublicDemo] = useState(false);
+  useEffect(() => {
+    fetch('/api/aeroverify/health')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((h) => setPublicDemo(Boolean(h?.publicDemo)))
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
@@ -113,6 +121,14 @@ function Shell() {
         </div>
       </header>
 
+      {publicDemo && (
+        <div className="px-4 sm:px-6 py-2 text-xs sm:text-[13px] bg-brand-50 text-ink-700 border-b border-brand-100 dark:bg-ink-900 dark:text-ink-300 dark:border-ink-800 shrink-0">
+          {t('Online demo: the C++ kernel and the tuning agent run for real on this server. Tests on real ArduPilot SITL need AeroVerify on your own computer:')}{' '}
+          <a className="font-semibold text-brand-700 dark:text-brand-300 underline" href="https://github.com/dundaryusuf566-maker/aeroverify" target="_blank" rel="noreferrer">
+            GitHub
+          </a>
+        </div>
+      )}
       <div className="flex-1 min-h-0 flex flex-col">
         <AeroVerifyView />
       </div>

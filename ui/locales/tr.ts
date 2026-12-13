@@ -950,4 +950,6 @@ export const TR: Record<string, string> = {
   "Validation: 18 m/s in wind": "Doğrulama: rüzgarda 18 m/s",
   "Flies the same loiter and climb in the AeroVerify fixed-wing model and in real ArduPlane SITL (same airspeed, altitude and wind) and compares loiter radius, bank, ground speed, throttle and climb the same way. The validation scenario was not used for calibration. The aircraft is left circling home.": "Aynı bekleme dairesini ve tırmanmayı AeroVerify sabit kanat modelinde ve gerçek ArduPlane SITL'de (aynı hava hızı, irtifa ve rüzgar) uçurur; bekleme yarıçapı, yatış, yer hızı, gaz ve tırmanmayı aynı yöntemle karşılaştırır. Doğrulama senaryosu kalibrasyonda kullanılmadı. Uçak evin üstünde daire çizer halde bırakılır.",
   "— real ArduPlane": "— gerçek ArduPlane",
+  'Online demo: the C++ kernel and the tuning agent run for real on this server. Tests on real ArduPilot SITL need AeroVerify on your own computer:':
+    "Çevrimiçi demo: C++ çekirdeği ve ayar ajanı bu sunucuda gerçekten çalışıyor. Gerçek ArduPilot SITL testleri için AeroVerify'ı kendi bilgisayarınıza kurun:",
 };

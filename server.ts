@@ -255,7 +255,7 @@ export function createApiRouter(): express.Router {
   api.use(reenterLanguage);
 
   api.get('/health', (_req, res) => {
-    res.json({ ok: true, service: MCP_SERVER_INFO.name, version: MCP_SERVER_INFO.version, jobs: heavyJobs.stats });
+    res.json({ ok: true, service: MCP_SERVER_INFO.name, version: MCP_SERVER_INFO.version, jobs: heavyJobs.stats, publicDemo: process.env.AEROVERIFY_PUBLIC_DEMO === '1' });
   });
 
   api.get('/status', (_req, res) => {
@@ -371,6 +371,10 @@ export function createApiRouter(): express.Router {
   );
 
   api.delete('/archive/:id', (req, res) => {
+    if (process.env.AEROVERIFY_PUBLIC_DEMO === '1') {
+      res.status(403).json({ ok: false, error: L('Deleting archive records is switched off in the online demo.', 'Arşiv kaydı silmek çevrimiçi demoda kapalı.') });
+      return;
+    }
     try {
       const result = deleteArchivedRelease(String(req.params.id ?? ''));
       res.json({ ok: true, data: result, audit: auditTail() });

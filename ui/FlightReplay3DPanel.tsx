@@ -359,7 +359,10 @@ export const FlightReplay3DPanel: React.FC<FlightReplay3DPanelProps> = ({
 
     let activeAssembly: Airframe3DAssembly | null = null;
     let disposed = false;
+    // Separate handles: a timer id and an animation-frame id come from different pools, and cancelling one with
+    // the other's function could hit an unrelated callback that happens to share the number.
     let frameId = 0;
+    let timerId = 0;
     let renderBusy = false;
     let renderDirty = false;
     let lastTickMs = performance.now();
@@ -374,13 +377,13 @@ export const FlightReplay3DPanel: React.FC<FlightReplay3DPanelProps> = ({
         polls += 1;
         const st = sync ? gl.getSyncParameter(sync, gl.SYNC_STATUS) : gl.SIGNALED;
         if (st === gl.UNSIGNALED && polls < 40) {
-          frameId = window.setTimeout(poll, 5);
+          timerId = window.setTimeout(poll, 5);
         } else {
           if (sync) gl.deleteSync(sync);
-          frameId = window.setTimeout(cb, 80);
+          timerId = window.setTimeout(cb, 80);
         }
       };
-      frameId = window.setTimeout(poll, 5);
+      timerId = window.setTimeout(poll, 5);
     }
 
     function updateCraftPose(dtSec: number) {
@@ -772,7 +775,7 @@ export const FlightReplay3DPanel: React.FC<FlightReplay3DPanelProps> = ({
     return () => {
       disposed = true;
       cancelAnimationFrame(frameId);
-      clearTimeout(frameId);
+      clearTimeout(timerId);
       resizeObserver.disconnect();
       controls.removeEventListener('start', onControlStart);
       controls.removeEventListener('change', onControlChange);

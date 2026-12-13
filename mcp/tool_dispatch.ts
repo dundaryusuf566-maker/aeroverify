@@ -96,10 +96,35 @@ export async function executeCiVerificationGate(
   });
 }
 
+/**
+ * Tools switched off in the public online demo (AEROVERIFY_PUBLIC_DEMO=1): they open network sockets, drive an
+ * ArduPilot SITL on the host computer, or change shared state (the release archive). Everything else, the C++
+ * kernel, the agent, analysis and exports, runs as usual.
+ */
+const PUBLIC_DEMO_BLOCKED = new Set([
+  'bridge_external_sitl',
+  'stream_mavlink_udp',
+  'send_mavlink_command',
+  'run_ardupilot_sitl_flight_test',
+  'run_sitl_fidelity_benchmark',
+  'probe_arduplane_sitl',
+  'record_release_snapshot',
+]);
+
+export const isPublicDemo = () => process.env.AEROVERIFY_PUBLIC_DEMO === '1';
+
 export async function executeMcpTool(
   toolName: string,
   args: Record<string, unknown> = {}
 ): Promise<Record<string, unknown>> {
+  if (isPublicDemo() && PUBLIC_DEMO_BLOCKED.has(toolName) && !(toolName === 'bridge_external_sitl' && String(args.operation ?? 'status') === 'status')) {
+    throw new Error(
+      L(
+        `${toolName} is switched off in the online demo: it needs ArduPilot SITL or network access on your own computer. Install AeroVerify locally (see INSTALL.md) to use it.`,
+        `${toolName} çevrimiçi demoda kapalı: kendi bilgisayarınızda ArduPilot SITL veya ağ erişimi gerektirir. Kullanmak için AeroVerify'ı yerel olarak kurun (KURULUM.md).`
+      )
+    );
+  }
   switch (toolName) {
     case 'list_scenarios':
       return { scenarios: SCENARIO_CATALOG };

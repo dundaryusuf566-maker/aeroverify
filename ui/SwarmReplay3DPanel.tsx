@@ -370,7 +370,9 @@ export const SwarmReplay3DPanel: React.FC<SwarmReplay3DPanelProps> = ({
     controls.target.set(0, 14, 0);
 
     // Software WebGL safe pacing + on-demand coalesced rendering
+    // Separate handles: timer ids and animation-frame ids come from different pools
     let frameId = 0;
+    let timerId = 0;
     let renderBusy = false;
     let renderDirty = false;
     let disposed = false;
@@ -388,15 +390,15 @@ export const SwarmReplay3DPanel: React.FC<SwarmReplay3DPanelProps> = ({
           polls += 1;
           const status = sync ? gl.getSyncParameter(sync, gl.SYNC_STATUS) : gl.SIGNALED;
           if (status === gl.UNSIGNALED && polls < 30) {
-            frameId = window.setTimeout(poll, 5);
+            timerId = window.setTimeout(poll, 5);
           } else {
             if (sync) gl.deleteSync(sync);
-            frameId = window.setTimeout(cb, 60);
+            timerId = window.setTimeout(cb, 60);
           }
         };
-        frameId = window.setTimeout(poll, 5);
+        timerId = window.setTimeout(poll, 5);
       } catch {
-        frameId = window.setTimeout(cb, 60);
+        timerId = window.setTimeout(cb, 60);
       }
     }
 
@@ -886,7 +888,7 @@ export const SwarmReplay3DPanel: React.FC<SwarmReplay3DPanelProps> = ({
     return () => {
       disposed = true;
       window.cancelAnimationFrame(frameId);
-      window.clearTimeout(frameId);
+      window.clearTimeout(timerId);
       resizeObserver.disconnect();
       controls.removeEventListener('change', onControlsChange);
       controls.removeEventListener('start', onControlsStart);

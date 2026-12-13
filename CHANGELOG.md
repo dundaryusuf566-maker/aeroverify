@@ -1,5 +1,18 @@
 # Değişiklik Günlüğü
 
+## 1.18.1: Çevrimiçi demo
+
+- **Dockerfile:** C++20 çekirdeği, Python ajanı, MCP sunucusu ve web arayüzü tek bir container'da. Hugging Face Spaces, Render, Railway ve Fly.io'da olduğu gibi çalışır (port `$PORT`, varsayılan 7860).
+- **`AEROVERIFY_PUBLIC_DEMO=1`:** herkese açık demoda sunucuda çalışan her şey açık; kullanıcının kendi bilgisayarını gerektiren ya da ortak durumu değiştiren araçlar kapalı. Kapalı olanlar:
+  - ArduPilot SITL uçuş testi
+  - sadakat kıyaslaması ve ölçüm uçuşu
+  - UDP/MAVLink köprüleri
+  - arşive kayıt ekleme ve silme
+- Demo modunda arayüzün üstünde bunu söyleyen tek satırlık bir bilgi şeridi çıkıyor.
+- **Düzeltme:** 3D tekrar ekranları zamanlayıcı ile çizim karesi kimliklerini aynı değişkende tutuyordu. Kapanırken her ikisini de aynı numarayla iptal ediyor, bu da ilgisiz bir zamanlayıcıyı durdurabiliyordu. Artık ayrı tutuluyorlar.
+- Sayfanın varsayılan dili `en` (arayüz varsayılanıyla aynı).
+- Testler 162 → 163: demo modunun yalnızca doğru araçları kapattığını denetleyen MCP testi.
+
 ## 1.18.0: Uçak için gerçek otopilot zinciri tamamlandı
 
 Sabit kanat için akış artık drondaki gibi baştan sona kapalı: simülasyon → ajanın ayarı → gerçek ArduPlane'de uçuş → model ile gerçeğin karşılaştırılması.

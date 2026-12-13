@@ -1087,3 +1087,22 @@ test('language: English by default, Turkish on request (kernel, agent, catalog a
   assert.match(descEn, /^Lists the available/);
   assert.match(descTr, /listeler\.$/);
 });
+
+test('Public online demo switches off SITL, network and archive-changing tools only', async () => {
+  const { executeMcpTool } = await import('./tool_dispatch.ts');
+  const before = process.env.AEROVERIFY_PUBLIC_DEMO;
+  process.env.AEROVERIFY_PUBLIC_DEMO = '1';
+  try {
+    for (const name of ['run_ardupilot_sitl_flight_test', 'run_sitl_fidelity_benchmark', 'stream_mavlink_udp', 'send_mavlink_command', 'record_release_snapshot']) {
+      await assert.rejects(executeMcpTool(name, {}), /online demo/, name);
+    }
+    await assert.rejects(executeMcpTool('bridge_external_sitl', { operation: 'connect' }), /online demo/);
+    const status = await executeMcpTool('bridge_external_sitl', { operation: 'status' });
+    assert.ok(status && typeof status === 'object');
+    const scenarios = await executeMcpTool('list_scenarios', {});
+    assert.ok(scenarios);
+  } finally {
+    if (before === undefined) delete process.env.AEROVERIFY_PUBLIC_DEMO;
+    else process.env.AEROVERIFY_PUBLIC_DEMO = before;
+  }
+});

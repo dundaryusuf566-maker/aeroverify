@@ -576,7 +576,9 @@ export const TerrainReplay3DPanel: React.FC<TerrainReplay3DPanelProps> = ({
     controls.minDistance = 16;
     controls.maxDistance = 360;
 
+    // Separate handles: timer ids and animation-frame ids come from different pools
     let frameId = 0;
+    let timerId = 0;
     let renderBusy = false;
     let renderDirty = false;
     let disposed = false;
@@ -592,19 +594,19 @@ export const TerrainReplay3DPanel: React.FC<TerrainReplay3DPanelProps> = ({
             if (disposed) return;
             const status = sync ? gl.getSyncParameter(sync, gl.SYNC_STATUS) : gl.SIGNALED;
             if (status === gl.UNSIGNALED) {
-              frameId = window.setTimeout(poll, 5);
+              timerId = window.setTimeout(poll, 5);
             } else {
               if (sync) gl.deleteSync(sync);
-              frameId = window.setTimeout(cb, 80);
+              timerId = window.setTimeout(cb, 80);
             }
           };
-          frameId = window.setTimeout(poll, 5);
+          timerId = window.setTimeout(poll, 5);
           return;
         }
       } catch {
         // fallback below
       }
-      frameId = window.setTimeout(cb, 80);
+      timerId = window.setTimeout(cb, 80);
     }
 
     function updateAircraftForTime(tSec: number, dtSec: number) {
@@ -853,7 +855,7 @@ export const TerrainReplay3DPanel: React.FC<TerrainReplay3DPanelProps> = ({
       }
       // Clear any pending software-GL frame lock and draw the newly built DEM scene immediately
       cancelAnimationFrame(frameId);
-      clearTimeout(frameId);
+      clearTimeout(timerId);
       renderBusy = false;
       renderDirty = false;
       renderer.render(scene, camera);
@@ -992,7 +994,7 @@ export const TerrainReplay3DPanel: React.FC<TerrainReplay3DPanelProps> = ({
     return () => {
       disposed = true;
       cancelAnimationFrame(frameId);
-      clearTimeout(frameId);
+      clearTimeout(timerId);
       resizeObserver.disconnect();
       controls.dispose();
       disposeObjectTree(terrainGroup);
