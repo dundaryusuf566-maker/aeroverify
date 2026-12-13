@@ -1,5 +1,7 @@
 # AeroVerify — Closed-Loop Multi-Physics MAVLink/SITL Verification Agent & MCP Control Plane
 
+**Live demo:** https://aeroverify.onrender.com (free instance: the first visit after 15 idle minutes takes about a minute to wake up) · **Team KalX:** Yusuf Dündar, Serkan Dündar
+
 **AeroVerify** is a hybrid-language (**C++20 + Python 3.10+ + TypeScript + React/Three.js**) autonomous flight-software verification platform and **Model Context Protocol (MCP)** control plane for UAVs.
 
 Instead of generating unverified text, AeroVerify executes real closed-loop verification inside a compiled **400 Hz 6-DoF RK4 multi-physics SITL kernel**, synthesizes and validates genuine **bidirectional MAVLink v2** binary packets (`0xFD`, X.25 CRC-16/MCRF4XX), diagnoses physical failure modes, converges PID/failsafe parameters across four airframes (**Quadcopter X4**, **Hexacopter H6 Heavy**, **Fixed-Wing**, **VTOL QuadPlane**), and exports SITL-verified **ArduPilot `.param`**, **QGroundControl PX4 `.params` (TSV)**, **QGC `WPL 110` (`.waypoints`)**, **`.tlog`**, **JUnit XML**, and **GitHub Actions CI/CD** artifacts.
