@@ -23,4 +23,5 @@ ENV NODE_ENV=production \
     AEROVERIFY_PYTHON=python3 \
     AEROVERIFY_MAX_CONCURRENT_JOBS=2
 EXPOSE 7860
-CMD ["npx", "tsx", "server.ts", "--production"]
+# node --import tsx: one process (~90 MB RSS) instead of npx + tsx wrappers
+CMD ["node", "--import", "tsx", "server.ts", "--production"]
